@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -88,9 +89,19 @@ class ParentProgressOut(BaseModel):
     lesson_date: date | None = None
 
 
+class ParentInvoiceOut(BaseModel):
+    id: int
+    invoice_no: str
+    issue_date: date
+    total_amount: Decimal
+    amount_paid: Decimal
+    status: str
+
+
 class ParentViewOut(BaseModel):
     learner: ParentLearnerOut
     balance: dict[str, int | str] = Field(default_factory=dict)
     progress: list[ParentProgressOut] = Field(default_factory=list)
     licence: dict[str, str | None] | None = None
     due: str = "0.00"
+    invoices: list[ParentInvoiceOut] = Field(default_factory=list)

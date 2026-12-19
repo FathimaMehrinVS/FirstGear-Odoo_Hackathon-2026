@@ -8,9 +8,40 @@ type EnquiryApi = {
   id: number; full_name: string; phone: string; source: string; course_id: number | null;
   status: Enquiry['status']; follow_up_on: string | null; learner_id: number | null; created_at: string;
 };
+type LearnerApi = { id: number; full_name: string; phone: string; email: string | null; status: string };
+type InvoiceApi = {
+  id: number; invoice_no: string; learner_id: number; issue_date: string; taxable_amount: string;
+  cgst_amount: string; sgst_amount: string; govt_fee_amount: string; total_amount: string;
+  amount_paid: string; status: string;
+  items: { item_type: string; line_total: string; unit_price: string; quantity: number }[];
+};
+
+const amount = (value: string | number | undefined) => Number(value ?? 0);
+
+function mapApiLearner(row: LearnerApi): Learner {
+  return {
+    id: row.id, fullName: row.full_name, phone: row.phone, email: row.email ?? '',
+    course: 'Course details unavailable', status: row.status === 'completed' ? 'completed' : row.status === 'prospect' ? 'prospect' : 'active',
+  };
+}
+
+async function mapApiInvoice(row: InvoiceApi, learnerName?: string): Promise<Invoice> {
+  let name = learnerName;
+  if (!name) {
+    try { name = (await getLearner(row.learner_id)).fullName; } catch { name = `Learner #${row.learner_id}`; }
+  }
+  return {
+    id: row.id, number: row.invoice_no, learnerId: row.learner_id, learnerName: name,
+    issuedAt: row.issue_date,
+    courseFee: row.items.filter((item) => item.item_type === 'course_fee').reduce((sum, item) => sum + amount(item.unit_price) * item.quantity, 0),
+    cgst: amount(row.cgst_amount), sgst: amount(row.sgst_amount), governmentFee: amount(row.govt_fee_amount),
+    total: amount(row.total_amount), paid: amount(row.amount_paid),
+    status: row.status as Invoice['status'],
+  };
+}
 
 const sourceToApi: Record<Enquiry['source'], string> = {
-  WhatsApp: 'whatsapp', 'Walk-in': 'walk_in', 'Phone call': 'call', Website: 'call', Referral: 'call',
+  WhatsApp: 'whatsapp', 'Walk-in': 'walk_in', 'Phone call': 'call',
 };
 const sourceFromApi: Record<string, Enquiry['source']> = { whatsapp: 'WhatsApp', walk_in: 'Walk-in', call: 'Phone call' };
 
@@ -81,33 +112,44 @@ export async function updateEnquiryStatus(id: number, status: Enquiry['status'])
 }
 
 export async function listLearners(search = ''): Promise<Page<Learner>> {
-  if (!withMocks()) return (await apiClient.get<Page<Learner>>('/learners', { params: { search } })).data;
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{ items: LearnerApi[]; total: number }>('/learners', { params: { search } });
+    return { items: data.items.map(mapApiLearner), total: data.total };
+  }
   const term = search.trim().toLowerCase();
   const items = learners.filter((item) => !term || item.fullName.toLowerCase().includes(term) || item.phone.includes(term));
   return { items, total: items.length };
 }
 
 export async function getLearner(id: number): Promise<Learner> {
-  if (!withMocks()) return (await apiClient.get<Learner>(`/learners/${id}`)).data;
+  if (!withMocks()) return mapApiLearner((await apiClient.get<LearnerApi>(`/learners/${id}`)).data);
   const learner = learners.find((item) => item.id === id);
   if (!learner) throw new Error('Learner not found.');
   return learner;
 }
 
 export async function listInvoices(): Promise<Page<Invoice>> {
-  if (!withMocks()) return (await apiClient.get<Page<Invoice>>('/invoices')).data;
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{ items: InvoiceApi[]; total: number }>('/invoices');
+    const learnersById = new Map((await listLearners()).items.map((learner) => [learner.id, learner.fullName]));
+    return { items: await Promise.all(data.items.map((row) => mapApiInvoice(row, learnersById.get(row.learner_id))), total: data.total };
+  }
   return { items: invoices, total: invoices.length };
 }
 
 export async function getInvoice(id: number): Promise<Invoice> {
-  if (!withMocks()) return (await apiClient.get<Invoice>(`/invoices/${id}`)).data;
+  if (!withMocks()) return mapApiInvoice((await apiClient.get<InvoiceApi>(`/invoices/${id}`)).data);
   const invoice = invoices.find((item) => item.id === id);
   if (!invoice) throw new Error('Invoice not found.');
   return invoice;
 }
 
 export async function recordPayment(id: number, amount: number, method: PaymentMethod, reference?: string): Promise<Invoice> {
-  if (!withMocks()) return (await apiClient.post<Invoice>(`/invoices/${id}/payments`, { amount, method, reference }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
+  if (!withMocks()) {
+    const methods: Record<PaymentMethod, string> = { UPI: 'upi', Cash: 'cash', Card: 'card' };
+    await apiClient.post(`/invoices/${id}/payments`, { amount, method: methods[method], reference_no: reference }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+    return getInvoice(id);
+  }
   const index = invoices.findIndex((item) => item.id === id);
   if (index < 0) throw new Error('Invoice not found.');
   const invoice = invoices[index];
@@ -123,7 +165,28 @@ export function listMockLearners() { return learners; }
 export function listMockInvoices() { return invoices; }
 
 export async function getParentView(token: string) {
-  if (!withMocks()) return (await apiClient.get<import('../types').ParentSummary>(`/parent/${token}`)).data;
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{
+      learner: { full_name: string; course: string | null };
+      balance: { total: number; consumed: number; booked: number; remaining: number };
+      due: string;
+      progress: { skill: string; rating: number; lesson_date: string | null }[];
+      invoices: { id: number; invoice_no: string; issue_date: string; total_amount: string; amount_paid: string; status: string }[];
+    }>(`/parent/${token}`);
+    const learner: Learner = {
+      id: 0, fullName: data.learner.full_name, phone: '', email: '', course: data.learner.course ?? 'Course details unavailable', status: 'active',
+      lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total, balanceDue: amount(data.due),
+    };
+    return {
+      learner,
+      invoices: data.invoices.map((invoice) => ({
+        id: invoice.id, number: invoice.invoice_no, learnerId: learner.id, learnerName: learner.fullName,
+        issuedAt: invoice.issue_date, courseFee: 0, cgst: 0, sgst: 0, governmentFee: 0,
+        total: amount(invoice.total_amount), paid: amount(invoice.amount_paid), status: invoice.status as Invoice['status'],
+      })),
+      recentProgress: data.progress.map((item) => ({ title: item.skill, note: `Instructor rating: ${item.rating}/5`, date: item.lesson_date ?? '' })),
+    };
+  }
   if (token !== 'demo-parent') throw new Error('This parent link is invalid or has expired.');
   const learner = learners[0];
   return {
@@ -153,12 +216,19 @@ export async function bookTrial(id: number, trialAt: string, pickupAddress: stri
 
 export async function convertEnquiry(id: number): Promise<Learner> {
   if (!withMocks()) {
-    const { data } = await apiClient.post<{ learner_id: number }>(`/enquiries/${id}/convert`, {});
+    const { data } = await apiClient.post<{ learner_id: number; enrollment_id: number; invoice_id: number; balance: { total: number; consumed: number } }>(`/enquiries/${id}/convert`, {});
     const learner = (await apiClient.get<Record<string, unknown>>(`/learners/${data.learner_id}`)).data;
+    const [enrollmentResponse, invoiceResponse, courses] = await Promise.all([
+      apiClient.get<{ course_id: number }>('/enrollments/' + data.enrollment_id),
+      apiClient.get<InvoiceApi>(`/invoices/${data.invoice_id}`),
+      listApiCourses(),
+    ]);
+    const course = courses.find((item) => item.id === enrollmentResponse.data.course_id);
     return {
       id: Number(learner.id), fullName: String(learner.full_name), phone: String(learner.phone),
-      email: String(learner.email ?? ''), course: 'Course enrolled', status: 'active',
-      lessonsCompleted: 0, lessonsTotal: 0, balanceDue: 0,
+      email: String(learner.email ?? ''), course: course?.name ?? 'Course enrolled', status: 'active',
+      lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total,
+      balanceDue: amount(invoiceResponse.data.total_amount) - amount(invoiceResponse.data.amount_paid),
     };
   }
   const item = enquiries.find((enquiry) => enquiry.id === id);

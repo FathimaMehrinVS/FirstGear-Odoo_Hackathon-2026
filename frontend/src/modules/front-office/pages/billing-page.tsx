@@ -21,7 +21,7 @@ export function BillingPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const query = useQuery({ queryKey: ['invoices'], queryFn: listInvoices });
   const allRows = query.data?.items ?? [];
-  const outstanding = allRows.filter((invoice) => invoice.total > invoice.paid);
+  const outstanding = allRows.filter((invoice) => invoice.status !== 'void' && invoice.total > invoice.paid);
   const rows = useMemo(() => {
     const source = activeTab === 'Dues' ? outstanding : allRows;
     const term = search.toLowerCase().trim();
@@ -33,11 +33,11 @@ export function BillingPage() {
   const columns: DataColumn<Invoice>[] = [
     { key: 'invoice', header: 'Invoice', render: (row) => <><Link className="table-primary table-link" to={`/billing/invoices/${row.id}`}>{row.number}</Link><span className="table-secondary">Issued {formatDateTime(row.issuedAt)}</span></> },
     { key: 'learner', header: 'Learner', render: (row) => <Link className="table-link" to={`/learners/${row.learnerId}`}>{row.learnerName}</Link> },
-    { key: 'due-date', header: 'Due date', render: (row) => formatDateTime(row.dueAt) },
+    { key: 'due-date', header: 'Due date', render: (row) => row.dueAt ? formatDateTime(row.dueAt) : <span className="muted-text">Not set</span> },
     { key: 'total', header: 'Total', render: (row) => <Money amount={row.total} /> },
     { key: 'balance', header: 'Balance', render: (row) => <Money amount={row.total - row.paid} muted={row.total === row.paid} /> },
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-    { key: 'action', header: '', render: (row) => row.total > row.paid ? <button className="table-action" type="button" onClick={() => setSelectedInvoice(row)}>Record payment</button> : <span className="muted-text">Settled</span> },
+    { key: 'action', header: '', render: (row) => row.status !== 'void' && row.total > row.paid ? <button className="table-action" type="button" onClick={() => setSelectedInvoice(row)}>Record payment</button> : <span className="muted-text">{row.status === 'void' ? 'Voided' : 'Settled'}</span> },
   ];
 
   return <div>

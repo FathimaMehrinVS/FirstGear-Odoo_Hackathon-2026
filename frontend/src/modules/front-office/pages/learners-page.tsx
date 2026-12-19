@@ -19,8 +19,8 @@ export function LearnersPage() {
   const columns: DataColumn<Learner>[] = [
     { key: 'learner', header: 'Learner', render: (row) => <><Link className="table-primary table-link" to={`/learners/${row.id}`}>{row.fullName}</Link><span className="table-secondary">{row.phone}</span></> },
     { key: 'course', header: 'Course', render: (row) => row.course },
-    { key: 'lessons', header: 'Course progress', render: (row) => <div className="learner-progress"><div className="progress-track"><span style={{ width: `${Math.min(100, Math.round(row.lessonsCompleted / row.lessonsTotal * 100))}%` }} /></div><span>{row.lessonsCompleted} / {row.lessonsTotal} lessons</span></div> },
-    { key: 'balance', header: 'Balance due', render: (row) => <Money amount={row.balanceDue} muted={row.balanceDue === 0} /> },
+    { key: 'lessons', header: 'Course progress', render: (row) => row.lessonsCompleted !== undefined && row.lessonsTotal !== undefined ? <div className="learner-progress"><div className="progress-track"><span style={{ width: `${row.lessonsTotal ? Math.min(100, Math.round(row.lessonsCompleted / row.lessonsTotal * 100)) : 0}%` }} /></div><span>{row.lessonsCompleted} / {row.lessonsTotal} lessons</span></div> : <span className="muted-text">Not available</span> },
+    { key: 'balance', header: 'Balance due', render: (row) => row.balanceDue === undefined ? <span className="muted-text">Not available</span> : <Money amount={row.balanceDue} muted={row.balanceDue === 0} /> },
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
     { key: 'action', header: '', render: (row) => <Link className="text-button" to={`/learners/${row.id}`}>View record <span aria-hidden="true">→</span></Link> },
   ];
