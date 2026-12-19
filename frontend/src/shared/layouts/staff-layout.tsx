@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { frontOfficeNav } from '@/modules/front-office/nav';
 import type { NavItem } from '@/shared/types/common';
 import type { ReactNode } from 'react';
+import { ToastViewport } from '@/shared/components/toast-viewport';
 
 type StaffLayoutProps = { children: ReactNode; additionalNav?: NavItem[] };
 
@@ -48,6 +49,7 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
           </div>
         </header>
         <div className="page-content">{children}</div>
+        <ToastViewport />
       </main>
     </div>
   );
