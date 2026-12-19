@@ -11,6 +11,9 @@ Paths are relative to the repository root.
 | `backend/alembic/versions/0001_enable_btree_gist.py` | Enables PostgreSQL support for equality comparisons in lesson overlap constraints. Creates no application tables. |
 | `backend/app/models.py` | Imports module models and exposes shared SQLAlchemy metadata. |
 | `backend/tests/test_migrations.py` | Checks registration of M2's six tables and PostgreSQL extension SQL. |
+| `backend/app/modules/fleet/models.py` | Defines Vehicle, normalizes registration numbers and stores the type, status and timestamps used for fleet management and scheduling. |
+| `backend/alembic/versions/0002_create_vehicles.py` | Creates the vehicles table with primary key, unique registration and validation constraints. Downgrade drops the table. |
+| `backend/tests/test_fleet_vehicles.py` | Exercises the migrated table in SQLite and checks how M2 selects vehicles for lessons and rescheduling. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
 
