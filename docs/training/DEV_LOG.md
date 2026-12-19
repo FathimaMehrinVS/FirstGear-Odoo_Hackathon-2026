@@ -103,3 +103,8 @@ C3 handoff for M1. activate_and_enroll verifies the completed trial, contact and
 ## 2026-12-19 · feat(learner): quote booking credits and gate parent sharing
 
 B03 B11. Added scoped credit_snapshot with optional enrollment lock and tax-inclusive next price. Parent access defaults off until reviewed and omits financial data. Tests cover pricing and access, disabled sharing, expiry and revocation. Full suite 73 passed, one warning. See TESTING and INTEGRATION for PostgreSQL evidence and remaining team work.
+## 2026-12-19 — FirstGear workspace styling
+
+The signed-in screens now reuse the public site's showroom photo, warm orange controls and dark panels. The screen-only styles in frontend/src/workspace.css load after theme.css in main.tsx so print styles remain independent. StaffLayout adds mobile navigation and FrontOfficeHome links to enquiries and scheduling. Training.tsx derives totals, filters and the next lesson from fetched records. Instructor results cover the current day. Skill bars show the existing score out of five. No API or schema changes.
+
+After removing an unused PageHeader import, npm run build passed TypeScript and Vite. The mock preview returned HTTP 200 for /overview, the stylesheet module and the showroom PNG. Browser attachment timed out. Still check desktop and phone layouts, long names and balances, schedule filters, and authenticated learner and instructor views with live data.

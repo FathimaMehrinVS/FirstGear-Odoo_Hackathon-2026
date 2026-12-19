@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { BadgeIndianRupee, CalendarDays, CarFront, Clock3, CreditCard, Gamepad2, Plus, Sparkles, UserRoundPlus, UsersRound } from 'lucide-react';
+import { BadgeIndianRupee, CalendarDays, CarFront, Clock3, CreditCard, Plus, Sparkles, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getFrontOfficeSummary } from '../services/front-office';
 import type { Enquiry } from '../types';
 import { ErrorCard } from '@/shared/components/error-card';
 import { Money } from '@/shared/components/money';
-import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { formatDateTime, formatMoney } from '@/shared/lib/format';
 import { useAuth } from '@/shared/auth/auth-context';
@@ -27,11 +26,14 @@ export function FrontOfficeHome() {
     <div className="dashboard-page">
       <section className="welcome-row">
         <div>
-          <div className="eyebrow"><Sparkles /> YOUR FRONT OFFICE</div>
+          <div className="eyebrow"><Sparkles /> {user?.role === 'owner' ? 'SCHOOL OVERVIEW' : 'YOUR FRONT OFFICE'}</div>
           <h1>{greeting}, <span>{name}</span></h1>
-          <p className="page-subtitle">A live view of enquiries, lessons and payments at FirstGear.</p>
+          <p className="page-subtitle">Enquiries, lessons and payments at a glance.</p>
+          <div className="welcome-actions">
+            <Link className="primary-button" to="/enquiries"><Plus /> Add enquiry</Link>
+            <Link className="secondary-button" to="/schedule"><CalendarDays size={16}/> Schedule</Link>
+          </div>
         </div>
-        <Link className="primary-button" to="/enquiries"><Plus /> Add enquiry</Link>
       </section>
 
       <section className="stat-grid" aria-label="Front office summary">
@@ -61,7 +63,6 @@ export function FrontOfficeHome() {
           <Link className="action-link" to="/learners"><span className="action-icon action-blue"><UsersRound /></span><span><strong>Find a learner</strong><small>View learner records</small></span><span aria-hidden="true">→</span></Link>
           <Link className="action-link" to="/billing"><span className="action-icon action-green"><CreditCard /></span><span><strong>Review payments</strong><small>Invoices and outstanding dues</small></span><span aria-hidden="true">→</span></Link>
           <Link className="action-link" to="/schedule"><span className="action-icon action-orange"><CarFront /></span><span><strong>Open schedule</strong><small>Lessons and instructor bookings</small></span><span aria-hidden="true">→</span></Link>
-          <Link className="action-link" to="/m/road-rush"><span className="action-icon action-orange"><Gamepad2 /></span><span><strong>Open Road Rush</strong><small>Learner practice game</small></span><span aria-hidden="true">→</span></Link>
           <div className="action-tip"><span className="tip-dot" /><span><Clock3 /> Trials this week: {summary.trialsThisWeek}</span></div>
         </aside>
       </section>
