@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUpRight, Bike, CalendarDays, CarFront, ChartNoAxesColumnIncreasing, Check, Coins, FileText, Menu, Play, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Bike, CalendarDays, CarFront, ChartNoAxesColumnIncreasing, Check, Coins, FileText, Menu, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
 import './landing.css';
-
-type Showroom = { replay: () => void; dispose: () => void };
 
 const features = [
   { icon: CalendarDays, title: 'Smart scheduling', copy: 'Lessons that fit real life. Find a slot, book it, and get back to your day.' },
@@ -22,20 +20,7 @@ const steps = [
 ];
 
 export function LandingPage() {
-  const host = useRef<HTMLDivElement>(null);
-  const showroom = useRef<Showroom | null>(null);
-  const [sceneReady, setSceneReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    void import('./showroom-scene').then(({ createShowroom }) => {
-      if (cancelled || !host.current) return;
-      showroom.current = createShowroom(host.current, () => { if (!cancelled) setSceneReady(false); });
-      if (!cancelled) setSceneReady(true);
-    }).catch(() => { if (!cancelled) setSceneReady(false); });
-    return () => { cancelled = true; showroom.current?.dispose(); showroom.current = null; };
-  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -54,9 +39,8 @@ export function LandingPage() {
     <a className="landing-skip" href="#features">Skip to features</a>
     <section className="landing-hero" aria-labelledby="landing-title">
       <div className="hero-atmosphere" aria-hidden="true" />
-      <div className="landing-showroom" aria-hidden="true">
-        <div ref={host} className="landing-canvas" />
-        {!sceneReady && <div className="landing-scene-fallback"><CarFront /><Bike /></div>}
+      <div className="landing-artwork" aria-hidden="true">
+        <img src="/images/firstgear-showroom-hero.png" alt="" fetchPriority="high" decoding="async" width="1672" height="941" />
       </div>
       <header className="landing-header">
         <Link className="landing-logo" to="/" aria-label="First Gear home"><FirstGearBrand /></Link>
@@ -75,7 +59,7 @@ export function LandingPage() {
         <p>Your whole driving journey, in one place.<br className="desktop-break" /> From your first lesson to your licence day.</p>
         <div className="hero-actions">
           <Link className="hero-primary" to="/login">Get started <ArrowRight size={19} /></Link>
-          <button className="hero-secondary" type="button" onClick={() => showroom.current?.replay()}><span><Play size={14} fill="currentColor" /></span> Take a look around</button>
+          <a className="hero-secondary" href="#features"><span><ArrowDown size={14} /></span> Take a look around</a>
         </div>
         <div className="hero-proof"><div className="proof-avatars" aria-hidden="true"><span>A</span><span>R</span><span>M</span><span>+</span></div><p><strong>Good drives start here.</strong><br />Built for learners, instructors &amp; the people behind the scenes.</p></div>
       </div>
