@@ -73,3 +73,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\combined.ps1
 Open http://127.0.0.1:5177/login. This uses the combined API on port 8017. The vehicle rows and sequence are simulated. Use only demo accounts.
 ## Instructor management
 Open Instructors and absences on Schedule. Staff and owners see names, shifts and qualifications. Confirming a leave interval in India time shows the number reassigned and IDs needing attention. Owners can register profiles for existing active instructor accounts.
+## Training seed data
+The demo seed creates ten qualified instructors and five skills each for cars and scooters. Stable account emails and skill codes prevent duplicates. Existing profiles and passwords remain untouched. SQLite uses an integer user key for automatic IDs while PostgreSQL keeps BIGINT.

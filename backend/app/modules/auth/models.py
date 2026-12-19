@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, String, true
+from sqlalchemy import BigInteger, Integer, CheckConstraint, DateTime, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.common import TimestampMixin
@@ -11,7 +11,7 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (CheckConstraint("role IN ('owner','staff','instructor','learner')"),)
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(160), unique=True)
     phone: Mapped[str | None] = mapped_column(String(15))
