@@ -1,0 +1,7 @@
+# HTTP examples
+
+Run from backend with python -m uvicorn app.main:app --no-access-log. Swagger is at /docs.
+
+* GET /health runs SELECT 1. Expect 200 with {"status":"ok"} or 503 DB_UNAVAILABLE.
+* POST /v1/auth/login accepts {"email":"person@example.com","password":"example-only"}. Use the returned access_token as a Bearer token.
+* GET /v1/auth/me returns the signed-in user, role and linked profile IDs. Disabled users receive 401. Send Authorization on all protected requests.

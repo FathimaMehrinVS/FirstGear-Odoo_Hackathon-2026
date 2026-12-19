@@ -1,0 +1,6 @@
+# Verification
+
+From backend run python -m pytest -q in the project virtual environment. Runtime and auth tests override get_db with in-memory SQLite. These tests cannot establish PostgreSQL reachability. To check the configured server, run the API and request GET /health. A 200 confirms a query, not the presence of every table.
+
+2026-12-19 — Five runtime and role tests passed before and after changing configuration. One test-client deprecation warning.
+Live check on 2026-12-19 — initial DNS failure cleared on retry. The real Supabase pooler returned a successful SELECT 1 through /health (HTTP 200). No schema writes.
