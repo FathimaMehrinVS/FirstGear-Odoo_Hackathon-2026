@@ -17,3 +17,5 @@ Instructor GET /v1/instructors/me/today and GET /v1/skills?vehicle_type=car. POS
 Staff or owner POST /v1/instructors/1/absences with {"starts_at":"2035-01-02T06:00:00+05:30","ends_at":"2035-01-02T13:00:00+05:30"}. Response separates reassigned IDs from flagged IDs.
 ## Browser session
 Browser /login sends the login request above then calls /v1/auth/me. A 401 clears the session.
+## Training screens
+Mount /schedule, /m/home and /m/today from routes.tsx. Example: select an enrollment and date, then choose a returned slot. Completion UI records one skill per lesson.

@@ -35,3 +35,5 @@ The assigned instructor closes a started lesson once. Each rating links one less
 An absence blocks overlapping lessons. Candidate instructors are ranked by preference, checked again under a lock and assigned in the same transaction. Lessons without a substitute stay visible with needs_attention set.
 ## Browser session
 The token stays in React memory. A refresh signs out. On login the provider fetches the current user before redirecting and clears cached records across accounts. Backend role guards remain authoritative.
+## Training screens
+The board offers available times and valid resource choices for an enrollment number. Mobile views show personal lessons, the next booking, cancellation warnings and instructor feedback. Query invalidation reloads records after a change.

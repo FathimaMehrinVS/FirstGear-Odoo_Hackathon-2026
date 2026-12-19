@@ -15,3 +15,5 @@ M3 should migrate skills and lesson_skill_ratings with a unique lesson and skill
 M3 can call scheduling.service.most_used_vehicle_id(db, enrollment_id) and get_lesson_stats(db, start, end) for completed hours. Vehicle-free lessons need manual attention.
 ## Browser session
 M1 should mount AuthProvider inside QueryClientProvider with BrowserRouter and set VITE_API_BASE_URL ending in /v1. useAuth exposes api, user, login and logout.
+## Training screens
+M1 imports routes, nav and Training.tsx exports LessonsTab and ProgressTab. Enrollment number is manual pending M1 selection UI. M3 needs to migrate before live use.
