@@ -43,3 +43,40 @@ def test_vehicle_constraints(fleet, changes):
     fleet.add(Vehicle(**(fields | changes)))
     with pytest.raises(IntegrityError):
         fleet.flush()
+
+
+def test_scheduling_uses_migrated_fleet(fleet):
+    assert Lesson.vehicle_id.property.columns[0].references(Vehicle.__table__.c.id)
+    # Resolve M1 foreign keys only while compiling the original M2 tables.
+    schema = db.Base.metadata
+    placeholders = [
+        Table(name, schema, Column("id", Integer, primary_key=True))
+        for name in ("learners", "enrollments") if name not in schema.tables
+    ]
+    try:
+        for model in (User, Instructor, InstructorAbsence, Lesson):
+            model.__table__.create(fleet.get_bind())
+    finally:
+        for table in placeholders:
+            schema.remove(table)
+
+    start = datetime(2035, 1, 2, 7, tzinfo=timezone.utc)
+    end = start + timedelta(minutes=45)
+    car = Vehicle(registration_number="mh 12-ab 1234", vehicle_type="car")
+    scooter = Vehicle(registration_number="MH12AB1235", vehicle_type="scooter")
+    fleet.add_all([car, scooter, Vehicle(registration_number="MH12AB1236",
+                                       vehicle_type="car", deleted_at=start)])
+    for i, status in enumerate(("maintenance", "breakdown", "retired")):
+        fleet.add(Vehicle(registration_number=f"MH12CD100{i}", vehicle_type="car", status=status))
+    fleet.flush()
+    assert car.registration_number == "MH12AB1234"
+    assert car.status == "active" and car.created_at and car.updated_at
+
+    def available(kind, at=start, exclude=None):
+        until = at + timedelta(minutes=45)
+        pool = service.resources(fleet, at, until, exclude)
+        enrollment = SimpleNamespace(vehicle_type=kind, learner_id=2)
+        return service.choices(pool, enrollment, at, until)[1]
+
+    assert available("car") == [car.id]
+    assert available("scooter") == [scooter.id]
