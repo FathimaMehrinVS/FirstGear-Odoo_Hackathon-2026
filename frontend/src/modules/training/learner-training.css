@@ -600,3 +600,37 @@
   margin: 0 0 14px !important;
 }
 .learner-training .learner-agenda-panel .agenda-empty { margin: 0; }
+.learner-training .agenda-heading [role="group"] { display: flex; flex-wrap: wrap; gap: 3px; }
+.learner-training .agenda-heading [role="group"] button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #bcb5bb;
+  min-height: 34px;
+  font-size: 11px;
+}
+.learner-training .agenda-heading [role="group"] button[aria-pressed="true"] {
+  background: #ff91402b;
+  color: #ffc18b;
+  box-shadow: inset 0 0 0 1px #ffad7040;
+}
+.learner-training .learner-booking-panel { scroll-margin-top: 24px; }
+.learner-training .learner-booking-panel .learner-date-trigger {
+  background: #141217;
+  color: #f7eee7;
+  box-shadow: inset 0 1px #ffffff12;
+  border: 1px solid #ffffff24;
+}
+.learner-training .training-bar .account-anchor button {
+  background: #252126;
+  color: #f7eee7;
+  box-shadow: none;
+  border: 1px solid #ffffff24;
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .learner-training-shell .mobile-content > .learner-training { padding-inline: 16px; }
+  .learner-training .learner-booking-panel > .actions { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 899px) {
+  .learner-training .learner-agenda-panel { margin: 28px 0; }
+}
