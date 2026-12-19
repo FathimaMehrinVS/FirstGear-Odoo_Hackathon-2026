@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import require_roles
-from app.core.errors import AppError
+from app.modules.learners.service import get_learner
 from app.modules.enrollment import service
 from app.modules.enrollment.schemas import EnrollmentCreate, EnrollmentOut, EnrollmentSign, LessonBalance
 
@@ -18,18 +18,14 @@ def post_enrollment(body: EnrollmentCreate, db: Session = Depends(get_db), _acto
 @router.get("/enrollments/{enrollment_id}", response_model=EnrollmentOut)
 def get_enrollment(enrollment_id: int, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff", "instructor", "learner"))):
     enrollment = service.get_enrollment(db, enrollment_id)
-    role = getattr(actor, "role", None)
-    if role == "learner" and getattr(actor, "learner_id", None) != enrollment.learner_id:
-        raise AppError(404, "NOT_FOUND", "Enrollment was not found.")
+    get_learner(db, enrollment.learner_id, actor)
     return enrollment
 
 
 @router.get("/enrollments/{enrollment_id}/balance", response_model=LessonBalance)
 def get_balance(enrollment_id: int, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff", "instructor", "learner"))):
     enrollment = service.get_enrollment(db, enrollment_id)
-    role = getattr(actor, "role", None)
-    if role == "learner" and getattr(actor, "learner_id", None) != enrollment.learner_id:
-        raise AppError(404, "NOT_FOUND", "Enrollment was not found.")
+    get_learner(db, enrollment.learner_id, actor)
     return service.get_lesson_balance(db, enrollment_id)
 
 

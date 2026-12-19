@@ -61,20 +61,14 @@ def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: 
 def get_lesson_balance(db: Session, enrollment_id: int) -> LessonBalance:
     enrollment = get_enrollment(db, enrollment_id)
     total = enrollment.lessons_total or 0
-    try:
-        from app.modules.scheduling.models import Lesson
-        counts = dict(db.execute(select(Lesson.status, func.count()).where(Lesson.enrollment_id == enrollment_id).group_by(Lesson.status)).all())
-        consumed = sum(counts.get(state, 0) for state in ("completed", "no_show", "late_cancelled"))
-        booked = counts.get("scheduled", 0)
-    except (ImportError, AttributeError):
-        consumed, booked = 0, 0
-    extra = 0
-    try:
-        from app.modules.billing.models import Invoice, InvoiceItem
-        extra = db.scalar(select(func.coalesce(func.sum(InvoiceItem.quantity), 0)).join(Invoice, Invoice.id == InvoiceItem.invoice_id).where(Invoice.enrollment_id == enrollment_id, InvoiceItem.item_type == "extra_lesson")) or 0
-    except (ImportError, AttributeError):
-        pass
-    return LessonBalance(enrollment_id=enrollment_id, total=total, consumed=consumed, booked=booked, remaining=max(0, total - consumed - booked), extra_lessons=extra)
+    from app.modules.scheduling.service import balance
+    from app.modules.billing.models import Invoice, InvoiceItem
+
+    usage = balance(db, enrollment)
+    extra = db.scalar(select(func.sum(InvoiceItem.quantity)).join(Invoice).where(
+        Invoice.enrollment_id == enrollment_id, Invoice.status != "void",
+        InvoiceItem.item_type == "extra_lesson")) or 0
+    return LessonBalance(enrollment_id=enrollment_id, total=total, extra_lessons=extra, **usage)
 
 
 def sign_enrollment(db: Session, enrollment_id: int, signed_name: str, actor=None) -> Enrollment:

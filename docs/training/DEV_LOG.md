@@ -82,3 +82,6 @@ Fetched ten new M3 commits through 43c880b. Automatic approval review blocked me
 ## 2026-12-19 • Local M3 merge and rehearsal
 
 Merged ten M3 commits through 43c880b in e395d6b without conflicts. The new schema lets us verify exclusion constraints on tables built by Alembic. Kept concurrency fixtures separate from the demo so simulated conflicts do not consume presentation slots. Updated README, INTEGRATION and TESTING and added DEMO.md with role steps, test inputs and failure cases. All 59 backend tests and frontend build passed. Shared database connectivity and visual checks remain open. Git subject — docs(training): document merged workflows and demo rehearsal
+## 2026-12-19 · fix(billing): enforce enrollment access and reconcile lesson charges
+
+B02–05. Enrollment routes reuse learner scope and the scheduling balance calculation. Manual course invoices must match an active enrollment and snapshot. Refresher conversion starts at zero and only booked hours add charges. Paid reversals still require reconciliation. Payment uniqueness recovery compares invoice, amount and method. Revenue uses one enquiry source per payment. Seven finance and training integration tests passed after committing fixture setup inside the test savepoint before expected rejection.
