@@ -23,7 +23,7 @@ Member 1 owns the learner lifecycle, enquiries, enrollment, billing, parent view
 - `POST /v1/learners/{id}/parent-link`, public `GET /v1/parent/{token}`
 - `POST /v1/enrollments`, `GET /v1/enrollments/{id}`, `GET /v1/enrollments/{id}/balance`, `POST /v1/enrollments/{id}/sign`
 - `GET/POST /v1/invoices`, `GET /v1/invoices/{id}`, `POST /v1/invoices/{id}/payments`, `GET /v1/dues`
-- `POST /v1/game/sessions`, `POST /v1/game/sessions/{id}/answers`, `POST /v1/game/sessions/{id}/finish`, `GET /v1/game/me/stats`, `GET /v1/game/leaderboard`
+- `POST /v1/game/sessions`, `POST /v1/game/sessions/{id}/checkpoints`, `POST /v1/game/sessions/{id}/finish`, `GET /v1/game/me/stats`, `GET /v1/game/leaderboard`
 
 ## Business rules
 
@@ -33,7 +33,7 @@ Member 1 owns the learner lifecycle, enquiries, enrollment, billing, parent view
 - Invoices store their totals. GST uses `Decimal` and `ROUND_HALF_UP`; CGST is rounded first and SGST is the remainder so the split equals total GST. Government fees are separate, zero-GST pass-through lines.
 - Payment amount cannot exceed the invoice balance. `Idempotency-Key` prevents a retry from creating a second payment.
 - Parent links are unguessable, read-only tokens. Learner list/detail access is scoped for learner and instructor roles.
-- Game scoring is server-owned: correct +10, wrong −5 (score never below zero), +5 on each third consecutive correct answer, timeout 0, three lives, and one answer per question.
+- Road Rush assesses driving actions in the 3D route rather than requiring a separate quiz: the 30 km/h checkpoint awards 50 points when passed, the near-zero STOP checkpoint awards 100, and a missed checkpoint costs 25 points and one life. Scores cannot fall below zero, each checkpoint can be recorded once per session, and the backend calculates the result from the speed reported by the scene.
 
 ## Configuration and dependencies
 

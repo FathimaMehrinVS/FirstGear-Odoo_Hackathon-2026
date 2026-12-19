@@ -1,21 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bike, CarFront, Gamepad2, Trophy, Zap, ShieldCheck, MoveRight } from 'lucide-react';
+import { ArrowLeft, Bike, CarFront, Gamepad2, Trophy, ShieldCheck, MoveRight } from 'lucide-react';
 import { MobileLayout } from '@/shared/layouts/mobile-layout';
 import type { NavItem } from '@/shared/types/common';
 import { apiClient } from '@/shared/api/api-client';
 import { RoadRushScene, type RoadRushCheckpoint } from './road-rush-scene';
 import './road-rush.css';
 
-type RoadQuestion = { id?: number; sign: string; prompt: string; answers: string[]; correct?: string; explanation?: string };
-const questions: RoadQuestion[] = [
-  { sign: 'STOP', prompt: 'What should you do at a red octagonal sign?', answers: ['Slow down and continue', 'Stop fully, then proceed when safe', 'Sound the horn and turn'], correct: 'Stop fully, then proceed when safe', explanation: 'A STOP sign requires a complete stop before the line or crossing.' },
-  { sign: '30', prompt: 'A circular sign with a red border and “30” means:', answers: ['Minimum speed 30 km/h', 'Speed limit 30 km/h', 'Road number 30'], correct: 'Speed limit 30 km/h', explanation: 'A red-bordered speed sign shows the maximum permitted speed.' },
-  { sign: '↗', prompt: 'A warning sign for a right bend tells you to:', answers: ['Turn right at the next road', 'Expect a right-hand curve ahead', 'Overtake on the right'], correct: 'Expect a right-hand curve ahead', explanation: 'Slow down and stay in your lane as the road bends to the right.' },
-  { sign: 'P', prompt: 'A crossed-out parking sign means:', answers: ['Parking is allowed briefly', 'No parking in the marked area', 'Only two-wheelers may park'], correct: 'No parking in the marked area', explanation: 'The crossed-out P indicates parking is prohibited where the sign applies.' },
-  { sign: '🚸', prompt: 'When you see a school crossing warning, you should:', answers: ['Increase speed to clear the area', 'Slow down and watch for pedestrians', 'Stop only if someone waves'], correct: 'Slow down and watch for pedestrians', explanation: 'Children may cross unexpectedly; approach carefully and be ready to stop.' },
-];
 const gameNav: NavItem[] = [
   { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 },
 ];
@@ -42,27 +34,21 @@ export function RoadRushPage() {
   const [routeStarted, setRouteStarted] = useState(false);
   const [checkpoint, setCheckpoint] = useState<{ type: RoadRushCheckpoint; speed: number; safe: boolean; explanation: string } | null>(null);
   const [finished, setFinished] = useState(false);
-  const [deck, setDeck] = useState<RoadQuestion[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [gameError, setGameError] = useState('');
   const [busy, setBusy] = useState(false);
-  const speedQuestion = deck.find(item => /30|speed limit/i.test(item.sign + ' ' + item.prompt));
-  const stopQuestion = deck.find(item => /stop/i.test(item.sign + ' ' + item.prompt));
-
   async function startGame(choice: 'Car' | 'Two-wheeler') {
     if (busy) return;
     setBusy(true); setGameError(''); setScore(0); setLives(3); setSpeed(0); setProgress(0);
-    setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setDeck([]); setSafeDecisions(0); setResumeToken(0);
+    setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setSafeDecisions(0); setResumeToken(0);
     if (localPreview) {
-      setDeck(questions); setVehicle(choice); setBusy(false); return;
+      setVehicle(choice); setBusy(false); return;
     }
     try {
-      const { data } = await apiClient.post<{ id: number; questions: { id: number; question: string; options: string[]; sign_code: string | null; category: string | null }[] }>('/game/sessions', {
+      const { data } = await apiClient.post<{ id: number }>('/game/sessions', {
         vehicle_type: choice === 'Car' ? 'car' : 'two_wheeler', level: 'city',
       });
-      if (!data.questions.length) throw new Error('No practice questions are available.');
       setSessionId(data.id);
-      setDeck(data.questions.map((item) => ({ id: item.id, sign: item.sign_code ?? item.category ?? 'ROAD', prompt: item.question, answers: item.options })));
       setVehicle(choice);
     } catch {
       setVehicle(null);
@@ -71,24 +57,19 @@ export function RoadRushPage() {
   }
 
   async function handleCheckpoint(type: RoadRushCheckpoint, currentSpeed: number) {
-    const safe = type === 'speed' ? currentSpeed <= 30 : currentSpeed <= 1.5;
-    const target = type === 'speed' ? speedQuestion : stopQuestion;
-    const correctIndex = target?.answers.findIndex(answer => type === 'speed'
-      ? /speed limit|maximum.*speed|not exceed/i.test(answer)
-      : /stop fully|full stop|complete stop|stop before/i.test(answer)) ?? -1;
-    const incorrectIndex = target?.answers.findIndex((_, index) => index !== correctIndex) ?? -1;
-    let explanation = target?.explanation ?? (type === 'speed'
+    let safe = type === 'speed' ? currentSpeed <= 30 : currentSpeed <= 1.5;
+    let explanation = type === 'speed'
       ? 'Keep your speed at or below the posted limit.'
-      : 'A STOP sign requires a complete stop before the line.');
-    if (safe) setSafeDecisions(value => value + 1);
-    setBusy(sessionId !== null && !!target?.id && (safe ? correctIndex : incorrectIndex) >= 0);
+      : 'A STOP sign requires a complete stop before the line.';
+    setBusy(sessionId !== null);
     setGameError('');
-    if (sessionId !== null && target?.id && (safe ? correctIndex : incorrectIndex) >= 0) {
+    if (sessionId !== null) {
       try {
-        const { data } = await apiClient.post<{ score: number; lives: number; explanation: string }>(`/game/sessions/${sessionId}/answers`, {
-          question_id: target.id,
-          chosen_index: safe ? correctIndex : incorrectIndex,
+        const { data } = await apiClient.post<{ passed: boolean; score: number; lives: number; explanation: string }>(`/game/sessions/${sessionId}/checkpoints`, {
+          checkpoint: type,
+          speed_kmh: currentSpeed,
         });
+        safe = data.passed;
         setScore(data.score);
         setLives(data.lives);
         explanation = data.explanation || explanation;
@@ -99,6 +80,7 @@ export function RoadRushPage() {
       setScore(value => Math.max(0, value + (safe ? (type === 'speed' ? 50 : 100) : -25)));
       if (!safe) setLives(value => Math.max(0, value - 1));
     }
+    if (safe) setSafeDecisions(value => value + 1);
     setCheckpoint({ type, speed: currentSpeed, safe, explanation });
     setBusy(false);
   }
@@ -121,7 +103,7 @@ export function RoadRushPage() {
 
   function restart() {
     setBusy(false); setVehicle(null); setLobbyStep('rules'); setScore(0); setLives(3); setSafeDecisions(0); setSpeed(0); setProgress(0); setResumeToken(0);
-    setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setDeck([]); setGameError('');
+    setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setGameError('');
   }
 
   return <MobileLayout navItems={gameNav}><main className="game-page road-rush-page">

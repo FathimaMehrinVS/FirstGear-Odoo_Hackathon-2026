@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,3 +67,20 @@ class GameAnswer(Base):
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GameCheckpointEvent(Base):
+    __tablename__ = "game_checkpoint_events"
+    __table_args__ = (
+        UniqueConstraint("session_id", "checkpoint_code", name="uq_game_checkpoint_session_code"),
+        CheckConstraint("checkpoint_code IN ('speed','stop')", name="ck_game_checkpoint_code"),
+        CheckConstraint("speed_kmh >= 0 AND speed_kmh <= 200", name="ck_game_checkpoint_speed"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("game_sessions.id", ondelete="RESTRICT"), nullable=False, index=True)
+    checkpoint_code: Mapped[str] = mapped_column(String(12), nullable=False)
+    speed_kmh: Mapped[float] = mapped_column(Float, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

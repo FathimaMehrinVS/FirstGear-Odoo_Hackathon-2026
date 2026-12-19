@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import require_roles
 from app.modules.game import service
-from app.modules.game.schemas import GameAnswerCreate, GameAnswerOut, GameBriefingOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
+from app.modules.game.schemas import GameBriefingOut, GameCheckpointCreate, GameCheckpointOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
 
 router = APIRouter(tags=["Road Rush game"])
 
@@ -19,9 +19,9 @@ def post_session(body: GameStart, db: Session = Depends(get_db), actor=Depends(r
     return service.start_session(db, actor, body.vehicle_type, body.level)
 
 
-@router.post("/game/sessions/{session_id}/answers", response_model=GameAnswerOut)
-def post_answer(session_id: int, body: GameAnswerCreate, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
-    return service.answer(db, actor, session_id, body.question_id, body.chosen_index)
+@router.post("/game/sessions/{session_id}/checkpoints", response_model=GameCheckpointOut)
+def post_checkpoint(session_id: int, body: GameCheckpointCreate, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
+    return service.record_checkpoint(db, actor, session_id, body.checkpoint, body.speed_kmh)
 
 
 @router.post("/game/sessions/{session_id}/finish", response_model=GameFinishOut)

@@ -79,9 +79,8 @@
 - [ ] **Reverse explanation:** explain M2's Training slice (booking concurrency, 3-hour rule, countdown) without help
 
 ## 10:45–12:15 — A-1 Road Rush India (add-on)
-- [ ] Seed ~40 questions (`practice_questions` + `vehicle_type`, `level`, `sign_code`, `explanation`) — verify wording against the Parivahan Sarathi mock test
-- [ ] `POST /v1/game/sessions` (10 questions, no answers)
-- [ ] `POST /v1/game/sessions/{id}/answers`: +10 correct, −5 wrong, +5 per 3-streak, timeout 0, 3 lives, score ≥ 0, one answer per question
+- [ ] Road Rush `POST /v1/game/sessions` starts a car or two-wheeler run without requiring quiz questions
+- [ ] `POST /v1/game/sessions/{id}/checkpoints`: speed at or below 30 km/h = +50; stop at or below 1.5 km/h = +100; missed checkpoint = −25 and one life; score ≥ 0; each checkpoint once per run
 - [ ] `POST /v1/game/sessions/{id}/finish`
 - [ ] Game UI level 1 for car and two-wheeler (vehicle pick, question card, score, explanation)
 - [ ] If time: animated road + SVG sign components, levels 2–3, leaderboard, mistakes deck
@@ -125,7 +124,7 @@
 - [ ] Car course for a 17-year-old → `UNDER_AGE`
 - [ ] Duplicate phone → `DUPLICATE_LEARNER` with existing id
 - [ ] Learner reading another learner's invoice → 404
-- [ ] Game: +10 / −5 / streak +5 / timeout 0 / double answer → 409
+- [ ] Game: speed/stop thresholds, safe and missed checkpoint scoring, duplicate checkpoint → 409, finish and saved run summary
 
 ## E2E checklist items you run (1–7)
 - [ ] 1. Cold start with `start-demo.ps1` < 1 min

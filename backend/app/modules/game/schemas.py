@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 VehicleType = Literal["car", "two_wheeler"]
 GameLevel = Literal["city", "expressway", "ghat"]
@@ -16,38 +16,29 @@ class GameBriefingOut(BaseModel):
     coach_message: str = Field(min_length=1, max_length=240)
 
 
-class GameQuestionOut(BaseModel):
-    id: int
-    question: str
-    options: list[str]
-    category: str | None
-    sign_code: str | None
-
-
 class GameSessionOut(BaseModel):
     id: int
     vehicle_type: VehicleType
     level: GameLevel
-    questions: list[GameQuestionOut]
     score: int
     lives: int
     status: Literal["playing", "finished", "game_over"]
 
 
-class GameAnswerCreate(BaseModel):
-    question_id: int
-    chosen_index: int | None = Field(default=None, ge=0)
+class GameCheckpointCreate(BaseModel):
+    checkpoint: Literal["speed", "stop"]
+    speed_kmh: float = Field(ge=0, le=200)
 
 
-class GameAnswerOut(BaseModel):
-    is_correct: bool
-    correct_index: int
+class GameCheckpointOut(BaseModel):
+    checkpoint: Literal["speed", "stop"]
+    passed: bool
+    speed_kmh: float
     explanation: str
     points: int
     score: int
-    streak: int
     lives: int
-    status: str
+    status: Literal["playing", "finished", "game_over"]
 
 
 class GameFinishOut(BaseModel):
