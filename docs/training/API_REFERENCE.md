@@ -116,3 +116,8 @@ Use /v1 before every path below. Responses are JSON. Invitations and parent URLs
 | PATCH /licences/{aid}/attempts/{tid} | Staff or owner with {"result":"passed"} or failed after test starts | Records result once. Failure permits another attempt inside validity |
 
 Login and activation share a 20-request per minute per client process limit (429) and 8192-byte body limit (413). Manual POST /invoices now requires a matching active enrollment and a single correct course fee. Refresher and extra charges are server-generated. Early cancellation of an already paid charge returns 409 if a refund would be required. No automatic refund is issued.
+## Access policy and credit quote
+
+Parent sharing is disabled by default. Both generation and viewing require PARENT_LINKS_ENABLED=true after scope review. Revoke remains available. Only newly issued grants work. Parent summaries omit dues and provide no invoice rows. Do not use the legacy parent_token returned by the old CRM conversion. M3 must remove the financial display before enabling the parent screen.
+
+GET /v1/enrollments/{enrollment_id}/credit-snapshot lets staff, owners and the enrolled learner preview the next booking. Returns consumed, booked, remaining, kind (course, extra or refresher) and price including tax. A quote does not reserve a credit. M1 must recheck inside the booking transaction and obtain confirmation for changed charges.

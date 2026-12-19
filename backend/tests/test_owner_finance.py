@@ -29,6 +29,13 @@ def test_scope_and_credits(client, db, factory, make_instructor, make_enrollment
     assert client.get(url, headers=headers).status_code == 200
     assert client.get(url+"/balance", headers=headers).json()["remaining"] == 19
     assert get_lesson_balance(db, enr.id).booked == 1
+    preview = url + "/credit-snapshot"
+    assert client.get(preview, headers=staff).json()["kind"] == "course"
+    enr.lessons_total = 1
+    db.commit()
+    quote = client.get(preview, headers=staff).json()
+    assert quote["kind"] == "extra" and Decimal(str(quote["price"])) == 531
+    assert client.get(preview, headers=headers).status_code == 403
 
 
 def test_invoice_identity(db, client, auth_headers, make_enrollment, make_learner):

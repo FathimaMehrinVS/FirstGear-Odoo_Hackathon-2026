@@ -2,6 +2,8 @@ from fastapi import Response, APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.config import settings
+from app.core.errors import NotFound
 from app.core.deps import require_roles
 from app.modules.learners import service
 from app.modules.learners.schemas import LearnerHistoryOut, LearnerOut, LearnerPage, LearnerUpdate, ParentLinkOut, ParentViewOut
@@ -31,12 +33,16 @@ def get_history(learner_id: int, db: Session = Depends(get_db), actor=Depends(re
 
 @router.post("/learners/{learner_id}/parent-link", response_model=ParentLinkOut)
 def post_parent_link(learner_id: int, response: Response, db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
+    if not settings.parent_links_enabled:
+        raise NotFound()
     response.headers["Cache-Control"] = "no-store"
     return service.get_parent_link(db, learner_id)
 
 
-@router.get("/parent/{token}", response_model=ParentViewOut)
+@router.get("/parent/{token}", response_model=ParentViewOut, response_model_exclude_none=True)
 def get_parent(token: str, response: Response, db: Session = Depends(get_db)):
+    if not settings.parent_links_enabled:
+        raise NotFound()
     response.headers["Cache-Control"] = "no-store"
     return service.get_parent_view(db, token)
 

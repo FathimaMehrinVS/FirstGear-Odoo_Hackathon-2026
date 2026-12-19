@@ -90,8 +90,6 @@ def get_parent_view(db: Session, token: str) -> dict:
     learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.id == lid, Learner.deleted_at.is_(None)))
     if learner is None:
         raise _error(404, "NOT_FOUND", "This parent link is invalid or has expired.")
-    due = db.scalar(select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0)).where(Invoice.learner_id == learner.id, Invoice.status != "void")) or 0
-    invoices = db.scalars(select(Invoice).where(Invoice.learner_id == learner.id).order_by(Invoice.issue_date.desc(), Invoice.id.desc())).all()
     course = learner.enrollments[-1].course.name if learner.enrollments else None
     balance = {"total": sum((enrollment.lessons_total or 0) for enrollment in learner.enrollments), "consumed": 0, "booked": 0, "remaining": 0}
     for enrollment in learner.enrollments:
@@ -111,7 +109,7 @@ def get_parent_view(db: Session, token: str) -> dict:
         pass
     progress = [dict(skill=row["name"], rating=row["rating"], lesson_date=row["date"].astimezone(LOCAL).date())
                 for row in get_progress(db, SimpleNamespace(role="parent"), learner.id)]
-    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": progress, "licence": licence, "due": str(due), "invoices": invoices}
+    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": progress, "licence": licence}
 
 
 def get_parent_link(db: Session, learner_id: int) -> dict:

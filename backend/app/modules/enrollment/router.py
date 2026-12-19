@@ -32,3 +32,8 @@ def get_balance(enrollment_id: int, db: Session = Depends(get_db), actor=Depends
 @router.post("/enrollments/{enrollment_id}/sign", response_model=EnrollmentOut)
 def post_sign(enrollment_id: int, body: EnrollmentSign, db: Session = Depends(get_db), actor=Depends(require_roles("learner", "staff"))):
     return service.sign_enrollment(db, enrollment_id, body.signed_name, actor)
+
+
+@router.get("/enrollments/{enrollment_id}/credit-snapshot")
+def snapshot(enrollment_id: int, actor=Depends(require_roles("owner", "staff", "learner")), db=Depends(get_db)):
+    return service.credit_snapshot(db, actor, enrollment_id)

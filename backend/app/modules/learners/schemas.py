@@ -104,5 +104,5 @@ class ParentViewOut(BaseModel):
     balance: dict[str, int | str] = Field(default_factory=dict)
     progress: list[ParentProgressOut] = Field(default_factory=list)
     licence: dict[str, str | None] | None = None
-    due: str = "0.00"
+    due: str | None = None
     invoices: list[ParentInvoiceOut] = Field(default_factory=list)

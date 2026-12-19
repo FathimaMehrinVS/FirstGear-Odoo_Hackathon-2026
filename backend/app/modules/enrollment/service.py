@@ -62,6 +62,27 @@ def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: 
     return enrollment
 
 
+def credit_snapshot(db, actor, enrollment_id, lock=False):
+    """Read inside the booking transaction. Only active enrollments can reserve."""
+    from app.core.errors import require
+    from app.modules.learners.service import get_learner
+    from app.modules.scheduling.service import balance
+    from app.modules.billing.gst import price_line
+
+    row = get_enrollment(db, enrollment_id, lock=lock)
+    get_learner(db, row.learner_id, actor)
+    require(row.status == "active", "INVALID_TRANSITION", "Inactive enrollment", 409)
+    course = db.get(Course, row.course_id)
+    usage = balance(db, row)
+    if course.is_per_lesson:
+        kind, unit = "refresher", row.price_snapshot
+    elif usage["remaining"]:
+        kind, unit = "course", Decimal("0")
+    else:
+        kind, unit = "extra", course.extra_lesson_price
+    return dict(**usage, kind=kind, price=price_line(unit, 1, course.gst_rate).total_amount)
+
+
 def get_lesson_balance(db: Session, enrollment_id: int) -> LessonBalance:
     enrollment = get_enrollment(db, enrollment_id)
     total = enrollment.lessons_total or 0

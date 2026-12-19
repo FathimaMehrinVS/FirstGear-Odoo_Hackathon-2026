@@ -100,3 +100,6 @@ B08 B10. New licensing handlers reuse CRM conversion, existing computed eligibil
 ## 2026-12-19 · feat(enrollment): persist idempotent trial conversion receipts
 
 C3 handoff for M1. activate_and_enroll verifies the completed trial, contact and identity, then provisions with the caller's transaction. A conversion_receipts row identifies the original invoice and enrollment after subsequent purchases. Existing CRM still uses the earlier calls until M1 connects this helper. Tests verified forced invoice failure rollback, replay and incomplete trial denial. 73 tests passed. Local Alembic 0006 check and all three PostgreSQL booking races passed.
+## 2026-12-19 · feat(learner): quote booking credits and gate parent sharing
+
+B03 B11. Added scoped credit_snapshot with optional enrollment lock and tax-inclusive next price. Parent access defaults off until reviewed and omits financial data. Tests cover pricing and access, disabled sharing, expiry and revocation. Full suite 73 passed, one warning. See TESTING and INTEGRATION for PostgreSQL evidence and remaining team work.

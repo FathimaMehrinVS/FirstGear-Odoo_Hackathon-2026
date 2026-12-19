@@ -44,15 +44,25 @@ def test_expiry_and_price(client, db, make_enrollment, auth_headers):
     assert client.patch(url, headers=h, json={**pricing,"price":-1}).status_code == 422
 
 
-def test_parent_links(client, db, make_learner, auth_headers):
+def test_parent_links(client, db, make_learner, auth_headers, monkeypatch):
+    from app.core.config import settings
     learner = make_learner()
     h = auth_headers("staff")
     db.commit()
     url = f"/v1/learners/{learner.id}/parent-link"
+    monkeypatch.setattr(settings, "parent_links_enabled", False)
+    assert client.post(url, headers=h).status_code == 404
+    monkeypatch.setattr(settings, "parent_links_enabled", True)
     token = client.post(url, headers=h).json()["token"]
     path = "/v1/parent/"+token
     assert client.get(path).status_code == 200
-    assert token != db.scalar(select(AccessGrant)).digest
+    assert "due" not in client.get(path).json()
+    grant = db.scalar(select(AccessGrant))
+    assert token != grant.digest
+    grant.expires_at = datetime.now(timezone.utc)-timedelta(hours=1)
+    db.commit()
+    assert client.get(path).status_code == 404
+    path = "/v1/parent/" + client.post(url, headers=h).json()["token"]
     assert client.delete(url, headers=h).status_code == 204
     assert client.get(path).status_code == 404
 
