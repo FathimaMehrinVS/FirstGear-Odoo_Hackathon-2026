@@ -31,6 +31,7 @@ export function RoadRushPage() {
     retry: false,
     queryFn: async () => (await apiClient.get<GameBriefing>('/game/briefing')).data,
   });
+  const [lobbyStep, setLobbyStep] = useState<'rules' | 'vehicle'>('rules');
   const [vehicle, setVehicle] = useState<'Car' | 'Two-wheeler' | null>(null);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
@@ -119,7 +120,7 @@ export function RoadRushPage() {
   }
 
   function restart() {
-    setBusy(false); setVehicle(null); setScore(0); setLives(3); setSafeDecisions(0); setSpeed(0); setProgress(0); setResumeToken(0);
+    setBusy(false); setVehicle(null); setLobbyStep('rules'); setScore(0); setLives(3); setSafeDecisions(0); setSpeed(0); setProgress(0); setResumeToken(0);
     setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setDeck([]); setGameError('');
   }
 
@@ -128,20 +129,34 @@ export function RoadRushPage() {
     <div className="road-rush-content">
       {gameError && <p className="game-disclaimer road-rush-error" role="alert">{gameError}</p>}
       {!vehicle ? <section className="game-card panel game-lobby">
-        <div className="game-lobby-copy"><span className="game-kicker"><i /> 3D SAFE-DRIVING RUN</span><h1>Take the wheel.<br /><em>Read the road.</em></h1><p>Drive a short city route, spot the signs, and make safe decisions behind the wheel. Your run is scored for control and awareness—not speed.</p>
-          <section className="rr-briefing" aria-labelledby="rr-briefing-title">
-            <div className="rr-briefing-heading"><span className="game-kicker"><i /> BEFORE YOU DRIVE</span><span className="rr-briefing-source">{briefing.data?.mode === 'groq' ? 'GROQ COACH' : 'CORE RULES'}</span></div>
-            <p id="rr-briefing-title" className="rr-briefing-coach">{briefing.data?.coach_message ?? briefingFallback}</p>
-            <div className="rr-rule-grid">
-              <div><strong>01 · SPEED</strong><span>Cross the 30 km/h checkpoint at 30 or below.</span></div>
-              <div><strong>02 · STOP</strong><span>Brake to a full stop before the STOP line.</span></div>
-              <div><strong>03 · CONTINUE</strong><span>Read checkpoint feedback before driving on.</span></div>
-            </div>
-          </section>
-          <div className="game-choice-row"><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Car')}><span className="game-choice-icon"><CarFront /></span><span><strong>{busy ? 'Preparing…' : 'Car learner'}</strong><small>Take the driver’s seat</small></span><MoveRight className="game-choice-arrow" /></button><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Two-wheeler')}><span className="game-choice-icon"><Bike /></span><span><strong>{busy ? 'Preparing…' : 'Two-wheeler'}</strong><small>Practice road awareness</small></span><MoveRight className="game-choice-arrow" /></button></div>
-          <div className="game-lobby-meta"><span><Zap /> 3D practice route</span><span><ShieldCheck /> Safety-first scoring</span></div>
+        <div className="rr-stepper" aria-label="Road Rush setup">
+          <div className={lobbyStep === 'rules' ? 'is-active' : 'is-done'}><i>{lobbyStep === 'vehicle' ? '✓' : '01'}</i><span>Read the rules</span></div>
+          <b />
+          <div className={lobbyStep === 'vehicle' ? 'is-active' : ''}><i>02</i><span>Choose a vehicle</span></div>
         </div>
-        <div className="game-scene" aria-hidden="true"><div className="scene-signpost"><span className="scene-sign">STOP</span></div><span className="scene-caption">YOUR NEXT SAFE MOVE STARTS HERE</span></div>
+        {lobbyStep === 'rules' ? <div className="rr-lobby-step rr-rules-step">
+          <span className="game-kicker"><i /> BEFORE YOU DRIVE</span>
+          <h1>Know the road.<br /><em>Then take the wheel.</em></h1>
+          <p className="rr-step-description">A quick guide to the two driving checks in this city run.</p>
+          <section className="rr-briefing" aria-labelledby="rr-briefing-title">
+            <div className="rr-briefing-heading"><span className="rr-briefing-label">YOUR ROAD RUSH COACH</span><span className="rr-briefing-source">{briefing.data?.mode === 'groq' ? 'GROQ COACH' : 'CORE RULES'}</span></div>
+            <p id="rr-briefing-title" className="rr-briefing-coach">{briefing.data?.coach_message ?? briefingFallback}</p>
+          </section>
+          <div className="rr-rule-grid">
+            <div><i>01</i><strong>Watch your speed</strong><span>Cross the 30 km/h checkpoint at 30 or below.</span></div>
+            <div><i>02</i><strong>Make a full stop</strong><span>Brake before the STOP line and wait for the checkpoint.</span></div>
+            <div><i>03</i><strong>Learn as you go</strong><span>Read the feedback before continuing along the route.</span></div>
+          </div>
+          <div className="rr-step-footer"><span><ShieldCheck /> Safety-first practice · no time limit</span><button className="primary-button" type="button" onClick={() => setLobbyStep('vehicle')}>Choose vehicle <MoveRight /></button></div>
+        </div> : <div className="rr-lobby-step rr-vehicle-step">
+          <button className="rr-step-back" type="button" onClick={() => setLobbyStep('rules')}><ArrowLeft /> Back to rules</button>
+          <span className="game-kicker"><i /> STEP 02 · YOUR RIDE</span>
+          <h1>Choose your <em>vehicle.</em></h1>
+          <p className="rr-step-description">Pick the vehicle you want to practice with. Your city route is ready.</p>
+          <div className="game-choice-row"><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Car')}><span className="game-choice-icon"><CarFront /></span><span><strong>{busy ? 'Preparing…' : 'Car learner'}</strong><small>Take the driver’s seat</small></span><MoveRight className="game-choice-arrow" /></button><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Two-wheeler')}><span className="game-choice-icon"><Bike /></span><span><strong>{busy ? 'Preparing…' : 'Two-wheeler'}</strong><small>Practice road awareness</small></span><MoveRight className="game-choice-arrow" /></button></div>
+          {busy && <p className="rr-preparing">Preparing your road run…</p>}
+          <div className="game-scene" aria-hidden="true"><div className="scene-signpost"><span className="scene-sign">STOP</span></div><span className="scene-caption">YOUR NEXT SAFE MOVE STARTS HERE</span></div>
+        </div>}
       </section> : finished ? <section className="game-card panel game-result rr-results"><span className="game-emblem"><Trophy /></span><p className="eyebrow">RUN COMPLETE</p><h1>Good drive, learner.</h1><div className="result-score">{score}<small>safety points</small></div><div className="rr-result-grid"><div><strong>{progress}%</strong><span>route covered</span></div><div><strong>{safeDecisions}/2</strong><span>safe decisions</span></div><div><strong>{lives}/3</strong><span>lives remaining</span></div></div><p>Review the feedback from each sign, then take another run to build safer habits.</p><button className="primary-button" type="button" onClick={restart}>Drive again</button></section> : <section className="rr-game-shell">
         <RoadRushScene vehicle={vehicle} started={routeStarted} paused={Boolean(checkpoint) || busy} resumeToken={resumeToken} onSpeed={setSpeed} onProgress={setProgress} onCheckpoint={(type, currentSpeed) => void handleCheckpoint(type, currentSpeed)} onComplete={() => void finishRun()} />
         <div className="rr-hud-top"><div className="rr-hud-brand"><span>ROAD RUSH</span><small>{vehicle.toUpperCase()} · CITY ROUTE</small></div><div className="rr-route-progress"><span>ROUTE</span><div><i style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div><div className="rr-safety-score"><Trophy />{score}</div></div>
