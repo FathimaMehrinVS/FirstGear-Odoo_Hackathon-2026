@@ -121,3 +121,18 @@ Login and activation share a 20-request per minute per client process limit (429
 Parent sharing is disabled by default. Both generation and viewing require PARENT_LINKS_ENABLED=true after scope review. Revoke remains available. Only newly issued grants work. Parent summaries omit dues and provide no invoice rows. Do not use the legacy parent_token returned by the old CRM conversion. M3 must remove the financial display before enabling the parent screen.
 
 GET /v1/enrollments/{enrollment_id}/credit-snapshot lets staff, owners and the enrolled learner preview the next booking. Returns consumed, booked, remaining, kind (course, extra or refresher) and price including tax. A quote does not reserve a credit. M1 must recheck inside the booking transaction and obtain confirmation for changed charges.
+
+
+## Workspace additions
+
+| Method and path | Access and input | Result |
+|---|---|---|
+| PATCH /v1/auth/me | Signed in, full_name and optional phone | Account display details. Official learner and instructor records stay separate. |
+| POST /v1/auth/password | Signed in, current_password and password | Signs out existing sessions. Wrong current password returns 403. |
+| POST /v1/admin/recovery | Owner, current_password and another active account email | One-time recovery token, valid 24 hours. Verify identity before private handoff. |
+| POST /v1/auth/reset | Recovery token and password | A used or invalid code returns 404. Use at least 12 characters and at most 72 bytes. |
+| GET /v1/notifications | Signed in, offset and limit | Personal inbox. PATCH /v1/notifications/{id}/read marks a message read. |
+| GET /v1/parent-sharing | Staff or owner | Returns enabled. POST or DELETE /v1/learners/{id}/parent-link creates or revokes access. |
+| GET /v1/parent/{token} | Valid link | Progress, schedule and licence stage. No invoice amounts. |
+
+GET /v1/assistant/status returns mode, ai_enabled and role-specific suggestions. POST /v1/assistant/chat accepts a message of 1–500 characters. Each answer includes mode, source, suggestions and answer. For example, ask “Unread notifications”. Local rules handle recognized topics when Groq is disabled or unavailable. School totals are office-only. Learner package and fee questions always use the current learner.

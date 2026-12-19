@@ -108,3 +108,27 @@ B03 B11. Added scoped credit_snapshot with optional enrollment lock and tax-incl
 The signed-in screens now reuse the public site's showroom photo, warm orange controls and dark panels. The screen-only styles in frontend/src/workspace.css load after theme.css in main.tsx so print styles remain independent. StaffLayout adds mobile navigation and FrontOfficeHome links to enquiries and scheduling. Training.tsx derives totals, filters and the next lesson from fetched records. Instructor results cover the current day. Skill bars show the existing score out of five. No API or schema changes.
 
 After removing an unused PageHeader import, npm run build passed TypeScript and Vite. The mock preview returned HTTP 200 for /overview, the stylesheet module and the showroom PNG. Browser attachment timed out. Still check desktop and phone layouts, long names and balances, schedule filters, and authenticated learner and instructor views with live data.
+## 2026-12-19 — use live APIs and open enquiry shortcuts directly
+
+Removed the preview bypass from App, login, Road Rush and the front-office service. A failed request now stays visible instead of using sample records. Dashboard enquiry actions pass state to open the form. Course choices come from GET /v1/courses. TypeScript passed after removing an unused score binding. Parent sharing still needs privacy and availability fixes.
+## 2026-12-19 — protect financial data and manage expiring links
+
+Learner routes, schemas and service limit GET /v1/parent/{token} to read-only progress, next lesson and licence stage. The previous response exposed invoices and failed the privacy test. GET /v1/parent-sharing checks the school setting. Staff and owners can POST or DELETE /v1/learners/{id}/parent-link. Creation replaces the prior grant. Learner detail shows a countdown for the newly issued link. Raw URLs are not saved in the learner record. Enable PARENT_LINKS_ENABLED=true in the server environment only for schools allowing sharing. Five owner auth tests passed on SQLite including replacement, expiration, revocation and privacy. TypeScript passed.
+## 2026-12-19 — paginate records and show live course and billing summaries
+
+GET /v1/learners?limit=25&offset=0 and GET /v1/learners/{id} now group active and completed enrollments, completed course lessons, upcoming schedules and non-void invoice balances. Separate grouped queries prevent double-counting and hide balances from instructors. The learner page resets pagination on search. Fixed serialization of zero progress and committed fixture data before testing denied access. TypeScript passed and nine SQLite workspace, finance and training integration tests passed.
+## 2026-12-19 — add profile updates and owner-assisted password recovery
+
+PATCH /v1/auth/me changes the account display name and phone only. POST /v1/auth/password checks the current password. POST /v1/admin/recovery requires an owner password and a different active account email. Hand the code privately to the verified person for POST /v1/auth/reset. Existing access grants store only the digest and expire after 24 hours. There is no email delivery or self-recovery for a sole owner. Session versions change with credentials so existing users must sign in again after deployment. Updated test token creation and login limits. Fifteen SQLite tests passed across login, profile, notifications, password change, recovery and learner access for all four roles.
+## 2026-12-19 — connect account menus and notification inbox across roles
+
+The staff sidebar opens account settings. All four dashboard headers now offer a profile dropdown, password changes, sign out and a bell. The inbox pages through GET /v1/notifications and PATCHes /v1/notifications/{id}/read. Owner recovery codes stay in a temporary dialog. Forgot password on the login form accepts a code. Road Rush links back to My training. npm run build passed. Live browser role journeys still need visual testing.
+## 2026-12-19 — restore overview queries and normalize parent expiry
+
+A browser run with temporary SQLite accounts caught an invalid SQLAlchemy in__ call on overview and a naive UTC timestamp causing an early countdown. Corrected the invoice query, returned timezone-aware expiry and counted completed lessons separately from used credits. Added a regression test covering dashboard routes for all roles. Seven focused tests and TypeScript passed.
+## 2026-12-19 — link the front office breadcrumb to the dashboard
+
+The previous breadcrumb was plain text. In StaffLayout the first segment now links to /overview and the final segment announces the current page. TypeScript passed.
+## 2026-12-19 — add floating role-aware chat with optional Groq routing
+
+Moved help into the staff and mobile shells. The server selects read-only queries for each role and labels every reply. Groq rejected the initial model and successfully classified a generic question using openai/gpt-oss-20b. The local configuration now leaves Groq off with a blank key placeholder. Fixed a fallback that confused school dues with an individual balance. All 81 SQLite tests passed, npm run build passed, and browser checks verified role dashboards, parent expiry, navigation and two local database answers. See TESTING.md for scope.

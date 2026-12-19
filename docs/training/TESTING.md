@@ -40,7 +40,6 @@ In terminal two from the root run
 
 ```powershell
 Set-Location frontend
-$env:VITE_USE_MOCKS='false'
 $env:VITE_API_BASE_URL='http://127.0.0.1:8023/v1'
 npm.cmd run dev -- --host 127.0.0.1 --port 5183 --strictPort
 ```
@@ -75,3 +74,8 @@ On local main, python -m pytest -q ran 73 tests with zero failures, zero skips a
 Fresh private PostgreSQL firstgear_test reached 0005, seeded twice with 13 accounts, one linked learner and 18 vehicles, then reached 0006 with no pending Alembic differences. In a test shell configured for that dedicated database on 127.0.0.1 port 55483 only, python -m tests.owner_postgres adds two small fixture payments and checks same-invoice replay and cross-invoice conflict with separate sessions. Both passed. python -m tests.training_postgres also passed three resource races, direct overlaps and adjacency using separate schemas.
 
 One-off PostgreSQL checks exercised CRM trial completion with a simulated start time, actual conversion and payment, moving and cancelling, linking an email, invitation, activation, learner sign-in and dashboard, licence issue, test reservation, owner report denial and owner access. The new C3 helper also passed separate PostgreSQL receipt replay and rollback. No shared writes or browser verification. Last-credit and simultaneous breakdown-versus-booking races still need dedicated integration cases.
+
+
+## 2026-12-19 workspace regression
+
+81 backend tests passed with one warning using isolated SQLite. The TypeScript and Vite production build passed. Browser checks used temporary database accounts through real FastAPI routes. Staff and owner overviews loaded. Staff updated the account display name, marked a notification read, navigated Schedule → Front office → Add enquiry, opened a learner record, and created and revoked a parent link. A fresh link counted down from 24 hours. Instructor My Day and learner My Training opened with working profile menus. The assistant returned the staff unread count and learner package balance in local mode. One generic Groq classification was tested separately before disabling it. No browser test used shared Supabase accounts. PostgreSQL concurrency tests were not part of this run.

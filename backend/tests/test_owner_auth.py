@@ -51,12 +51,17 @@ def test_parent_links(client, db, make_learner, auth_headers, monkeypatch):
     db.commit()
     url = f"/v1/learners/{learner.id}/parent-link"
     monkeypatch.setattr(settings, "parent_links_enabled", False)
+    assert client.get("/v1/parent-sharing", headers=h).json() == {"enabled": False}
     assert client.post(url, headers=h).status_code == 404
     monkeypatch.setattr(settings, "parent_links_enabled", True)
+    assert client.get("/v1/parent-sharing", headers=h).json() == {"enabled": True}
+    first = client.post(url, headers=h).json()
+    assert datetime.fromisoformat(first["expires_at"].replace("Z", "+00:00")).tzinfo is not None
     token = client.post(url, headers=h).json()["token"]
+    assert client.get("/v1/parent/" + first["token"]).status_code == 404
     path = "/v1/parent/"+token
     assert client.get(path).status_code == 200
-    assert "due" not in client.get(path).json()
+    assert {"due", "invoices"}.isdisjoint(client.get(path).json())
     grant = db.scalar(select(AccessGrant))
     assert token != grant.digest
     grant.expires_at = datetime.now(timezone.utc)-timedelta(hours=1)

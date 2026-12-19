@@ -1,19 +1,19 @@
-import { CalendarDays, LogOut } from 'lucide-react';
+import { AssistantWidget } from '@/modules/training/AssistantWidget';
+import { CalendarDays } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { frontOfficeNav } from '@/modules/front-office/nav';
 import type { NavItem } from '@/shared/types/common';
 import type { ReactNode } from 'react';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
 import { useAuth } from '@/shared/auth/auth-context';
+import { AccountMenu } from '@/shared/auth/account-menu';
 
 import { ToastViewport } from '@/shared/components/toast-viewport';
 
 type StaffLayoutProps = { children: ReactNode; additionalNav?: NavItem[] };
 
 export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) {
-  const { user, logout } = useAuth();
-  const name = user?.full_name ?? 'Demo workspace';
-  const initials = name.split(' ').map(part => part[0]).slice(0, 2).join('');
+  const { user } = useAuth();
   const navItems = [...frontOfficeNav, ...additionalNav];
 
   const { pathname } = useLocation();
@@ -37,23 +37,21 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
         </nav>
         <div className="sidebar-bottom">
 
-          <div className="profile-card">
-            <span className="avatar">{initials}</span>
-            <span className="profile-copy"><strong>{name}</strong><small>{user?.role ?? 'Preview mode'}</small></span>
-
-          </div>
+          <AccountMenu sidebar/>
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><span>Front office</span><span className="crumb-slash">/</span><strong>{page}</strong></div>
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <NavLink to="/overview">Front office</NavLink>
+            <span className="crumb-slash" aria-hidden="true">/</span>
+            <strong aria-current="page">{page}</strong>
+          </nav>
           <div className="topbar-actions">
             <span className="office-date"><CalendarDays size={15} />{date}</span>
             <span className="topbar-divider" />
-            <span className="avatar avatar-small">{initials}</span>
-            <span className="topbar-name">{name}</span>{user && <button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut /></button>}
-
+            <AccountMenu/>
           </div>
         </header>
         <nav className="compact-nav" aria-label="Mobile workspace">
@@ -64,6 +62,7 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
         <div className="page-content">{children}</div>
         <ToastViewport />
       </main>
+      <AssistantWidget />
     </div>
   );
 }

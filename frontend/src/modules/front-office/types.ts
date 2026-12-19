@@ -48,7 +48,7 @@ export type PaymentMethod = 'UPI' | 'Cash' | 'Card';
 
 export type ParentSummary = {
   learner: Learner;
-  invoices: Invoice[];
+  licenceStage?: string;
   recentProgress: { title: string; note: string; date: string }[];
 };
 

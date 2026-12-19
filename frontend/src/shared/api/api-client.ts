@@ -6,9 +6,7 @@ export const apiClient = axios.create({
   timeout: 15_000,
 });
 
-export function withMocks(): boolean {
-  return import.meta.env.VITE_USE_MOCKS === 'true';
-}
+
 
 apiClient.interceptors.request.use((config) => {
   const token = window.localStorage.getItem('firstgear_access_token');

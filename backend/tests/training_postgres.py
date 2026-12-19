@@ -63,7 +63,7 @@ def run():
             cars.append(car.id)
             enrollments.append(enr.id)
         db.commit()
-        token = create_access_token(staff.id)
+        token = create_access_token(staff.id, staff.password_hash)
 
     app = create_app()
 

@@ -1,3 +1,4 @@
+import { AssistantWidget } from '@/modules/training/AssistantWidget';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '@/shared/types/common';
@@ -15,6 +16,7 @@ export function MobileLayout({ children, navItems }: MobileLayoutProps) {
           </NavLink>
         ))}
       </nav>
+      <AssistantWidget />
     </div>
   );
 }

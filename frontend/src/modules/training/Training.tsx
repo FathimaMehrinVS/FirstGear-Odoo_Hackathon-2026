@@ -1,7 +1,7 @@
-import { ArrowRight, CalendarDays, CarFront, Clock3, Gauge, LogOut, Sparkles, UserRound } from 'lucide-react'
+import { AccountMenu } from '@/shared/auth/account-menu'
+import { ArrowRight, CalendarDays, CarFront, Clock3, Gauge, Sparkles, UserRound } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
-import { AssistantWidget } from './AssistantWidget'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
@@ -40,7 +40,7 @@ function bookingKey() {
 }
 
 export function Training() {
-  const { user, logout, api } = useAuth()
+  const { user, api } = useAuth()
   const cache = useQueryClient()
   const instructor = user?.role === "instructor"
   const learner = user?.role === "learner"
@@ -81,8 +81,8 @@ export function Training() {
     ["Completed", lessons.data.filter(l=>l.status==="completed").length],
     ["Need attention", lessons.data.filter(l=>l.needs_attention && l.status==="scheduled").length]
   ]
-  return <main className={"fg-training" + (learner ? " learner-training" : "")}>
-    {personal && <div className="training-bar"><FirstGearBrand/><button onClick={logout}><LogOut size={15}/> Sign out</button></div>}
+  return <div className={"fg-training" + (learner ? " learner-training" : "")}>
+    {personal && <div className="training-bar"><FirstGearBrand/><AccountMenu/></div>}
     <header className="drive-hero">
       <div className="eyebrow"><Gauge size={16}/> {instructor?"Instructor":learner?"Learner":"Training operations"}</div>
       <h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1>
@@ -178,5 +178,5 @@ export function Training() {
       </article>
     })}
     {learner && user?.learner_id && <ProgressTab learnerId={user.learner_id}/>}
-  <AssistantWidget /></main>
+  </div>
 }

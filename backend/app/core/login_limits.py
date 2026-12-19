@@ -28,7 +28,8 @@ class LoginLimits:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["path"].rstrip("/") not in (
-                "/v1/auth/login", "/v1/auth/activate") or scope["method"] != "POST":
+                "/v1/auth/login", "/v1/auth/activate", "/v1/auth/password",
+                "/v1/auth/reset", "/v1/admin/recovery") or scope["method"] != "POST":
             return await self.app(scope, receive, send)
 
         async def reject(status, code):

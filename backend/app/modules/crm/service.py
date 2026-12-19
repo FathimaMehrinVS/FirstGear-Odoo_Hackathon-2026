@@ -85,7 +85,7 @@ def front_office_summary(db: Session) -> dict:
     dues = db.execute(
         select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0),
                func.count(func.distinct(Invoice.learner_id)))
-        .where(Invoice.status.in__(("unpaid", "partially_paid")), Invoice.total_amount > Invoice.amount_paid)
+        .where(Invoice.status.in_(("unpaid", "partially_paid")), Invoice.total_amount > Invoice.amount_paid)
     ).one()
     trial_at = (
         select(Lesson.starts_at)

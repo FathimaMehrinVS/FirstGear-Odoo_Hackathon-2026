@@ -3,12 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/shared/api/api-client';
 
 export type Role = 'owner' | 'staff' | 'instructor' | 'learner';
-type Profile = { id: number; full_name: string; role: Role; learner_id: number | null; instructor_id: number | null };
+type Profile = { email: string; phone: string | null; id: number; full_name: string; role: Role; learner_id: number | null; instructor_id: number | null };
 type Auth = {
   user: Profile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<Profile>;
   logout: () => void;
+  updateProfile: (name: string, phone: string | null) => Promise<void>;
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
 };
 const Context = createContext<Auth | null>(null);
@@ -51,7 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(response?.data?.message ?? 'Unable to reach FirstGear. Please try again.');
     }
   }
-  return <Context.Provider value={{ user, loading, login, logout, api }}>{children}</Context.Provider>;
+  async function updateProfile(full_name: string, phone: string | null) {
+    const updated = await api<Pick<Profile, 'full_name'|'phone'>>('/auth/me', {
+      method: 'PATCH', body: JSON.stringify({full_name, phone})
+    });
+    setUser(current => current && current.id === user?.id ? {...current, ...updated} : current);
+  }
+  return <Context.Provider value={{ user, loading, login, logout, api, updateProfile }}>{children}</Context.Provider>;
 }
 export function useAuth() {
   const value = useContext(Context);

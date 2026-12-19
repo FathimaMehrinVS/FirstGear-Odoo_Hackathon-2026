@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Kolkata"
     gst_rate: int = 18
     ai_enabled: bool = False
+    groq_api_key: SecretStr | None = Field(default=None, repr=False)
+    groq_model: str = "openai/gpt-oss-20b"
     parent_links_enabled: bool = False
 
     @model_validator(mode="after")
