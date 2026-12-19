@@ -1,5 +1,5 @@
 from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from hashlib import sha256
 from types import SimpleNamespace
 
@@ -69,12 +69,11 @@ def schedule_test(db, actor, application_id, start, key):
     require(app.dl_eligible_from and app.ll_expires_on and app.dl_eligible_from <= day <= app.ll_expires_on,
             "INVALID_DATE", "Outside licence eligibility window")
     context = slots.enrollment(db, actor, enrollment.id, lock=True)
-    end = start + timedelta(minutes=context.lesson_minutes)
-    teachers, cars, busy = slots.choices(slots.resources(db, start, end), context, start, end)
-    require(teachers and cars and not busy, "NO_SLOT", "Choose another test slot", 409)
     preferred = slots.most_used_vehicle_id(db, enrollment.id)
+    allocation = slots.allocate(db, context, start, preferred_vehicle_id=preferred)
     request = SimpleNamespace(enrollment_id=enrollment.id, starts_at=start,
-        instructor_id=teachers[0], vehicle_id=preferred if preferred in cars else cars[0])
+        instructor_id=allocation["instructor_id"], vehicle_id=allocation["vehicle_id"],
+        preferred_instructor_ids=[])
     lesson = slots.book_lesson(db, actor, request, request_key, lesson_type="test_day")
     # The attempt owns the enrollment. Keep generic paid lesson actions out of this reservation.
     lesson.enrollment_id = None
