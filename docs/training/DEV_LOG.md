@@ -129,3 +129,6 @@ A browser run with temporary SQLite accounts caught an invalid SQLAlchemy in__ c
 ## 2026-12-19 — link the front office breadcrumb to the dashboard
 
 The previous breadcrumb was plain text. In StaffLayout the first segment now links to /overview and the final segment announces the current page. TypeScript passed.
+## 2026-12-19 — add floating role-aware chat with optional Groq routing
+
+Moved help into the staff and mobile shells. The server selects read-only queries for each role and labels every reply. Groq rejected the initial model and successfully classified a generic question using openai/gpt-oss-20b. The local configuration now leaves Groq off with a blank key placeholder. Fixed a fallback that confused school dues with an individual balance. All 81 SQLite tests passed, npm run build passed, and browser checks verified role dashboards, parent expiry, navigation and two local database answers. See TESTING.md for scope.

@@ -2,7 +2,6 @@ import { AccountMenu } from '@/shared/auth/account-menu'
 import { CalendarDays, CarFront, Clock3, Gauge, UserRound } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
-import { AssistantWidget } from './AssistantWidget'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
@@ -177,5 +176,5 @@ export function Training() {
       </article>
     })}
     {learner && user?.learner_id && <ProgressTab learnerId={user.learner_id}/>}
-  <AssistantWidget /></div>
+  </div>
 }

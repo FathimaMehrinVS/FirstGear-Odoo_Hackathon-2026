@@ -34,3 +34,25 @@ def test_workspace_dashboard_routes(client, auth_headers, db):
         path = "/instructors/me/today" if role == "instructor" else "/scheduling/enrollments"
         response = client.get("/v1" + path, headers=headers)
         assert response.status_code == 200
+
+
+def test_assistant_authorized_topics(client, db, auth_headers, monkeypatch):
+    from app.modules.assistant import provider
+    for role in ("owner", "staff", "learner", "instructor"):
+        headers = auth_headers(role)
+        db.commit()
+        def ask(question):
+            response = client.post("/v1/assistant/chat", headers=headers, json={"message": question})
+            assert response.status_code == 200
+            return response.json()
+        assert ask("Today's lessons")["source"] == "Schedule"
+        assert ask("Unread notifications")["source"] == "Inbox"
+        expected = "Front office" if role in ("staff", "owner") else "Help"
+        assert ask("School outstanding dues")["source"] == expected
+        if role == "learner":
+            assert ask("My outstanding fees")["source"] == "Billing"
+            assert ask("My licence status")["source"] == "Licensing"
+            assert ask("Lessons left")["source"] == "Enrollments"
+    # A provider returning an out-of-scope topic cannot bypass the role check.
+    monkeypatch.setattr(provider, "classify", lambda question, topics: "dues")
+    assert ask("Show the school balance")["source"] == "Help"

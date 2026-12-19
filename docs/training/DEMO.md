@@ -48,4 +48,4 @@ Use the local Swagger page if a screen is unavailable. POST /v1/auth/login with 
 
 The merged API, real database constraints and live role reads were tested. The trial test supplied the scheduled time to the completion service. Visual navigation, responsive layouts and physical mobile operation still require rehearsal. Licensing, test outcomes, notifications, fleet replacement, full owner reports and compensation are incomplete. Supabase returned 503. Use the isolated preview. Do not run reset_demo.py.
 
-If the screen shows unexpected sample data, check VITE_USE_MOCKS=false and restart Vite. If login stops working after an API restart, sign out and sign in again. For missing records check the selected date, role, enrollment and API port before changing data.
+Check VITE_API_BASE_URL and restart Vite. If login stops working after an API restart, sign out and sign in again. For missing records check the selected date, role, enrollment and API port before changing data.

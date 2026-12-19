@@ -1,3 +1,4 @@
+import { AssistantWidget } from '@/modules/training/AssistantWidget';
 import { CalendarDays } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { frontOfficeNav } from '@/modules/front-office/nav';
@@ -61,6 +62,7 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
         <div className="page-content">{children}</div>
         <ToastViewport />
       </main>
+      <AssistantWidget />
     </div>
   );
 }
