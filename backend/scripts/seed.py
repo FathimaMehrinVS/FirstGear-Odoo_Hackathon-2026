@@ -2,10 +2,10 @@
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
-from seed_front_office import seed_history as seed_front_office_history
-from seed_front_office import seed_master as seed_front_office_master
-from seed_fleet import seed_master as seed_fleet_master
-from seed_training import seed_master as seed_training_master
+from scripts.seed_front_office import seed_history as seed_front_office_history
+from scripts.seed_front_office import seed_master as seed_front_office_master
+from scripts.seed_fleet import seed_master as seed_fleet_master
+from scripts.seed_training import seed_master as seed_training_master
 
 
 def seed_all():

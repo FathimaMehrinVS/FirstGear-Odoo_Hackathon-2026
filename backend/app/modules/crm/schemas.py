@@ -48,6 +48,8 @@ class EnquiryCreate(BaseModel):
 
 
 class EnquiryUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, min_length=10, max_length=15)
     source: Source | None = None
@@ -70,6 +72,13 @@ class EnquiryUpdate(BaseModel):
         if len(digits) not in (10, 12) or (len(digits) == 12 and not digits.startswith("91")):
             raise ValueError("Enter a valid Indian phone number.")
         return digits[-10:]
+
+    @field_validator("status")
+    @classmethod
+    def status_must_be_present(cls, value: EnquiryStatus | None) -> EnquiryStatus | None:
+        if value is None:
+            raise ValueError("Status cannot be null.")
+        return value
 
 
 class EnquiryOut(BaseModel):

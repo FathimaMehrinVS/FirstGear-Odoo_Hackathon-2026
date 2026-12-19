@@ -25,11 +25,12 @@ Paths are relative to the repository root.
 | `backend/app/modules/reports/models.py` | Defines the audit log record. |
 | `backend/alembic/versions/0004_shared_schema.py` | Creates the M1, M2 and M3 application schema after the fleet migrations, including lesson exclusion constraints, the licence eligibility column and invoice sequence. Applied to the configured .env database at revision 0004_shared_schema. |
 | `backend/tests/conftest.py` | Supplies shared SQLite fixtures, rollback per test, authenticated client and factories for key records. |
-| `backend/scripts/seed.py` | Runs training, front-office and fleet master seeds followed by the front-office demo history in a shared SQLAlchemy transaction. |
+| `backend/scripts/seed.py` | Runs training, front-office and fleet master seeds followed by the front-office demo history in one transaction. Import sibling scripts through the scripts package when launched with `python -m scripts.seed`. |
 | `backend/scripts/seed_fleet.py` | Seeds fleet demo records from the vehicle JSON file without duplicating existing registration numbers. |
 | `backend/scripts/seed_data/vehicles.json` | Provides 12 demo cars and 6 scooters with sample papers and service dates. |
 | `backend/scripts/reset_demo.py` | Truncates demo tables and reseeds only when `APP_ENV=local`. |
 | `backend/tests/test_seed_fleet.py` | Checks fleet seed counts and repeat-run idempotency. |
+| `backend/tests/test_crm_updates.py` | Covers the allowed enquiry PATCH fields, lost reason requirement, and protected trial/completion/conversion transitions. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
 

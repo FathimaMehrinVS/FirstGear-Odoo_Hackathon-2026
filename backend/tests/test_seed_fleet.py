@@ -1,13 +1,11 @@
 import json
 from pathlib import Path
-import sys
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.modules.fleet.models import Vehicle
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from seed_fleet import seed_master
+from scripts.seed_fleet import seed_master
 
 
 def test_fleet_seed_is_complete_and_idempotent():

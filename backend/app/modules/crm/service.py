@@ -66,15 +66,15 @@ def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
     if enquiry is None:
         raise _error(404, "NOT_FOUND", "Enquiry was not found.")
     requested_status = changes.get("status")
+    if requested_status is not None and requested_status not in {"contacted", "lost"}:
+        raise _error(409, "INVALID_TRANSITION", "Use trial booking or instructor completion to advance this enquiry.")
     if requested_status and requested_status != enquiry.status and requested_status not in ALLOWED_TRANSITIONS[enquiry.status]:
         raise _error(409, "INVALID_TRANSITION", f"Cannot change enquiry from {enquiry.status} to {requested_status}.")
-    if requested_status == "lost" and not (changes.get("lost_reason") or enquiry.lost_reason):
+    lost_reason = changes.get("lost_reason", enquiry.lost_reason)
+    if requested_status == "lost" and not (lost_reason and lost_reason.strip()):
         raise _error(422, "VALIDATION_ERROR", "A reason is required when marking an enquiry lost.")
-    if requested_status == "converted":
-        raise _error(409, "INVALID_TRANSITION", "Use the convert endpoint to enroll this learner.")
     for key, value in changes.items():
-        if key in {"full_name", "phone", "source", "course_id", "has_learner_licence", "preferred_time", "pickup_address", "wants_trial", "follow_up_on", "lost_reason", "notes", "status"}:
-            setattr(enquiry, key, value)
+        setattr(enquiry, key, value)
     db.commit()
     db.refresh(enquiry)
     return enquiry
