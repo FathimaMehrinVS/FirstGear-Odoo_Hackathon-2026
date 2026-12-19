@@ -48,3 +48,13 @@ For frontend checks the isolated project used React 19, React DOM 19, matching t
 6. Once M1 mounts the routes, verify all four roles in a browser and on a phone. Check the booking form, confirmation prompts, logout, feedback and next lesson. Test M3 fleet unavailability and reports.
 
 Steps requiring shared tables, real billing, fleet services, simultaneous PostgreSQL clients or the shared UI are pending. Never use shared production records for these scenarios.
+## Visual preview walkthrough
+
+Use the role buttons, or enter the disposable example shown on the login page. Never enter real credentials. Demo changes are local to the preview session.
+
+1. Select Staff, choose tomorrow and enter enrollment 1. Pick a time, instructor and vehicle. Booking uses an inline form. Use Move or Cancel on a future lesson. Move is disabled inside three hours.
+2. As Owner open Instructor tools to register the additional fixture profile or mark an instructor absent tomorrow. This panel is temporary and uses the existing API. Staff can view and record absences.
+3. As Instructor use My day to score a started lesson and leave feedback. Before 06:00 India time today's lessons have not started.
+4. As Learner inspect progress, history and next lesson. Expand Training help and ask about lessons left. Restart the local demo API to reset data.
+
+Browser checks on 2026-12-19 confirmed login rendering, role shortcuts, availability and countdown, roster, instructor rating controls, learner scores and an assistant response. The isolated Vite build and strict TypeScript passed. Write actions were not all exercised in the browser.

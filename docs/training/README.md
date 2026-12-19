@@ -50,3 +50,13 @@ Skip environment creation if already installed. Open http://localhost:8000/healt
 Implemented in code: role-based access, instructor registration and roster, availability for enrolled learners, booking and changes, lesson balances, absences, substitute selection, outcomes, progress and rule-based help. React components passed isolated type checks.
 
 Pending for M2: instructor and skill seed data, trials without enrollment, real billing and fleet adapters, mobile walkthroughs and concurrent booking tests. The current UI takes an enrollment number and records one skill at a time. The API accepts multiple skills. Signing out or refreshing loses the in-memory session. No Ollama, dues or licence answers are included.
+## Temporary local preview
+
+On the M2 development PC, open http://127.0.0.1:5176/login if already running. To restart from a PowerShell terminal with Node on PATH, use the existing isolated installation:
+
+```powershell
+Set-Location (Join-Path $env:TEMP 'firstgear-m2-check-0181f0a')
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Keep the terminal open. Stop with Ctrl+C before restarting. The launcher reads the M2 folders again on startup and uses the existing backend virtual environment. It assumes the current checkout location. This local helper and its dependencies live in Windows Temp and are not shipped with Git. If the folder is cleared the helper must be recreated. The preview does not supply M1's production package.json.

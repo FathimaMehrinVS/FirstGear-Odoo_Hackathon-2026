@@ -41,3 +41,6 @@ flowchart TD
 ## Handoff
 
 The final documentation review reconciled all five guides with the code. Live database connectivity was confirmed but required tables were not visible. The branch still needs M1's records, billing and UI shell and M3's migration and fleet integration. Check [the handoff order](INTEGRATION.md) before running the complete demonstration. Future changes should record the decision, affected files, tests and remaining gaps alongside the implementation.
+## 2026-12-19 • Local UI preview
+
+An absent frontend/package.json prevented npm startup. A temporary React and Vite wrapper mounts the existing M2 auth and training components, with a separate instructor API panel. Only documentation is tracked. The initial roster-to-learner shortcut returned to login during role changes. Navigating through login before switching fixed the preview wrapper. Rechecked the switch and verified the assistant's remaining count matched the staff screen. See README for local startup and TESTING for coverage.

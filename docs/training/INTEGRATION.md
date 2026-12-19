@@ -105,3 +105,6 @@ Use nav entries by role. /login is public, /schedule is for staff and owners, /m
 ## 6. Joint acceptance
 
 Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 owns the pending instructor and skill seed contributions. No migration or seed operation was performed for this handoff.
+## Preview boundary
+
+The temporary Vite server on 5176 shows the live health result from 127.0.0.1:8000 and links to that server's Swagger. Swagger itself is outside the sandbox. The preview sends interactive /v1 requests to a second instance of the M2 application on 8016. It uses separate JWT signing material and disposable SQLite records for users, skills, training, enrollment and vehicles. No shared database migration is required. This cannot verify PostgreSQL locks, M1 billing, M3 fleet service or M1's final shell. Instructor management has an API and temporary test controls only.
