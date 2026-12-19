@@ -79,3 +79,6 @@ Updated README, API_REFERENCE, INTEGRATION, TESTING and this log. See TESTING fo
 ## 2026-12-19 • M3 migration recheck after 1dcc462
 
 Fetched ten new M3 commits through 43c880b. Automatic approval review blocked merging the broader changes. Tested an isolated export instead. See TESTING for PostgreSQL evidence and INTEGRATION for reset hazards. The missing migration is resolved upstream by b245754. The shared runner ccbca97 and fleet seed ba2758a work with backend on PYTHONPATH. No shared change, reset, push or teammate edit. Git subject — docs(training): record M3 migration and concurrency review
+## 2026-12-19 • Local M3 merge and rehearsal
+
+Merged ten M3 commits through 43c880b in e395d6b without conflicts. The new schema lets us verify exclusion constraints on tables built by Alembic. Kept concurrency fixtures separate from the demo so simulated conflicts do not consume presentation slots. Updated README, INTEGRATION and TESTING and added DEMO.md with role steps, test inputs and failure cases. All 59 backend tests and frontend build passed. Shared database connectivity and visual checks remain open. Git subject — docs(training): document merged workflows and demo rehearsal

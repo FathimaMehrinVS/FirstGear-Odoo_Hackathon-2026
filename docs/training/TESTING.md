@@ -18,21 +18,22 @@ Pop-Location
 
 ## Local PostgreSQL preview
 
-These instructions reuse the **temporary fixtures on this computer only**. They require the ignored auditdir pointer, local PostgreSQL 18 data directory and private URL file. If missing, stop. A fresh checkout needs M3's completed migration and demo runner. Never fall back to a shared URL. From the root in terminal one, after stopping any previous preview API, run
+These instructions reuse the **temporary fixtures on this computer only**. They require the ignored auditdir pointer, local PostgreSQL 18 data directory and private URL file. If missing, stop. A fresh checkout needs its own isolated cluster, migrations, seed run and linked demo roles. Never fall back to a shared URL. From the root in terminal one, after stopping any previous preview API, run
 
 ```powershell
 Set-Location backend
 $dir=Get-Content .venv/auditdir -ErrorAction Stop
 $env:DATABASE_URL=Get-Content "$dir/url" -ErrorAction Stop
 if ($env:DATABASE_URL -notmatch '^postgresql://fg:[a-f0-9]+@127\.0\.0\.1:55483/postgres$') { throw 'Wrong database' }
+$env:DATABASE_URL=$env:DATABASE_URL.Replace('/postgres','/demo_e395d6b')
 $pg='C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe'
 & $pg status -D "$dir/db"
 if ($LASTEXITCODE -eq 3) { & $pg start -D "$dir/db" -l "$dir/log" -o "-p 55483 -h 127.0.0.1" }
 if ($LASTEXITCODE) { throw 'Check private cluster' }
 $env:APP_ENV='test'
 $env:JWT_SECRET=[guid]::NewGuid().ToString('N')
-$env:CORS_ORIGINS='http://127.0.0.1:5182'
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8022 --no-access-log
+$env:CORS_ORIGINS='http://127.0.0.1:5183'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8023 --no-access-log
 ```
 
 In terminal two from the root run
@@ -40,11 +41,11 @@ In terminal two from the root run
 ```powershell
 Set-Location frontend
 $env:VITE_USE_MOCKS='false'
-$env:VITE_API_BASE_URL='http://127.0.0.1:8022/v1'
-npm.cmd run dev -- --host 127.0.0.1 --port 5182 --strictPort
+$env:VITE_API_BASE_URL='http://127.0.0.1:8023/v1'
+npm.cmd run dev -- --host 127.0.0.1 --port 5183 --strictPort
 ```
 
-Open http://127.0.0.1:5182/login and http://127.0.0.1:8022/docs. Sign in again after restarting because the signing key changes. Existing fixtures use fixed calendar dates. To repeat concurrency checks after stopping the API in terminal one, keep the guarded test environment, set $env:FIRSTGEAR_DEMO_PASSWORD=[guid]::NewGuid().ToString('N') and run `.\.venv\Scripts\python.exe -m tests.training_postgres`. Requires btree_gist and permission to create a new schema. Each run leaves a separate schema inside the disposable cluster.
+Open http://127.0.0.1:5183/login and http://127.0.0.1:8023/docs. Sign in again after restarting because the signing key changes. Existing fixtures use fixed calendar dates. For model-only concurrency checks after stopping the API in terminal one, keep the guarded test environment, set $env:FIRSTGEAR_DEMO_PASSWORD=[guid]::NewGuid().ToString('N') and run `.\.venv\Scripts\python.exe -m tests.training_postgres`. Requires btree_gist and permission to create a new schema. Each run leaves a separate schema inside the disposable cluster.
 
 ## Evidence and limits
 
@@ -62,3 +63,8 @@ Open http://127.0.0.1:5182/login and http://127.0.0.1:8022/docs. Sign in again a
 Exported the remote backend separately. Its SQLite suite passed 39 tests with one warning, separate from M2's 58. On a fresh private PostgreSQL 18 database, upgrade head reached 0004_shared_schema, the single head. Alembic check reported no new operations. Observed 24 application tables plus alembic_version, 38 foreign keys, 63 public indexes, invoice_no_seq and all three exclusions. Two seed runs left 12 cars, six scooters and ten users, all instructors.
 
 For this review only, ran the M2 training_postgres harness with its schema creation block replaced in memory by the migrated database engine. No metadata creation. At READ COMMITTED all three races gave one 200 and one 409. Adjacent rows succeeded and direct overlaps triggered the expected named exclusions. This does not test downgrade or existing-schema upgrades. Supabase read-only retry timed out with health 503.
+## Merged run e395d6b • 19 December 2026
+
+59 pytest cases passed with one Starlette TestClient warning, zero failures or skips. TypeScript and Vite built 1,720 modules. On another empty local PostgreSQL database the merged migration, Alembic check, two seed passes and migrated-table race checks above passed. The separate one-off FastAPI TestClient rehearsal created a car enquiry, booked a trial, received 409 for premature conversion and supplied the trial start as now to the assigned instructor completion service. Conversion then yielded 20 lessons. A repeated INR 250.25 payment left INR 8,599.75 due. Availability, booking, move, stale move rejection and cancellation returned the expected results. This rehearsal used a test staff token.
+
+A second migrated database hosts the demo. Fixture setup warned about a null lookup for an absent car enrollment and then created the fallback learner and enrollment. Live HTTP checks confirmed four logins, correct CORS, three lessons for the learner, one active enrollment, one instructor lesson today, learner invoice denial and assistant response. Supabase still timed out with 503. Browser checks remain manual. See [Demo](DEMO.md).

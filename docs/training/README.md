@@ -1,6 +1,6 @@
 # FirstGear | Training operations
 
-FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. The integrated shell runs with private fixtures. Shared deployment is blocked by incomplete migrations.
+FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. The integrated shell runs with private fixtures. Shared deployment still requires database verification.
 
 [Implementation journal](DEV_LOG.md) · [API examples](API_REFERENCE.md) · [Verification](TESTING.md) · [M1 and M3 handoff](INTEGRATION.md)
 
@@ -52,6 +52,6 @@ M1 supplies the React shell, enquiry, enrollment and billing. M2 supplies login,
 The four seeded packages match the supplied list. Two-Wheeler costs INR 3,500 for ten 30-minute lessons. Car Learner costs INR 7,500 for twenty 45-minute lessons. Car + Licence costs INR 10,500 for the same lessons plus licensing services. Refresher costs INR 700 per hour before tax. The licence service itself is missing. No mandatory 30-day course duration was found. The RTO wait belongs to test eligibility.
 
 See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. Never point the demo at the shared database.
-## Remote migration update
+## Merged demo
 
-M3 43c880b now supplies the missing schema and fleet seed. [Local migration verification](TESTING.md) passed against that separate snapshot. This branch still needs integration and the shared database revision remains unknown.
+[Open the testing and demo guide](DEMO.md). M3 43c880b is integrated in e395d6b. The shared schema and seed runner passed on a fresh private database. Shared Supabase remains unverified.
