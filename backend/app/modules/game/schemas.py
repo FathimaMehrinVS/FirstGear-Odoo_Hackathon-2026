@@ -62,3 +62,16 @@ class LeaderboardEntry(BaseModel):
     first_name: str
     last_initial: str
     score: int
+
+
+class GameReviewCheck(BaseModel):
+    checkpoint: Literal["speed", "stop"]
+    passed: bool
+    speed_kmh: float
+    advice: str
+
+
+class GameReviewOut(BaseModel):
+    mode: Literal["groq", "rules"]
+    summary: str = Field(min_length=1, max_length=600)
+    checks: list[GameReviewCheck]

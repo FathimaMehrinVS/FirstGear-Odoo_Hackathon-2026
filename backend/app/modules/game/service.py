@@ -164,3 +164,64 @@ def get_leaderboard(db: Session, period: str = "week") -> list[dict]:
     from app.modules.learners.models import Learner
     rows = db.execute(select(GameSession.score, Learner.full_name).join(Learner, Learner.id == GameSession.learner_id).where(GameSession.status.in_(("finished", "game_over")), GameSession.started_at >= since).order_by(GameSession.score.desc(), GameSession.ended_at).limit(10)).all()
     return [{"rank": index, "first_name": name.split()[0], "last_initial": (name.split()[-1][0] + ".") if len(name.split()) > 1 else "", "score": score} for index, (score, name) in enumerate(rows, start=1)]
+
+
+def session_review(db: Session, actor, session_id: int) -> dict:
+    """Coach from stored results; never let generated prose change the score."""
+    session = db.scalar(select(GameSession).where(
+        GameSession.id == session_id, GameSession.learner_id == _learner_id(actor),
+    ))
+    if session is None:
+        raise _error(404, "NOT_FOUND", "Game session was not found.")
+    if session.status not in ("finished", "game_over"):
+        raise _error(409, "INVALID_TRANSITION", "Finish this run before requesting a review.")
+    events = db.scalars(select(GameCheckpointEvent).where(
+        GameCheckpointEvent.session_id == session.id,
+    ).order_by(GameCheckpointEvent.id)).all()
+    checks = []
+    for event in events:
+        if event.checkpoint_code == "speed":
+            advice = ("Good speed control. Keep approaching the sign at 30 km/h or below."
+                      if event.passed else "Ease off earlier and reach the speed checkpoint at 30 km/h or below.")
+        else:
+            advice = ("You passed the game's stop check. Keep practising a complete stop before the line."
+                      if event.passed else "Brake earlier and aim for a complete stop before the STOP line.")
+        checks.append({"checkpoint": event.checkpoint_code, "passed": event.passed,
+                       "speed_kmh": event.speed_kmh, "advice": advice})
+    if not checks:
+        return {"mode": "rules", "summary": "No driving checkpoint records are available for this run.", "checks": []}
+    failed = [check for check in checks if not check["passed"]]
+    summary = ("Good control on the recorded checks. Repeat the route to build consistent habits."
+               if not failed else "Focus your next run on " + " and ".join(
+                   "slowing down before the speed sign" if check["checkpoint"] == "speed"
+                   else "braking before the STOP line" for check in failed) + ".")
+    fallback = {"mode": "rules", "summary": summary, "checks": checks}
+    key = settings.groq_api_key.get_secret_value().strip() if settings.groq_api_key else ""
+    if not settings.ai_enabled or not key:
+        return fallback
+    try:
+        response = httpx.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json={"model": settings.groq_model, "temperature": 0.2,
+                  "max_completion_tokens": 200, "response_format": {"type": "json_object"},
+                  "messages": [
+                      {"role": "system", "content": (
+                          "You coach a browser driving practice game. Return JSON with one summary string, "
+                          "at most 600 characters, in 2-3 short sentences. Use only the supplied recorded "
+                          "checks and advice. Mention what went well and the next practice priority. "
+                          "Do not invent incidents, scores, mechanics, or licensing/pass certification claims. "
+                          "Speed limit is 30 km/h. The stop check accepts <=1.5 km/h, but coach a complete stop. "
+                          "These are game observations, not a real-world driving assessment.")},
+                      {"role": "user", "content": json.dumps({"checks": checks})},
+                  ]},
+            timeout=httpx.Timeout(4, connect=2),
+        )
+        response.raise_for_status()
+        payload = json.loads(response.json()["choices"][0]["message"]["content"])
+        message = payload.get("summary")
+        if not isinstance(message, str) or not 20 <= len(message.strip()) <= 600:
+            return fallback
+        return {"mode": "groq", "summary": message.strip(), "checks": checks}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return fallback
