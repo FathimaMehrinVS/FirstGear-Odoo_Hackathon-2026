@@ -1,21 +1,107 @@
-# Integration boundaries
+# FirstGear integration checklist
 
-M2 provides app.core.db.Base, get_db, app.core.deps.require_roles and auto-discovery of app/modules/*/router.py under /v1. M1 provides learners.user_id. M3 owns Alembic and app.models. Import the M2 models before generating migrations and review the SQL before applying it. No shared DDL is executed by this module.
+## 1. Agree on the runtime and schema
 
-Set DATABASE_URL locally at the repository root and JWT_SECRET (at least 32 characters) in backend/.env. Backend values override root values. Process variables win over both. Never share signing secrets or paste URLs into issues.
-## Instructor roster
-M3 should import instructors.models. instructors.user_id is unique and instructor_absences links multiple time intervals to one profile. Absence processing is pending.
-## Booking and availability
-M3 must enable btree_gist and migrate lessons with ex_instructor_overlap, ex_vehicle_overlap and ex_learner_overlap on half-open intervals. Reads vehicles directly pending fleet service. M1 provides enrollments, courses, learners and billing.service.add_lesson_charge(db, enrollment_row, lesson) without committing. Missing module returns 503 for paid bookings. Trial bookings without enrollment are pending.
-## Lesson changes
-M1 billing.service.void_lesson_charge(db, enrollment_row, lesson) is needed for early paid cancellations. Lists limit learners and instructors to their own lessons.
-## Progress
-M3 should migrate skills and lesson_skill_ratings with a unique lesson and skill pair. Requires a populated skill catalog. Only enrolled lessons supported.
-## Absences
-M3 can call scheduling.service.most_used_vehicle_id(db, enrollment_id) and get_lesson_stats(db, start, end) for completed hours. Vehicle-free lessons need manual attention.
-## Browser session
-M1 should mount AuthProvider inside QueryClientProvider with BrowserRouter and set VITE_API_BASE_URL ending in /v1. useAuth exposes api, user, login and logout.
-## Training screens
-M1 imports routes, nav and Training.tsx exports LessonsTab and ProgressTab. Enrollment number is manual pending M1 selection UI. M3 needs to migrate before live use.
-## Training help
-No new tables. Financial and licence questions, free-time search and Ollama are deferred. The widget relies on the existing auth provider.
+M2 supplies `app.core.db.Base`, `SessionLocal`, `get_db`, `app.core.deps.get_current_user` and `require_roles(*roles)`. Each module exposes a FastAPI `router` from `app/modules/<name>/router.py`. The app factory adds /v1 once. Keep router prefixes relative to that base. Use one request session and let the outer route commit. Raise an exception on failure so get_db can roll back.
+
+M3 owns app/models.py and Alembic. Register the following six models against the same Base.metadata used by migration discovery. Import all foreign-key targets at runtime and before generating migrations. Importing routers alone is insufficient if a target model has not been loaded.
+
+| Import from | Class | Table |
+| --- | --- | --- |
+| app.modules.auth.models | User | users |
+| app.modules.instructors.models | Instructor | instructors |
+| app.modules.instructors.models | InstructorAbsence | instructor_absences |
+| app.modules.scheduling.models | Lesson | lessons |
+| app.modules.scheduling.models | Skill | skills |
+| app.modules.scheduling.models | LessonSkillRating | lesson_skill_ratings |
+
+```mermaid
+erDiagram
+    USERS ||--o| INSTRUCTORS : identifies
+    INSTRUCTORS ||--o{ INSTRUCTOR_ABSENCES : records
+    INSTRUCTORS ||--o{ LESSONS : teaches
+    LEARNERS ||--o{ LESSONS : attends
+    ENROLLMENTS |o--o{ LESSONS : covers
+    VEHICLES |o--o{ LESSONS : assigned
+    LESSONS ||--o{ LESSON_SKILL_RATINGS : contains
+    SKILLS ||--o{ LESSON_SKILL_RATINGS : measures
+```
+
+The schema permits nullable enrollment and vehicle IDs. The current public booking API requires both. M1 supplies learners, enrollments and courses. M3 supplies vehicles. Include learner and instructor account links in seed data for /auth/me.
+
+## 2. M3 migration review
+
+Enable btree_gist before creating the three GiST exclusions. Generate, inspect and apply the Alembic revision through M3's workflow. Verify the generated SQL explicitly, since autogeneration can miss custom constraints. Do not duplicate constraints already created by the table definition.
+
+Each exclusion compares the resource ID using equality and `tstzrange(starts_at, ends_at, '[)')` using the overlap operator `&&`. Use timezone-aware columns. Apply only to scheduled and completed rows. The opening bracket includes the start and the closing parenthesis excludes the end, so adjacent lessons can share a resource.
+
+| Required name | Equality column | Additional condition | Error code |
+| --- | --- | --- | --- |
+| ex_instructor_overlap | instructor_id | — | INSTRUCTOR_BUSY |
+| ex_learner_overlap | learner_id | — | LEARNER_BUSY |
+| ex_vehicle_overlap | vehicle_id | vehicle_id IS NOT NULL | VEHICLE_BUSY |
+
+The exception handler depends on these names. Verify after migration with a read-only query.
+
+```sql
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = to_regclass('public.lessons') AND contype = 'x';
+```
+
+## 3. Connect M1 records and billing
+
+The scheduling service currently reads these columns directly.
+
+- learners — id, user_id, prefers_female_instructor. Each learner account must resolve to one profile.
+- enrollments — id, course_id, learner_id, status, lessons_total. Use active status and the purchased lesson count.
+- courses — id, lesson_minutes, vehicle_type (car or scooter), is_per_lesson. Provide a positive duration.
+
+Provide both callables in `app.modules.billing.service`:
+
+- `add_lesson_charge(db, enrollment_row, lesson)` on extra or refresher booking after flush.
+- `void_lesson_charge(db, enrollment_row, lesson)` on an early cancellation of a paid lesson.
+
+The enrollment argument is a SQLAlchemy result row with e.* and the joined course and learner fields listed above. The lesson is a mapped Lesson instance. Resolve pricing from M1 data. Return values are ignored. Use the same session without committing. A missing module raises BILLING_UNAVAILABLE. The branch cannot verify M1's actual invoice changes yet.
+
+## 4. Connect M3 fleet and reports
+
+Today M2 reads vehicles.id, vehicle_type, status and deleted_at. Only active, undeleted, matching vehicles are offered. M3 and M2 still need to agree on and wire the fleet service. Proposed interface: `find_free_vehicles(db, vehicle_type, start, end, exclude_lesson_id=None)` returning eligible vehicles with IDs. A move must ignore its own old reservation. Confirm status and availability again at write time.
+
+Available functions in `app.modules.scheduling.service`:
+
+| Signature | Result and caller responsibility |
+| --- | --- |
+| get_availability(db, actor, eid, day) | Date to slot dictionaries. Each includes a start, instructor IDs and vehicle IDs |
+| book_lesson(db, actor, req, idempotency_key, lesson_type=None) | Returns Lesson. req requires enrollment_id, starts_at, instructor_id, vehicle_id. The caller authorizes the actor and commits. Internal type overrides require caller validation |
+| cancel_lesson(db, actor, lid, reason, now=None) | Returns changed Lesson. Use server time in production |
+| reschedule_lesson(db, actor, lid, req) | Requires version plus the new slot fields and returns Lesson |
+| add_absence(db, instructor_id, start, end, reason=None) | Returns reassigned and needs_attention ID lists |
+| most_used_vehicle_id(db, enrollment_id) | Most frequent completed vehicle, lowest ID on tie, else None |
+| get_lesson_stats(db, start, end) | instructor_hours mapping for completed lessons starting in the half-open reporting interval |
+
+## 5. M1 browser integration
+
+Use React Router, TanStack Query and Vite. Mount QueryClientProvider above AuthProvider from `src/shared/auth/auth-context.tsx`. Place the routes inside BrowserRouter. Integrate the exported route objects into the existing route list once. The following is a mounting example, not an additional app entry point.
+
+```tsx
+import { AuthProvider } from "./shared/auth/auth-context"
+import { routes } from "./modules/training/routes"
+import { nav } from "./modules/training/nav"
+
+function AppRoutes() {
+  return useRoutes([...otherRoutes, ...routes])
+}
+
+<QueryClientProvider client={queryClient}>
+  <BrowserRouter>
+    <AuthProvider><AppRoutes /></AuthProvider>
+  </BrowserRouter>
+</QueryClientProvider>
+```
+
+Use nav entries by role. /login is public, /schedule is for staff and owners, /m/today for instructors and /m/home for learners. Mount LessonsTab and ProgressTab from `src/modules/training/Training.tsx` with numeric learnerId in M1's learner detail shell. The training page already includes AssistantWidget. Coordinate a future enrollment picker with M2. The current form requires a typed ID.
+
+## 6. Joint acceptance
+
+Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 owns the pending instructor and skill seed contributions. No migration or seed operation was performed for this handoff.

@@ -1,14 +1,50 @@
-# Verification
+# Verification record | 19 December 2026
 
-From backend run python -m pytest -q in the project virtual environment. Runtime and auth tests override get_db with in-memory SQLite. These tests cannot establish PostgreSQL reachability. To check the configured server, run the API and request GET /health. A 200 confirms a query, not the presence of every table.
+| Check | Observed result | What it establishes |
+| --- | --- | --- |
+| Full backend pytest run | 21 passed, 1 warning, 20.90 seconds | Application rules tested with isolated fixtures. Starlette TestClient warns about the HTTP client dependency |
+| PostgreSQL dialect | Three GiST exclusions compiled | Generated definition only. No concurrent PostgreSQL writes tested |
+| Supabase | Psycopg selected, SELECT 1 returned 1, GET /health returned 200 | The configured connection worked. No database writes or migrations |
+| Schema visibility | No matches for ten expected public tables | These tables were absent or inaccessible to this connection |
+| Frontend | Strict TypeScript exited 0 before and after mobile fix | Isolated check of all M2 TS and TSX files. No shared app build or browser test |
+| Booking key check | 1,000 distinct 32-character hexadecimal keys without randomUUID | The helper ran using getRandomValues in Node. This is not a phone test |
 
-2026-12-19 — Five runtime and role tests passed before and after changing configuration. One test-client deprecation warning.
-Live check on 2026-12-19 — initial DNS failure cleared on retry. The real Supabase pooler returned a successful SELECT 1 through /health (HTTP 200). No schema writes.
-2026-12-19 • 7 passed including roster permissions and exact shift edges. No new failures. Previous config commit 0181f0a.
-2026-12-19 • 14 passed. SQLite verifies clashes, replay, shift limits and adjacent lessons. Billing mocked. PostgreSQL DDL compiled only. Previous roster commit f054150.
-2026-12-19 • 18 passed including 179, 180 and 181 minutes, released slots, stale versions and learner privacy. No live billing. Booking commit 2747f29.
-2026-12-19 • 19 passed including invalid score, wrong instructor, learner isolation and rating trend. No live migrations. Previous milestone 68132fd.
-2026-12-19 • 20 passed. Absence tests cover adjacent lessons, substitute assignment, exhausted capacity and availability. Reporting helpers pending live verification. Previous milestone 63010a4.
-2026-12-19 • Strict TypeScript passed in a temporary React 19 project with React Router 7, Query 5, Vite 6 and TypeScript 5. No mounted app yet. Absence commit 07db1b8.
-2026-12-19 • Strict TypeScript passed for all M2 screens. Supabase SELECT 1 and health 200 repeated. None of users, instructors, lessons, learners, vehicles or enrollments visible in public schema. No browser E2E. Auth commit 9f46a3e.
-2026-12-19 • 21 backend tests passed including a second learner requesting the first learner's information and the 500-character limit. Strict TypeScript passed. Screens commit cf1d1b8.
+The visibility query checked users, instructors, instructor_absences, lessons, skills, lesson_skill_ratings, learners, enrollments, courses and vehicles. A successful health check does not guarantee these tables are migrated.
+
+## Repeat automated checks
+
+Use the installed environment from [setup](README.md). In a fresh PowerShell window from backend, override settings for this test process so a real database is not required.
+
+```powershell
+$env:DATABASE_URL = 'postgresql://localhost/unused'
+$env:JWT_SECRET = [guid]::NewGuid().ToString('N')
+.\.venv\Scripts\python.exe -m pytest -q --tb=short
+```
+
+Close that window before the live check. test_runtime.py covers the health response, request ID and missing route. test_auth.py exercises four roles, invalid passwords, protected access and deactivation. test_instructors.py checks roster privacy, registration and shift edges. test_scheduling.py covers conflicts, adjacent lessons, duplicate requests, extra charges via a mock, cancellation boundaries, stale updates, privacy, skill trends, instructor replacements and chat isolation.
+
+The in-memory SQLite fixtures supply simplified external tables. They do not reproduce PostgreSQL row locks or exclusion enforcement. The tests do not prove that invoices are updated or that all HTTP routes work together.
+
+For frontend checks the isolated project used React 19, React DOM 19, matching type packages, React Router DOM 7, TanStack React Query 5, Vite 6 and TypeScript 5. Copy frontend/src into an isolated workspace with those dependencies and this tsconfig.json, then run `pnpm exec tsc`.
+
+```json
+{
+  "compilerOptions": {
+    "target":"ES2022", "module":"ESNext", "moduleResolution":"Bundler",
+    "jsx":"react-jsx", "types":["vite/client"], "strict":true,
+    "skipLibCheck":true, "noEmit":true
+  },
+  "include":["src/shared/auth","src/modules/training"]
+}
+```
+
+## Manual acceptance after integration
+
+1. In a fresh terminal start the API and request /health. Verify 200. Use /docs with seeded test accounts and confirm /v1/auth/me returns the expected linked IDs. Check a learner receives 403 on the staff roster.
+2. Use a dedicated test database after M3 migration. Inspect the constraints using [the read-only query](INTEGRATION.md). Book a lesson, replay its key, and confirm the ID and charge count stay unchanged.
+3. From separate sessions submit simultaneous overlapping bookings sharing only a car, then only an instructor, then only a learner. Use distinct keys. Expect one success and one matching 409 per pair. Verify adjacent lessons succeed.
+4. Test cancellation 179, 180 and 181 minutes before start. Only the first uses credit. Rebook the released slot. Test moving with an old version. Verify an extra booking and early cancellation update the actual M1 invoice in the same transaction.
+5. Register an absence with a substitute and another without. Verify reassignment or a visible attention flag. Complete a started lesson as its instructor and confirm progress and privacy using two learners.
+6. Once M1 mounts the routes, verify all four roles in a browser and on a phone. Check the booking form, confirmation prompts, logout, feedback and next lesson. Test M3 fleet unavailability and reports.
+
+Steps requiring shared tables, real billing, fleet services, simultaneous PostgreSQL clients or the shared UI are pending. Never use shared production records for these scenarios.

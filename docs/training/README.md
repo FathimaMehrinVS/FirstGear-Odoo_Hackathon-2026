@@ -1,41 +1,52 @@
-# FirstGear training operations
+# FirstGear | Training operations
 
-Start with [the journal](DEV_LOG.md), [requests](API_REFERENCE.md), [checks](TESTING.md) and [team contracts](INTEGRATION.md).
+FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. It still needs the shared schema and application shell for a live demo.
 
-The runtime and login API are implemented. A working connection and M3 migrations are required for live data.
+[Implementation journal](DEV_LOG.md) · [API examples](API_REFERENCE.md) · [Verification](TESTING.md) · [M1 and M3 handoff](INTEGRATION.md)
 
-```mermaid
-flowchart LR
- Browser -->|Bearer token| FastAPI
- FastAPI -->|verify token and reload user| Guard
- Guard -->|allowed role| Service
- Service -->|session| PostgreSQL
-```
-
-A session tracks a unit of work. A service commits once after all related writes succeed. On an exception the shared dependency rolls back so a partial change cannot survive.
-## Instructor roster
-A user signs in once and has one instructor profile. The roster joins active accounts with profiles without returning pay. The shift helper converts both ends to school time and checks the whole lesson fits.
-## Booking and availability
-The grid loads resources once per day. Booking locks the enrollment and instructor, checks live conflicts again and flushes before billing. Equal end and start times are safe. A repeated key with the same actor and slot returns the original lesson.
+## How a request moves through FirstGear
 
 ```mermaid
 flowchart LR
- A[Enrollment lock] --> B{Replay?}
- B -->|Yes| C[Existing lesson]
- B -->|No| D[Check availability]
- D --> E[Insert lesson]
- E --> F[Charge if extra]
- F --> G[Commit together]
+    UI[React and TanStack Query] -->|Bearer token| API[FastAPI router]
+    API --> Guard[Load user and check role]
+    Guard --> Service[Training rules]
+    Service --> Session[SQLAlchemy session]
+    Session -->|Psycopg| PG[(Supabase PostgreSQL)]
+    Service -. paid lesson .-> Billing[M1 billing]
+    Billing --> Session
 ```
-## Lesson changes
-Balances count scheduled and consumed course rows so cancellation cannot leave a counter out of sync. Under three hours counts as consumed. Exactly three hours restores credit. Moves require the displayed version and recheck availability ignoring the original slot. To prevent bypassing late cancellation, moves inside three hours are blocked pending team confirmation.
-## Progress
-The assigned instructor closes a started lesson once. Each rating links one lesson and one skill. Sorting by lesson time lets the API return the latest rating and its difference from the previous one.
-## Absences
-An absence blocks overlapping lessons. Candidate instructors are ranked by preference, checked again under a lock and assigned in the same transaction. Lessons without a substitute stay visible with needs_attention set.
-## Browser session
-The token stays in React memory. A refresh signs out. On login the provider fetches the current user before redirecting and clears cached records across accounts. Backend role guards remain authoritative.
-## Training screens
-The board offers available times and valid resource choices for an enrollment number. Mobile views show personal lessons, the next booking, cancellation warnings and instructor feedback. Query invalidation reloads records after a change.
-## Training help
-AssistantWidget displays suggested questions and a source label. The API matches keywords and looks up the signed-in learner rather than accepting IDs in the question. The service needs a database for personal answers, but no language model.
+
+The router validates the request with Pydantic. A role guard checks the current account, then a service checks business rules. The route commits the session after the service succeeds. A flush sends changes to the database without committing them. This gives billing a lesson ID while allowing both writes to roll back if charging fails.
+
+## Where to look
+
+| Path | Responsibility |
+| --- | --- |
+| backend/app/main.py and core/ | App factory, settings, sessions, authentication dependencies, request IDs and errors |
+| backend/app/modules/auth/ | User model, bcrypt password checks and signed JWTs |
+| backend/app/modules/instructors/ | Profiles, absence model and shift windows |
+| backend/app/modules/scheduling/ | Lesson and skill models, availability, bookings, absences, outcomes and reporting helpers |
+| backend/app/modules/assistant/ | Rule-based answers, scoped to the signed-in user |
+| backend/tests/test_{runtime,auth,instructors,scheduling}.py | Pytest checks including assistant isolation |
+| frontend/src/shared/auth/ | Session provider, login and role guards |
+| frontend/src/modules/training/ | React TypeScript screens, routes, navigation, learner tabs and help widget |
+
+## Start the API locally
+
+Use Python 3.12 and PowerShell from the repository root. Configure DATABASE_URL in the ignored root .env and a private JWT_SECRET of at least 32 characters in backend/.env. Use the database connection supplied by the team. Backend settings override the root file. Process variables override both. Keep secrets out of frontend variables.
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-access-log
+```
+
+Skip environment creation if already installed. Open http://localhost:8000/health and http://localhost:8000/docs. The health route runs a single query. It does not migrate tables or create users. M3 must provide the schema and the team must supply test accounts before login. For frontend startup, follow M1's package scripts once available. Set VITE_API_BASE_URL to http://localhost:8000/v1 and include the browser origin in CORS_ORIGINS (default http://localhost:5173).
+
+## Current scope
+
+Implemented in code: role-based access, instructor registration and roster, availability for enrolled learners, booking and changes, lesson balances, absences, substitute selection, outcomes, progress and rule-based help. React components passed isolated type checks.
+
+Pending for M2: instructor and skill seed data, trials without enrollment, real billing and fleet adapters, mobile walkthroughs and concurrent booking tests. The current UI takes an enrollment number and records one skill at a time. The API accepts multiple skills. Signing out or refreshing loses the in-memory session. No Ollama, dues or licence answers are included.
