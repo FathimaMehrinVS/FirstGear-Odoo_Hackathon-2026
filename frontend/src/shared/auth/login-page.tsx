@@ -4,6 +4,7 @@ import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound
 import { home, useAuth } from './auth-context';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
 import { withMocks } from '@/shared/api/api-client';
+import './login-depth.css';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -11,14 +12,15 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return <main className="login-page">
-    <header className="login-header"><Link to="/" aria-label="FirstGear home"><FirstGearBrand /></Link><span>YOUR JOURNEY. OUR DRIVE.</span></header>
+    <div className="login-artwork" aria-hidden="true" />
+    <header className="login-header"><Link to="/" aria-label="FirstGear home"><FirstGearBrand /></Link><span>YOUR JOURNEY. OUR DRIVE.</span><Link className="login-home-link" to="/">Back to home <ArrowRight size={14} /></Link></header>
     <div className="login-grid">
       <section className="login-story">
         <p className="eyebrow">BUILT FOR THE ROAD AHEAD</p>
         <h1>First<span>Gear</span></h1>
         <h2>Your school.<br />One connected workspace.</h2>
         <p>From a learner’s first enquiry to their licence. Keep every lesson, every milestone and every payment moving together.</p>
-        <div className="login-road" aria-hidden="true"><div className="road-orbit" /><CarFront /><span>LET’S GET MOVING</span></div>
+        <div className="login-road" aria-hidden="true"><div className="road-orbit" /><span className="login-road-platform" /><CarFront /><span className="login-road-label">LET’S GET MOVING</span></div>
         <div className="login-features"><span><CalendarDays />Smart scheduling</span><span><UsersRound />Learner journeys</span><span><CreditCard />Clear payments</span></div>
       </section>
       <section className="login-card">
