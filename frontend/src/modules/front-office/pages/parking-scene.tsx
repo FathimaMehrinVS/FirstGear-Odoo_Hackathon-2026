@@ -60,6 +60,7 @@ export function ParkingScene({ onUpdate, onComplete }: Props) {
     }
     const car = createCar('Car'); car.position.set(START.x,0,START.z); scene.add(car);
     let pose = { ...START }, held = 0, collisions = 0, elapsed = 0, contact = false, done = false;
+    let impactX = START.x, impactZ = START.z;
     let previous = performance.now(), lastReport = 0, frame = 0;
     const telemetry = (): ParkingTelemetry => ({ x: pose.x, z: pose.z, heading: pose.heading,
       speed_kmh: Math.abs(pose.speed)*3.6, held_seconds: held, collisions, elapsed_seconds: elapsed });
@@ -71,7 +72,7 @@ export function ParkingScene({ onUpdate, onComplete }: Props) {
       camera.updateProjectionMatrix(); renderer.setSize(width,height,false);
     });
     resize.observe(host);
-    const active = () => host.contains(document.activeElement) && !document.hidden;
+    const active = () => host.contains(document.activeElement) && document.hasFocus() && !document.hidden;
     const supported = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
     const keyDown = (event: KeyboardEvent) => {
       if (!active() || !supported.has(event.code)) return;
@@ -95,10 +96,13 @@ export function ParkingScene({ onUpdate, onComplete }: Props) {
         },dt);
         const touching = hasContact(candidate);
         if (touching) {
-          if (!contact) collisions += 1;
+          if (!contact) { collisions += 1; impactX = pose.x; impactZ = pose.z; }
+          contact = true;
           pose.speed = 0; held = 0;
-        } else { pose = candidate; }
-        contact = touching;
+        } else {
+          pose = candidate;
+          if (Math.hypot(pose.x-impactX,pose.z-impactZ) > 0.4) contact = false;
+        }
         held = isParked(pose) && !touching ? Math.min(2.1,held+dt) : 0;
         car.position.set(pose.x,0,pose.z); car.rotation.y = pose.heading;
         lineMaterial.color.set(held > 0 ? 0x6de2ae : 0xffb061);
@@ -136,8 +140,8 @@ export function ParkingScene({ onUpdate, onComplete }: Props) {
       {!focused && <button className="parking-focus" onClick={()=>hostRef.current?.focus()}>Click to resume driving</button>}
       <div className="parking-touch" aria-label="Driving controls">{[['KeyA','← Left'],['KeyD','Right →'],['KeyW','Forward'],['KeyS','Reverse'],['Space','Brake']].map(([code,label])=><button key={code} type="button"
         onPointerDown={event=>press(event,code)} onPointerUp={()=>keys.current.delete(code)} onPointerCancel={()=>keys.current.delete(code)} onLostPointerCapture={()=>keys.current.delete(code)}
-        onKeyDown={event=>{ if (event.key==='Enter' || event.key===' ') { event.preventDefault(); keys.current.add(code); } }}
-        onKeyUp={event=>{ if (event.key==='Enter' || event.key===' ') { event.preventDefault(); keys.current.delete(code); } }}>{label}</button>)}</div>
+        onKeyDown={event=>{ if (event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); keys.current.add(code); } }}
+        onKeyUp={event=>{ if (event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); keys.current.delete(code); } }}>{label}</button>)}</div>
     </>}
   </div>;
 }
