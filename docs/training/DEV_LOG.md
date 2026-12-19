@@ -126,3 +126,6 @@ The staff sidebar opens account settings. All four dashboard headers now offer a
 ## 2026-12-19 — restore overview queries and normalize parent expiry
 
 A browser run with temporary SQLite accounts caught an invalid SQLAlchemy in__ call on overview and a naive UTC timestamp causing an early countdown. Corrected the invoice query, returned timezone-aware expiry and counted completed lessons separately from used credits. Added a regression test covering dashboard routes for all roles. Seven focused tests and TypeScript passed.
+## 2026-12-19 — link the front office breadcrumb to the dashboard
+
+The previous breadcrumb was plain text. In StaffLayout the first segment now links to /overview and the final segment announces the current page. TypeScript passed.

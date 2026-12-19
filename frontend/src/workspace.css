@@ -180,3 +180,7 @@
   .account-anchor {gap:2px}
   .app-shell .breadcrumb span {display:none}
 }
+
+.breadcrumb a {display:inline-flex;align-items:center;min-height:40px;color:#ffad70;font-weight:600}
+.breadcrumb a:hover {text-decoration:underline}
+@media(max-width:760px){.app-shell .breadcrumb .crumb-slash {display:inline}.app-shell .breadcrumb {gap:6px}}

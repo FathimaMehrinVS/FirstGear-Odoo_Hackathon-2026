@@ -42,7 +42,11 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><span>Front office</span><span className="crumb-slash">/</span><strong>{page}</strong></div>
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <NavLink to="/overview">Front office</NavLink>
+            <span className="crumb-slash" aria-hidden="true">/</span>
+            <strong aria-current="page">{page}</strong>
+          </nav>
           <div className="topbar-actions">
             <span className="office-date"><CalendarDays size={15} />{date}</span>
             <span className="topbar-divider" />
