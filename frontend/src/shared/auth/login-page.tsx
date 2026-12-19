@@ -1,3 +1,4 @@
+import { RecoveryButton } from './account-menu';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
@@ -36,6 +37,7 @@ export function LoginPage() {
           {error && <p className="login-error" role="alert">{error}</p>}
           <button className="primary-button login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight /></button>
         </form>
+        <RecoveryButton/>
         <p className="login-support">Need access? Contact your school administrator.</p>
         <div className="login-trust"><ShieldCheck />One school. A connected team.</div>
       </section>

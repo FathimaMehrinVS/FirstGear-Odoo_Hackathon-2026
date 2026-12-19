@@ -139,3 +139,44 @@
 .sharing-panel {padding:24px;margin-bottom:20px}
 .sharing-panel p {color:var(--muted);line-height:1.6}
 .sharing-panel .header-actions {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+/* Shared account controls live in both the office and training headers. */
+.account-anchor {position:relative;display:flex;align-items:center;gap:8px;z-index:3}
+.account-anchor .profile-card {width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.account-anchor .profile-card:hover {border-color:#ff984f99}
+.account-anchor .account-trigger,.account-anchor .account-options button {
+  display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid transparent;
+  background:transparent;box-shadow:none;color:#f9efe6;font:600 14px "DM Sans",sans-serif;border-radius:14px;
+}
+.account-anchor .account-trigger:hover,.account-anchor .account-options button:hover {background:#ff8d331a;color:#ffa354}
+.account-anchor .account-options {
+  position:absolute;right:0;top:calc(100% + 10px);z-index:10;min-width:225px;
+  border:1px solid #ffffff26;border-radius:20px;padding:8px;background:linear-gradient(145deg,#302a29,#1e1d22);box-shadow:0 20px 54px #0009;
+}
+.account-anchor .account-options button {width:100%;justify-content:flex-start;min-height:44px}
+.account-options svg {width:18px;color:#ffa059}
+.account-dialog {
+  box-sizing:border-box;width:min(460px,94vw);max-height:88dvh;overflow:auto;
+  margin:auto;padding:clamp(20px,4vw,32px);border:1px solid #ffffff29;border-radius:26px;
+  background:radial-gradient(ellipse at 100% 0,#63371965,transparent 55%),linear-gradient(125deg,#242328,#151418);
+  box-shadow:0 30px 100px #0009;color:#fff8f1;font:15px/1.5 "DM Sans",sans-serif;
+}
+.account-dialog::backdrop {background:#0b090bc9;backdrop-filter:blur(8px)}
+.account-dialog header {display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.account-dialog small,.forgot-link {color:#ffab71}
+.account-dialog header small {font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+.account-dialog h2 {margin:6px 0 0;font:800 26px/1.15 Manrope,sans-serif;letter-spacing:-.04em}
+.account-dialog form,.account-dialog label {display:grid;gap:16px;min-width:0}
+.account-dialog label {font-weight:600;font-size:14px;gap:6px}
+.account-dialog input {min-width:0;width:100%;padding:13px;border:1px solid #ffffff24;border-radius:13px;background:#121115;color:#fff;font:inherit}
+.account-dialog article {padding:14px 0;border-top:1px solid #ffffff1f}
+.account-dialog p {margin:4px 0 10px;overflow-wrap:anywhere;color:#d2cbc7}
+.account-dialog [role=alert] {color:#ffab90}
+.account-dialog [role=status] {color:#98e7c4}
+.account-dialog .primary-button {border-radius:40px}
+.forgot-link {background:none;border:0;padding:15px 0;font:600 14px "DM Sans",sans-serif}
+@media(max-width:760px) {
+  .account-anchor .topbar-name,.app-shell .topbar-divider {display:none}
+  .account-anchor .account-trigger {padding:4px}
+  .account-anchor {gap:2px}
+  .app-shell .breadcrumb span {display:none}
+}

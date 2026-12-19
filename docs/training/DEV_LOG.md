@@ -120,3 +120,6 @@ GET /v1/learners?limit=25&offset=0 and GET /v1/learners/{id} now group active an
 ## 2026-12-19 — add profile updates and owner-assisted password recovery
 
 PATCH /v1/auth/me changes the account display name and phone only. POST /v1/auth/password checks the current password. POST /v1/admin/recovery requires an owner password and a different active account email. Hand the code privately to the verified person for POST /v1/auth/reset. Existing access grants store only the digest and expire after 24 hours. There is no email delivery or self-recovery for a sole owner. Session versions change with credentials so existing users must sign in again after deployment. Updated test token creation and login limits. Fifteen SQLite tests passed across login, profile, notifications, password change, recovery and learner access for all four roles.
+## 2026-12-19 — connect account menus and notification inbox across roles
+
+The staff sidebar opens account settings. All four dashboard headers now offer a profile dropdown, password changes, sign out and a bell. The inbox pages through GET /v1/notifications and PATCHes /v1/notifications/{id}/read. Owner recovery codes stay in a temporary dialog. Forgot password on the login form accepts a code. Road Rush links back to My training. npm run build passed. Live browser role journeys still need visual testing.

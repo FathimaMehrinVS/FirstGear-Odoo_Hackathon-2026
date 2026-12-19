@@ -1,4 +1,5 @@
-import { CalendarDays, CarFront, Clock3, Gauge, LogOut, UserRound } from 'lucide-react'
+import { AccountMenu } from '@/shared/auth/account-menu'
+import { CalendarDays, CarFront, Clock3, Gauge, UserRound } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
 import { AssistantWidget } from './AssistantWidget'
@@ -42,7 +43,7 @@ function bookingKey() {
 }
 
 export function Training() {
-  const { user, logout, api } = useAuth()
+  const { user, api } = useAuth()
   const cache = useQueryClient()
   const instructor = user?.role === "instructor"
   const learner = user?.role === "learner"
@@ -84,7 +85,7 @@ export function Training() {
     ["Need attention", lessons.data.filter(l=>l.needs_attention && l.status==="scheduled").length]
   ]
   return <div className="fg-training">
-    {personal && <div className="training-bar"><FirstGearBrand/><button onClick={logout}><LogOut size={15}/> Sign out</button></div>}
+    {personal && <div className="training-bar"><FirstGearBrand/><AccountMenu/></div>}
     <header className="drive-hero">
       <div className="eyebrow"><Gauge size={16}/> {instructor?"Instructor":learner?"Learner":"Training operations"}</div>
       <h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1>
