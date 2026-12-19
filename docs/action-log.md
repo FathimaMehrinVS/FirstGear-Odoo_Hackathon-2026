@@ -30,3 +30,36 @@ The vehicle model now resolves the lesson vehicle reference. Live PostgreSQL tes
 1. Checked the M3 branch, starting commit 6ac3a05, empty staging area and 12 pending files.
 2. Grouped the existing settings, migration setup, models, tests and documentation into 20 local commits at the user's request. The file guide includes all 12 files.
 3. Kept the work local on `codex/m3-fleet-compliance`. No push was requested.
+
+## Step 2a – Vehicle management API
+
+1. Reviewed the M2 router discovery, roles, database sessions, error handlers and scheduling handoff. Kept changes within M3 files.
+2. Shared registration normalization between the model and API, then added validation for vehicle type, registration, status and partial edits. No schema change was needed.
+3. Added seven operations under `/v1/vehicles`. Owners can register, edit and soft-delete vehicles. Owners and staff can list, view, update status and check availability. This is the initial fleet access policy.
+4. Added the proposed `find_free_vehicles(db, vehicle_type, start, end, exclude_lesson_id=None)` service. It checks active, undeleted vehicles against scheduled and completed lessons. Adjacent slots are allowed. The exclusion is for rescheduling. A lookup does not reserve a vehicle.
+5. Blocked type changes, retirement and removal for vehicles with scheduled lessons. Maintenance and breakdown updates remain possible. Existing bookings still need separate reassignment.
+6. Tested the API through FastAPI with SQLite and a temporary lesson table. All 31 backend tests passed with the existing Starlette test client warning. Verified all seven operations in OpenAPI. Updated both M3 logs and checked local changes.
+
+The availability endpoint returns HTTP 503 until the lessons table exists. M2 still uses its own booking checks. Live PostgreSQL concurrency and automatic breakdown reassignment remain pending.
+
+## Team documentation review after Step 2a
+
+1. Checked the six pending M3 files and fetched the remote branches. M2 advanced from 6ac3a05 to 9fe3466 with four documentation additions.
+2. Merged origin/feature/m2-training locally with --no-commit. Git staged the four incoming documents without conflicts. The M3 API work remains outside the staging area. The merge is pending a commit.
+3. Read all three member checklists, M2's training guides and M1's front-office notes directly from origin/feature/m1-front-office. Reviewed the execution plan's fleet schema and API sections. M1's branch was not merged.
+4. Compared M3's current API with the plan. Resolve registration_number versus registration_no, maintenance versus in_service, staff write permissions and the additional vehicle details and expiry fields before extending the fleet API.
+5. Updated the file guide and verified the merge contents. No application changes, commit or push during the review.
+
+## Step 2b – Align the vehicle contract with the M3 checklist
+
+1. Compared the execution plan's fleet schema and permissions with the vehicle model, router, M2 availability rules and M3 checklist.
+2. Added revision 0003 without changing earlier revisions. Renamed registration_number to registration_no, mapped maintenance to in_service and used the registration as the initial display name for existing vehicles. The upgrade stops before changing records with registrations over 15 characters. Downgrading removes the new detail fields.
+3. Added display name, model, dual controls, odometer, insurance, PUC, fitness and service dates. New registrations require display_name, registration_no and vehicle_type. Owners and staff can register and edit vehicles including status through PATCH. Soft deletion remains owner-only.
+4. Added due_flags keyed by date field in vehicle responses. School-local dates overdue or due within 7 days are red, 8–14 days amber, later dates green and missing dates null. These flags do not change scheduling eligibility.
+5. Updated tests and ran the backend suite. All 32 passed. Inspected offline PostgreSQL SQL and added coverage for existing rows, rollback, oversized plates and negative odometers. All 35 passed on the final run with the existing Starlette warning.
+6. Updated both logs and checked the pending merge. No live database migration, staging, commit or push in this step.
+
+## Step 2c – Five local commits
+
+1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.
+2. Grouped the work into five commits covering the documentation merge, vehicle schema and migration tests, availability service, API and endpoint tests, and M3 documentation. Kept the branch local.

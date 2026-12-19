@@ -11,10 +11,23 @@ Paths are relative to the repository root.
 | `backend/alembic/versions/0001_enable_btree_gist.py` | Enables PostgreSQL support for equality comparisons in lesson overlap constraints. Creates no application tables. |
 | `backend/app/models.py` | Imports module models and exposes shared SQLAlchemy metadata. |
 | `backend/tests/test_migrations.py` | Checks registration of M2's six tables and PostgreSQL extension SQL. |
-| `backend/app/modules/fleet/models.py` | Defines Vehicle, normalizes registration numbers and stores the type, status and timestamps used for fleet management and scheduling. |
+| `backend/app/modules/fleet/models.py` | Defines vehicle identity, model, dual controls, service status, odometer and renewal dates. Shares plate normalization with the API. |
+| `backend/app/modules/fleet/router.py` | Defines seven vehicle operations, owner and staff permissions, edit validation and per-date due flags. |
+| `backend/app/modules/fleet/service.py` | Loads vehicle records, checks scheduled assignments and finds available vehicles for a time interval. |
+| `backend/tests/test_fleet_api.py` | Tests access control, registration, paper and service dates, flag boundaries, filters, pagination, soft deletion and scheduling conflicts. |
+| `backend/alembic/versions/0003_vehicle_details.py` | Migrates existing registrations and service status, initializes display names and adds vehicle details and due dates. |
 | `backend/alembic/versions/0002_create_vehicles.py` | Creates the vehicles table with primary key, unique registration and validation constraints. Downgrade drops the table. |
-| `backend/tests/test_fleet_vehicles.py` | Exercises the migrated table in SQLite and checks how M2 selects vehicles for lessons and rescheduling. |
+| `backend/tests/test_fleet_vehicles.py` | Tests vehicle upgrades and rollback with existing data, database constraints and M2 scheduling compatibility in SQLite. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
 
 The ignored `backend/.venv/` directory contains local Python dependencies. Temporary migration test files are removed after the check.
+
+## Team references received from M2
+
+| File | Purpose |
+| --- | --- |
+| `docs/M1-Front-Office-and-Revenue-checklist.md` | Lists M1's frontend, enrollment and billing work, including integration with M3 licensing and reporting. |
+| `docs/M2-Training-Operations-checklist.md` | Covers authentication, scheduling, training and the fleet availability handoff. |
+| `docs/M3-Fleet-Compliance-and-Insights-checklist.md` | Defines our data platform, fleet, licensing, notifications, reporting and delivery responsibilities. |
+| `docs/FirstGear DSMS — 15-hour hackathon execution plan.pdf` | Provides proposed schemas, API contracts, demo scenarios and milestones. Use the team ownership map and member checklists for current assignments. |
