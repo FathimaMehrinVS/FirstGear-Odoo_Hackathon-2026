@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Bike, CarFront, Gamepad2, Trophy, ShieldCheck, MoveRight } from 'lucide-react';
@@ -8,6 +8,8 @@ import { apiClient } from '@/shared/api/api-client';
 import { RoadRushScene, type RoadRushCheckpoint } from './road-rush-scene';
 import './road-rush.css';
 
+
+const ParkingPractice = lazy(() => import('./parking-practice').then(module => ({ default: module.ParkingPractice })));
 
 const briefingFallback = 'Keep to 30 km/h at the speed checkpoint, stop fully before the STOP line, use the driving controls, and read the feedback at each checkpoint.';
 type GameBriefing = { mode: 'groq' | 'rules'; coach_message: string };
@@ -19,9 +21,10 @@ type GameReview = {
 
 export function RoadRushPage() {
   const localPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === '1';
+  const [practiceMode, setPracticeMode] = useState<'city' | 'parking'>('city');
   const briefing = useQuery({
     queryKey: ['road-rush-briefing'],
-    enabled: !localPreview,
+    enabled: !localPreview && practiceMode === 'city',
     retry: false,
     queryFn: async () => (await apiClient.get<GameBriefing>('/game/briefing')).data,
   });
@@ -129,7 +132,11 @@ export function RoadRushPage() {
       <div className="rr-header-actions"><Link to={trainingPath} className="game-back"><ArrowLeft aria-hidden="true" /> Back to My Training</Link><span className="game-score" aria-label={`${score} safety points`}><Trophy aria-hidden="true" /> {score}<small>points</small></span></div>
     </header>
     <div className="rr-page-heading"><span className="game-title-mark"><Gamepad2 /> LEARNER PRACTICE</span><h1>Road Rush</h1><p>Build safer driving habits, one city run at a time.</p></div>
-    <div className="road-rush-content">
+    {!vehicle && <div className="rr-practice-tabs" role="group" aria-label="Choose a practice exercise">
+      <button type="button" aria-pressed={practiceMode === 'city'} onClick={()=>setPracticeMode('city')}><Gamepad2/> City run <small>Signs & speed</small></button>
+      <button type="button" aria-pressed={practiceMode === 'parking'} onClick={()=>setPracticeMode('parking')}><CarFront/> Parking practice <small>Car · bay parking</small></button>
+    </div>}
+    {practiceMode === 'parking' ? <Suspense fallback={<p role="status">Loading parking practice…</p>}><ParkingPractice preview={localPreview}/></Suspense> : <div className="road-rush-content">
       {gameError && <div className="game-disclaimer road-rush-error" role="alert">{gameError}{progress >= 100 && !finished && <button className="primary-button" type="button" disabled={busy} onClick={() => void finishRun()}>Retry saving run</button>}</div>}
       {!vehicle ? <section className="game-card panel game-lobby">
         <div className="rr-stepper" aria-label="Road Rush setup">
@@ -181,6 +188,6 @@ export function RoadRushPage() {
         {gameError && <p className="rr-scene-error" role="alert">{gameError}</p>}
         {!checkpoint && routeStarted && <p className="rr-keyboard-hint">A / D steer <span>·</span> W accelerate <span>·</span> SPACE brake</p>}
       </section>}
-    </div>
+    </div>}
   </div></MobileLayout>;
 }

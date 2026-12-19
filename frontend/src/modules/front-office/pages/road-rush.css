@@ -704,3 +704,10 @@
 .rr-review-checks p { margin-bottom: 0; }
 .road-rush-error .primary-button { display: flex; margin-top: 12px; }
 @media(max-width:600px) { .rr-review-checks { grid-template-columns: 1fr; } }
+
+.rr-practice-tabs { display:flex;flex-wrap:wrap;gap:12px;margin:0 0 26px; }
+.rr-practice-tabs button { display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-height:52px;padding:13px 18px;border:1px solid #ffffff24;border-radius:14px;background:#211c24;color:#d1c5bf;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer; }
+.rr-practice-tabs button[aria-pressed="true"] { border-color:#ffad6877;background:linear-gradient(135deg,#593421,#2b2024);color:#ffd0a2;box-shadow:inset 0 1px #ffffff18; }
+.rr-practice-tabs svg { width:20px;height:20px; }
+.rr-practice-tabs small { font-size:10px;color:#bdb0b4;font-weight:400; }
+@media(max-width:600px) { .rr-practice-tabs button{flex:1;min-width:0;justify-content:center;padding:12px}.rr-practice-tabs small{width:100%;text-align:center} }
