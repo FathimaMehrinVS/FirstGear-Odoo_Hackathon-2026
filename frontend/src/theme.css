@@ -1,15 +1,15 @@
 /* FirstGear: charcoal, warm orange, ivory. Based on the approved visual reference. */
-:root { --bg:#111114; --panel:#1c1c20; --panel-raised:#29272a; --text:#f8f5f1; --muted:#aaa5a2; --line:#ffffff19; --orange:#ff872c; --orange-soft:#ff872c19; color-scheme:dark; color:var(--text); }
-body { background:radial-gradient(ellipse at 92% 0%,#9b532521,transparent 42%),var(--bg); }
+:root { --bg:#111114; --panel:#222127; --panel-raised:#34313a; --text:#f8f5f1; --muted:#aaa5a2; --line:#ffffff24; --orange:#ff9942; --orange-soft:#ff99421b; color-scheme:dark; color:var(--text); }
+body { background:radial-gradient(ellipse at 80% 0%,#a2644830,transparent 43%),radial-gradient(ellipse at 10% 50%,#6c536018,transparent 36%),var(--bg); }
 button,a,input,select { -webkit-tap-highlight-color:transparent; }
 button { cursor:pointer; } button:disabled { cursor:not-allowed; }
 :focus-visible { outline:2px solid var(--orange); outline-offset:4px; }
 .primary-button { min-height:44px; padding:0 20px; color:#21150b; font-size:13px; background:linear-gradient(130deg,#ffa442,#ff741c); border:1px solid #ffc47880; box-shadow:0 7px 24px #ff7b2429,inset 0 1px #fff4; }
 .primary-button:hover { box-shadow:0 8px 30px #ff7b2445; }
 .primary-button:disabled { opacity:.55; transform:none; }
-.panel,.stat-card { border-color:var(--line); background:linear-gradient(145deg,#282528ed,#1a1b1ff5); }
-.sidebar { background:#121215f2; }
-.topbar { background:#131316de; }
+.panel,.stat-card { border-color:#ffffff27; border-top-color:#ffffff48; background:linear-gradient(145deg,#504b5682,#242329d9 58%,#1b1a20eF); box-shadow:0 17px 42px #07070b38,inset 0 1px 1px #ffffff35; backdrop-filter:blur(16px) saturate(1.2); }
+.sidebar { background:linear-gradient(180deg,#18171cf5,#121215f2); }
+.topbar { background:#19181ee3; }
 .side-nav-link { font-size:13px; min-height:48px; }
 .side-nav-link.active { color:#ffc592; background:linear-gradient(100deg,#ff872c24,#ff872c07); box-shadow:inset 3px 0 var(--orange); }
 .page-subtitle,.page-header .page-subtitle { font-size:14px; line-height:1.6; }
