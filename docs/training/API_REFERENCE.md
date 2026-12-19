@@ -19,3 +19,5 @@ Staff or owner POST /v1/instructors/1/absences with {"starts_at":"2035-01-02T06:
 Browser /login sends the login request above then calls /v1/auth/me. A 401 clears the session.
 ## Training screens
 Mount /schedule, /m/home and /m/today from routes.tsx. Example: select an enrollment and date, then choose a returned slot. Completion UI records one skill per lesson.
+## Training help
+GET /v1/assistant/status and POST /v1/assistant/chat with {"message":"Lessons left"}. Other topics include next lesson, weakest skill, cancellation and staff attention count.

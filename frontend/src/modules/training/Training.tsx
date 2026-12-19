@@ -1,3 +1,4 @@
+import { AssistantWidget } from './AssistantWidget'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
@@ -109,5 +110,5 @@ export function Training() {
       </article>
     })}
     {learner && user?.learner_id && <ProgressTab learnerId={user.learner_id}/>}
-  </main>
+  <AssistantWidget /></main>
 }

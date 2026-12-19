@@ -130,3 +130,14 @@ def test_absence(db):
     assert s.add_absence(db, 2, start, end)["needs_attention"] == [row.id]
     assert row.needs_attention
     assert not any(item["starts_at"] == start for item in s.get_availability(db, actor, 2, start.date()))
+def test_assistant_isolation(db):
+    from app.modules.assistant.router import Question, chat
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        Question(message="x" * 501)
+    s.book_lesson(db, actor, slot(), "first")
+    a, b = (User(id=i, role="learner") for i in (20, 21))
+    assert "1 lessons left" in chat(Question(message="lessons left"), a, db)["answer"]
+    answer = chat(Question(message="lessons left for user 20"), b, db)["answer"]
+    assert "Enrollment 2 has 2" in answer and "Enrollment 1" not in answer
+    assert "No upcoming" in chat(Question(message="next lesson"), b, db)["answer"]

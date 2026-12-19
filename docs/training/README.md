@@ -37,3 +37,5 @@ An absence blocks overlapping lessons. Candidate instructors are ranked by prefe
 The token stays in React memory. A refresh signs out. On login the provider fetches the current user before redirecting and clears cached records across accounts. Backend role guards remain authoritative.
 ## Training screens
 The board offers available times and valid resource choices for an enrollment number. Mobile views show personal lessons, the next booking, cancellation warnings and instructor feedback. Query invalidation reloads records after a change.
+## Training help
+AssistantWidget displays suggested questions and a source label. The API matches keywords and looks up the signed-in learner rather than accepting IDs in the question. The service needs a database for personal answers, but no language model.

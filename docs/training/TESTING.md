@@ -11,3 +11,4 @@ Live check on 2026-12-19 — initial DNS failure cleared on retry. The real Supa
 2026-12-19 • 20 passed. Absence tests cover adjacent lessons, substitute assignment, exhausted capacity and availability. Reporting helpers pending live verification. Previous milestone 63010a4.
 2026-12-19 • Strict TypeScript passed in a temporary React 19 project with React Router 7, Query 5, Vite 6 and TypeScript 5. No mounted app yet. Absence commit 07db1b8.
 2026-12-19 • Strict TypeScript passed for all M2 screens. Supabase SELECT 1 and health 200 repeated. None of users, instructors, lessons, learners, vehicles or enrollments visible in public schema. No browser E2E. Auth commit 9f46a3e.
+2026-12-19 • 21 backend tests passed including a second learner requesting the first learner's information and the 500-character limit. Strict TypeScript passed. Screens commit cf1d1b8.

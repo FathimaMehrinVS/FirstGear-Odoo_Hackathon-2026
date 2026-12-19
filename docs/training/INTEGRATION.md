@@ -17,3 +17,5 @@ M3 can call scheduling.service.most_used_vehicle_id(db, enrollment_id) and get_l
 M1 should mount AuthProvider inside QueryClientProvider with BrowserRouter and set VITE_API_BASE_URL ending in /v1. useAuth exposes api, user, login and logout.
 ## Training screens
 M1 imports routes, nav and Training.tsx exports LessonsTab and ProgressTab. Enrollment number is manual pending M1 selection UI. M3 needs to migrate before live use.
+## Training help
+No new tables. Financial and licence questions, free-time search and Ollama are deferred. The widget relies on the existing auth provider.
