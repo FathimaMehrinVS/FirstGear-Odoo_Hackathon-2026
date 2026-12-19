@@ -17,6 +17,24 @@ def utc(value):
     return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
 
 
+def booking_options(db, actor):
+    from app.modules.crm.models import Course
+    from app.modules.enrollment.models import Enrollment
+    from app.modules.learners.models import Learner
+
+    query = (
+        select(Enrollment.id, Learner.full_name.label("learner"), Course.name.label("course"))
+        .select_from(Enrollment)
+        .join(Learner, Learner.id == Enrollment.learner_id)
+        .join(Course, Course.id == Enrollment.course_id)
+        .where(Enrollment.status == "active", Learner.deleted_at.is_(None))
+        .order_by(Learner.full_name, Course.name, Enrollment.id)
+    )
+    if actor.role == "learner":
+        query = query.where(Learner.user_id == actor.id)
+    return db.execute(query).mappings().all()
+
+
 def enrollment(db, actor, eid, lock=False):
     sql = """SELECT e.*, c.lesson_minutes, c.vehicle_type, c.is_per_lesson,
              l.user_id, l.prefers_female_instructor
@@ -168,17 +186,33 @@ def view(row):
         "id", "enrollment_id", "learner_id", "instructor_id", "vehicle_id",
         "lesson_type", "status", "version", "needs_attention")},
         "starts_at": utc(row.starts_at), "ends_at": utc(row.ends_at)}
-def scheduled(db, actor, lid):
+def scheduled(db, actor, lid, *, allow_trial=False):
     row = db.scalar(select(Lesson).where(Lesson.id == lid).with_for_update())
     if not row:
         raise NotFound()
-    enr = enrollment(db, actor, row.enrollment_id, lock=True)
+    enquiry = None
+    if allow_trial and row.lesson_type == "trial" and row.enrollment_id is None:
+        # A CRM prospect has no enrollment until after the trial is complete.
+        from app.modules.crm.models import Course, Enquiry
+
+        enquiry = db.scalar(select(Enquiry).where(
+            Enquiry.learner_id == row.learner_id
+        ).with_for_update())
+        if not enquiry or row.idempotency_key != f"trial-enquiry-{enquiry.id}":
+            raise NotFound()
+        require(enquiry.status in ("trial_scheduled", "trial_done", "converted"),
+                "INVALID_TRANSITION", "Trial is no longer active", 409)
+        enr = db.get(Course, enquiry.course_id)
+        if not enr:
+            raise NotFound("Trial course missing")
+    else:
+        enr = enrollment(db, actor, row.enrollment_id, lock=True)
     require(row.status == "scheduled", "INVALID_TRANSITION", "Lesson already closed", 409)
-    return row, enr
+    return row, enr, enquiry
 
 
 def cancel_lesson(db, actor, lid, reason, now=None):
-    row, enr = scheduled(db, actor, lid)
+    row, enr, _ = scheduled(db, actor, lid)
     now = now or datetime.now(UTC)
     require(utc(row.starts_at) > now, "INVALID_TRANSITION", "Lesson already started", 409)
     late = utc(row.starts_at) - now < timedelta(hours=3)
@@ -191,7 +225,7 @@ def cancel_lesson(db, actor, lid, reason, now=None):
 
 
 def reschedule_lesson(db, actor, lid, req):
-    row, enr = scheduled(db, actor, lid)
+    row, enr, _ = scheduled(db, actor, lid)
     require(row.version == req.version, "STALE_VERSION", "Refresh before moving", 409)
     require(utc(row.starts_at) - datetime.now(UTC) >= timedelta(hours=3),
             "INVALID_TRANSITION", "Too late to move this lesson", 409)
@@ -217,7 +251,7 @@ def lessons(db, actor, day=None, instructor_id=None, vehicle_id=None, learner_id
         query = query.where(Lesson.starts_at >= utc(start), Lesson.starts_at < utc(start + timedelta(days=1)))
     return [view(row) for row in db.scalars(query.order_by(Lesson.starts_at))]
 def finish(db, actor, lid, body=None, now=None):
-    row, enr = scheduled(db, actor, lid)
+    row, enr, enquiry = scheduled(db, actor, lid, allow_trial=True)
     teacher = db.get(Instructor, row.instructor_id)
     require(teacher.user_id == actor.id and teacher.is_active and not teacher.deleted_at,
             "FORBIDDEN", "Only the assigned instructor can close a lesson", 403)
@@ -229,6 +263,12 @@ def finish(db, actor, lid, body=None, now=None):
                     "INVALID_SKILL", "Choose a skill for this vehicle")
             db.add(LessonSkillRating(lesson_id=lid, skill_id=skill_id, rating=rating))
         row.instructor_remarks = body.remarks
+    if enquiry is not None:
+        if body and enquiry.status == "trial_scheduled":
+            enquiry.status = "trial_done"
+        if not body:
+            require(enquiry.status == "trial_scheduled", "INVALID_TRANSITION",
+                    "CRM already recorded trial completion", 409)
     row.status = "completed" if body else "no_show"
     row.version += 1
     return row

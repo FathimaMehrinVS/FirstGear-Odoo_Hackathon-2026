@@ -35,9 +35,12 @@ def test_roster():
         app.dependency_overrides[get_current_user] = lambda: actor
         client = TestClient(app)
         url = "/v1/instructors"
+        assert client.get(url + "/unassigned").json() == [{"id": 7, "full_name": "Alex"}]
         data = dict(user_id=7, gender="other", shift="both", hourly_rate=125)
         assert client.post(url, json=data).status_code == 201
+        assert client.get(url + "/unassigned").json() == []
         actor.role = "staff"
+        assert client.get(url + "/unassigned").status_code == 403
         assert client.post(url, json=data).status_code == 403
         row = client.get(url).json()[0]
         assert row["full_name"] == "Alex" and "hourly_rate" not in row

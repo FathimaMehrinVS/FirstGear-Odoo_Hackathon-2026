@@ -20,3 +20,8 @@
 .fg-training summary { cursor:pointer; color:#ffb17b; font-weight:600; }
 .mobile-content > .fg-training { padding:24px 18px 100px; }
 @media(max-width:640px) { .fg-training form { flex-direction:column; align-items:stretch; }.fg-training label { flex:auto; width:100%; }.fg-training .actions { align-items:stretch; }.fg-training .actions>button { flex:1; } }
+.fg-training .fg-roster { margin: 1rem 0; }
+.fg-training .fg-teacher { padding: 1rem 0; border-top: 1px solid var(--line); }
+.fg-training .fg-teacher .actions { justify-content: space-between; align-items: center; }
+.fg-training .fg-roster form label { min-width: 0; }
+.fg-training .fg-roster input { min-width: 0; }

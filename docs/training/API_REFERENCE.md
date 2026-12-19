@@ -77,3 +77,13 @@ Only the assigned active instructor can close a scheduled lesson once it starts.
 | 500 | INTERNAL_ERROR — inspect server diagnostics without sharing credentials |
 
 Other HTTP errors can use HTTP_ERROR. The response middleware adds X-Request-ID to handled responses.
+## M1 trial handoff
+
+Staff or owner POST /v1/enquiries/1/trial with {"starts_at":"2035-01-02T09:00:00+05:30","date_of_birth":"1999-01-01"}. A 201 response supplies lesson_id. The assigned instructor uses the same complete or no-show endpoint as an enrolled lesson once it starts. Completing a trial advances the linked scheduled enquiry to trial_done. Staff can then POST /v1/enquiries/1/convert with {}. No-show does not enable conversion. Public trial moves and cancellation remain unsupported.
+## Enrollment selection
+
+GET /v1/scheduling/enrollments accepts staff, owners and learners. Example response: [{"id":1,"learner":"Ravi","course":"Car Learner"}]. Only active enrollments for non-deleted learners are returned. Learner accounts are scoped by authenticated user ID. No phone numbers or financial records are returned.
+## Instructor management
+Owner GET /v1/instructors/unassigned returns an array of available accounts with id and full_name. Registration and absence payloads use the existing instructor endpoints.
+## Training seed data
+No HTTP seed endpoint. Use the roster and skills endpoints after the coordinated seed run.

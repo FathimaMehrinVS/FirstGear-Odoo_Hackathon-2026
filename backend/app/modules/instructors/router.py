@@ -44,3 +44,10 @@ def roster(actor=staff, db=Depends(get_db)):
         Instructor.is_active, Instructor.deleted_at.is_(None),
         User.is_active, User.deleted_at.is_(None), User.role == "instructor")
     return db.execute(query.order_by(User.full_name, Instructor.id)).mappings().all()
+@router.get("/unassigned")
+def unassigned(actor=Depends(require_roles("owner")), db=Depends(get_db)):
+    query = select(User.id, User.full_name).where(
+        User.role == "instructor", User.is_active, User.deleted_at.is_(None),
+        ~select(Instructor.id).where(Instructor.user_id == User.id).exists(),
+    ).order_by(User.full_name, User.id)
+    return db.execute(query).mappings().all()
