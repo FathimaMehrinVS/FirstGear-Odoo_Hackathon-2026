@@ -1,0 +1,562 @@
+[
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "STOP",
+      "NO PARKING",
+      "NARROW BRIDGE"
+    ],
+    "correct_index": 0,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "stop",
+    "explanation": "This sign indicates stop. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "OVERTAKING PROHIBITED",
+      "GIVE WAY",
+      "NARROW ROAD AHEAD"
+    ],
+    "correct_index": 1,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "give_way",
+    "explanation": "This sign indicates give way. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "ROAD WIDENS AHEAD",
+      "SPEED LIMIT 30",
+      "NO ENTRY"
+    ],
+    "correct_index": 2,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "no_entry",
+    "explanation": "This sign indicates no entry. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "ONE WAY",
+      "COMPULSORY KEEP LEFT",
+      "Y-INTERSECTION"
+    ],
+    "correct_index": 0,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "one_way",
+    "explanation": "This sign indicates one way. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "COMPULSORY TURN RIGHT",
+      "NO LEFT TURN",
+      "T-INTERSECTION"
+    ],
+    "correct_index": 1,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "no_left_turn",
+    "explanation": "This sign indicates no left turn. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "SCHOOL AHEAD",
+      "RIGHT HAND CURVE",
+      "NO RIGHT TURN"
+    ],
+    "correct_index": 2,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "no_right_turn",
+    "explanation": "This sign indicates no right turn. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "U-TURN PROHIBITED",
+      "LEFT HAND CURVE",
+      "PEDESTRIAN CROSSING"
+    ],
+    "correct_index": 0,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "u_turn_prohibited",
+    "explanation": "This sign indicates u-turn prohibited. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "HAIRPIN BEND",
+      "NO PARKING",
+      "CYCLE CROSSING"
+    ],
+    "correct_index": 1,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "no_parking",
+    "explanation": "This sign indicates no parking. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "CATTLE",
+      "REVERSE BEND",
+      "OVERTAKING PROHIBITED"
+    ],
+    "correct_index": 2,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "overtaking_prohibited",
+    "explanation": "This sign indicates overtaking prohibited. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "SPEED LIMIT 30",
+      "CROSS ROAD",
+      "FALLING ROCKS"
+    ],
+    "correct_index": 0,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "speed_limit_30",
+    "explanation": "This sign indicates speed limit 30. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "NARROW BRIDGE",
+      "COMPULSORY KEEP LEFT",
+      "STEEP DESCENT"
+    ],
+    "correct_index": 1,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "keep_left",
+    "explanation": "This sign indicates compulsory keep left. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "STEEP ASCENT",
+      "NARROW ROAD AHEAD",
+      "COMPULSORY TURN RIGHT"
+    ],
+    "correct_index": 2,
+    "category": "mandatory",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "turn_right_compulsory",
+    "explanation": "This sign indicates compulsory turn right. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "RIGHT HAND CURVE",
+      "ROAD WIDENS AHEAD",
+      "SLIPPERY ROAD"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "right_curve",
+    "explanation": "This sign indicates right hand curve. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "Y-INTERSECTION",
+      "LEFT HAND CURVE",
+      "MEN AT WORK"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "left_curve",
+    "explanation": "This sign indicates left hand curve. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "GUARDED RAILWAY CROSSING",
+      "T-INTERSECTION",
+      "HAIRPIN BEND"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "hairpin_bend",
+    "explanation": "This sign indicates hairpin bend. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "REVERSE BEND",
+      "SCHOOL AHEAD",
+      "UNGUARDED RAILWAY CROSSING"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "reverse_bend",
+    "explanation": "This sign indicates reverse bend. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "PEDESTRIAN CROSSING",
+      "CROSS ROAD",
+      "BARRIER AHEAD"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "cross_road",
+    "explanation": "This sign indicates cross road. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "HUMP OR ROUGH ROAD",
+      "CYCLE CROSSING",
+      "NARROW BRIDGE"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "narrow_bridge",
+    "explanation": "This sign indicates narrow bridge. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "NARROW ROAD AHEAD",
+      "CATTLE",
+      "ROUNDABOUT"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "narrow_road",
+    "explanation": "This sign indicates narrow road ahead. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "FALLING ROCKS",
+      "ROAD WIDENS AHEAD",
+      "MAJOR ROAD AHEAD"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "road_widens",
+    "explanation": "This sign indicates road widens ahead. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "FERRY",
+      "STEEP DESCENT",
+      "Y-INTERSECTION"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "y_intersection",
+    "explanation": "This sign indicates y-intersection. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "T-INTERSECTION",
+      "STEEP ASCENT",
+      "HOSPITAL"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "t_intersection",
+    "explanation": "This sign indicates t-intersection. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "SLIPPERY ROAD",
+      "SCHOOL AHEAD",
+      "FIRST AID POST"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "school_ahead",
+    "explanation": "This sign indicates school ahead. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "STOP",
+      "MEN AT WORK",
+      "PEDESTRIAN CROSSING"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "pedestrian_crossing",
+    "explanation": "This sign indicates pedestrian crossing. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "CYCLE CROSSING",
+      "GUARDED RAILWAY CROSSING",
+      "GIVE WAY"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "cycle_crossing",
+    "explanation": "This sign indicates cycle crossing. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "UNGUARDED RAILWAY CROSSING",
+      "CATTLE",
+      "NO ENTRY"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "cattle",
+    "explanation": "This sign indicates cattle. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "ONE WAY",
+      "BARRIER AHEAD",
+      "FALLING ROCKS"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "falling_rocks",
+    "explanation": "This sign indicates falling rocks. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "STEEP DESCENT",
+      "HUMP OR ROUGH ROAD",
+      "NO LEFT TURN"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "steep_descent",
+    "explanation": "This sign indicates steep descent. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "ROUNDABOUT",
+      "STEEP ASCENT",
+      "NO RIGHT TURN"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "steep_ascent",
+    "explanation": "This sign indicates steep ascent. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "U-TURN PROHIBITED",
+      "MAJOR ROAD AHEAD",
+      "SLIPPERY ROAD"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "slippery_road",
+    "explanation": "This sign indicates slippery road. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "MEN AT WORK",
+      "FERRY",
+      "NO PARKING"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "men_at_work",
+    "explanation": "This sign indicates men at work. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "HOSPITAL",
+      "GUARDED RAILWAY CROSSING",
+      "OVERTAKING PROHIBITED"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "guarded_railway_crossing",
+    "explanation": "This sign indicates guarded railway crossing. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "SPEED LIMIT 30",
+      "FIRST AID POST",
+      "UNGUARDED RAILWAY CROSSING"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "unguarded_railway_crossing",
+    "explanation": "This sign indicates unguarded railway crossing. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "BARRIER AHEAD",
+      "STOP",
+      "COMPULSORY KEEP LEFT"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "barrier_ahead",
+    "explanation": "This sign indicates barrier ahead. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "GIVE WAY",
+      "HUMP OR ROUGH ROAD",
+      "COMPULSORY TURN RIGHT"
+    ],
+    "correct_index": 1,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "hump_rough_road",
+    "explanation": "This sign indicates hump or rough road. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "RIGHT HAND CURVE",
+      "NO ENTRY",
+      "ROUNDABOUT"
+    ],
+    "correct_index": 2,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "roundabout",
+    "explanation": "This sign indicates roundabout. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "MAJOR ROAD AHEAD",
+      "ONE WAY",
+      "LEFT HAND CURVE"
+    ],
+    "correct_index": 0,
+    "category": "warning",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "major_road_ahead",
+    "explanation": "This sign indicates major road ahead. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "NO LEFT TURN",
+      "FERRY",
+      "HAIRPIN BEND"
+    ],
+    "correct_index": 1,
+    "category": "informatory",
+    "vehicle_type": "both",
+    "level": "expressway",
+    "sign_code": "ferry",
+    "explanation": "This sign indicates ferry. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "REVERSE BEND",
+      "NO RIGHT TURN",
+      "HOSPITAL"
+    ],
+    "correct_index": 2,
+    "category": "informatory",
+    "vehicle_type": "both",
+    "level": "ghat",
+    "sign_code": "hospital",
+    "explanation": "This sign indicates hospital. Follow the sign and adjust your driving safely."
+  },
+  {
+    "question": "What does this Indian road sign indicate?",
+    "options": [
+      "FIRST AID POST",
+      "U-TURN PROHIBITED",
+      "CROSS ROAD"
+    ],
+    "correct_index": 0,
+    "category": "informatory",
+    "vehicle_type": "both",
+    "level": "city",
+    "sign_code": "first_aid_post",
+    "explanation": "This sign indicates first aid post. Follow the sign and adjust your driving safely."
+  }
+]
