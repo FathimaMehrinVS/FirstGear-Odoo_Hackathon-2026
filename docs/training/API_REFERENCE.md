@@ -15,3 +15,5 @@ GET /v1/lessons?date=2035-01-02 and GET /v1/enrollments/1/lesson-balance. POST /
 Instructor GET /v1/instructors/me/today and GET /v1/skills?vehicle_type=car. POST /v1/lessons/1/complete with {"ratings":{"1":4},"remarks":"Check mirrors"} or POST /v1/lessons/1/no-show. GET /v1/learners/1/progress returns skill summaries.
 ## Absences
 Staff or owner POST /v1/instructors/1/absences with {"starts_at":"2035-01-02T06:00:00+05:30","ends_at":"2035-01-02T13:00:00+05:30"}. Response separates reassigned IDs from flagged IDs.
+## Browser session
+Browser /login sends the login request above then calls /v1/auth/me. A 401 clears the session.

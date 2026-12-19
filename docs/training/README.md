@@ -33,3 +33,5 @@ Balances count scheduled and consumed course rows so cancellation cannot leave a
 The assigned instructor closes a started lesson once. Each rating links one lesson and one skill. Sorting by lesson time lets the API return the latest rating and its difference from the previous one.
 ## Absences
 An absence blocks overlapping lessons. Candidate instructors are ranked by preference, checked again under a lock and assigned in the same transaction. Lessons without a substitute stay visible with needs_attention set.
+## Browser session
+The token stays in React memory. A refresh signs out. On login the provider fetches the current user before redirecting and clears cached records across accounts. Backend role guards remain authoritative.

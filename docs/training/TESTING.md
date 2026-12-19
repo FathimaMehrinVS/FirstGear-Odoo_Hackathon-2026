@@ -9,3 +9,4 @@ Live check on 2026-12-19 — initial DNS failure cleared on retry. The real Supa
 2026-12-19 • 18 passed including 179, 180 and 181 minutes, released slots, stale versions and learner privacy. No live billing. Booking commit 2747f29.
 2026-12-19 • 19 passed including invalid score, wrong instructor, learner isolation and rating trend. No live migrations. Previous milestone 68132fd.
 2026-12-19 • 20 passed. Absence tests cover adjacent lessons, substitute assignment, exhausted capacity and availability. Reporting helpers pending live verification. Previous milestone 63010a4.
+2026-12-19 • Strict TypeScript passed in a temporary React 19 project with React Router 7, Query 5, Vite 6 and TypeScript 5. No mounted app yet. Absence commit 07db1b8.

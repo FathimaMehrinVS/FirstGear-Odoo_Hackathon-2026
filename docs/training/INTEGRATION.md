@@ -13,3 +13,5 @@ M1 billing.service.void_lesson_charge(db, enrollment_row, lesson) is needed for 
 M3 should migrate skills and lesson_skill_ratings with a unique lesson and skill pair. Requires a populated skill catalog. Only enrolled lessons supported.
 ## Absences
 M3 can call scheduling.service.most_used_vehicle_id(db, enrollment_id) and get_lesson_stats(db, start, end) for completed hours. Vehicle-free lessons need manual attention.
+## Browser session
+M1 should mount AuthProvider inside QueryClientProvider with BrowserRouter and set VITE_API_BASE_URL ending in /v1. useAuth exposes api, user, login and logout.
