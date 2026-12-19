@@ -7,6 +7,7 @@ type Lesson = { id:number; enrollment_id:number | null; starts_at:string; versio
 type Slot = { starts_at:string; instructor_ids:number[]; vehicle_ids:number[] }
 type Progress = { skill_id:number; name:string; rating:number; trend:number|null; remarks:string|null }
 type Balance = { remaining:number; booked:number; consumed:number }
+type EnrollmentOption = { id:number; learner:string; course:string }
 const zone = "Asia/Kolkata"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: zone })
 const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zone, dateStyle:"medium",timeStyle:"short" })
@@ -39,7 +40,14 @@ export function Training() {
   const instructor = user?.role === "instructor"
   const learner = user?.role === "learner"
   const [day,setDay] = useState(today)
-  const [eid,setEid] = useState("")
+  const [picked,setEid] = useState("")
+  const options = useQuery({
+    queryKey:["booking-options",user?.id],
+    enabled:!!user && !instructor,
+    staleTime:0,
+    queryFn:()=>api<EnrollmentOption[]>("/scheduling/enrollments"),
+  })
+  const eid = picked || (learner && options.data?.length === 1 ? String(options.data[0].id) : "")
   const [moving,setMoving] = useState<Lesson|null>(null)
   const [selected,setSelected] = useState("")
   const [key,setKey] = useState(bookingKey)
@@ -68,7 +76,16 @@ export function Training() {
       <h2>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>
       <div className="actions">
       <label>Date<input type="date" required value={day} onChange={e=>{setDay(e.target.value);setSelected("")}}/></label>
-      <label>Enrollment number<input type="number" min="1" disabled={!!moving} value={eid} onChange={e=>{setEid(e.target.value);setSelected("")}}/></label>
+      <label>{learner?"Course":"Learner and course"}
+        <select disabled={!!moving || !options.data?.length} value={eid} onChange={e=>{
+          setEid(e.target.value); setSelected(""); setKey(bookingKey())
+        }}>
+          <option value="">{options.isPending?"Loading courses…":options.data?.length?"Select enrollment":"No active enrollments"}</option>
+          {options.data?.map(o=><option key={o.id} value={o.id}>
+            {learner?"":o.learner+" · "}{o.course} #{o.id}
+          </option>)}
+        </select>
+      </label>
       {moving && <button onClick={()=>setMoving(null)}>Stop moving</button>}</div>
       {balance.data && <p>{balance.data.remaining} left · {balance.data.booked} booked · {balance.data.consumed} used</p>}
       {eid && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
@@ -90,16 +107,16 @@ export function Training() {
           <button disabled={action.isPending||!balance.data}>{moving?"Confirm move":"Book lesson"}</button></>}
       </form>}
     </section>}
-    {[lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
+    {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
     {action.isSuccess && <p role="status">Changes saved</p>}
     {lessons.isPending?"Loading…":lessons.data?.length===0?"No lessons scheduled":null}
     {lessons.data?.map(l=>{
       const path="/lessons/"+l.id
       const left=Date.parse(l.starts_at)-Date.now()
       return <article key={l.id}><time>{time(l.starts_at)}</time> · {l.status}
-        <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · Enrollment {l.enrollment_id}</p>
+        <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · {l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</p>
         {l.needs_attention && <strong role="alert">Needs a substitute</strong>}
-        {l.status==="scheduled" && l.enrollment_id && (instructor?
+        {l.status==="scheduled" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)

@@ -18,6 +18,7 @@ Paths are relative to the repository root.
 | `backend/alembic/versions/0003_vehicle_details.py` | Migrates existing registrations and service status, initializes display names and adds vehicle details and due dates. |
 | `backend/alembic/versions/0002_create_vehicles.py` | Creates the vehicles table with primary key, unique registration and validation constraints. Downgrade drops the table. |
 | `backend/tests/test_fleet_vehicles.py` | Tests vehicle upgrades and rollback with existing data, database constraints and M2 scheduling compatibility in SQLite. |
+| `backend/tests/test_training_integration.py` | Incoming M2 integration tests for trials, billing and enrollment selection. The sample vehicle now supports the full M3 schema as well as the standalone scheduling fixture. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
 

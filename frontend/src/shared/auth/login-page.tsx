@@ -1,31 +1,47 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { home, useAuth } from "./auth-context"
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
+import { home, useAuth } from './auth-context';
+import { FirstGearBrand } from '@/shared/components/firstgear-brand';
+import { withMocks } from '@/shared/api/api-client';
 
 export function LoginPage() {
-  const { login } = useAuth()
-  const navigate = useNavigate()
-  const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
-  return <main className="fg-training"><h1>FirstGear</h1>
-    <form onSubmit={async event => {
-      event.preventDefault()
-      const data = new FormData(event.currentTarget)
-      setBusy(true)
-      setError("")
-      try {
-        const user = await login(String(data.get("email")), String(data.get("password")))
-        navigate(home(user.role), { replace: true })
-      } catch (e) {
-        setError((e as Error).message)
-      } finally {
-        setBusy(false)
-      }
-    }}>
-      <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-      {error && <p role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-    </form>
-  </main>
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  return <main className="login-page">
+    <header className="login-header"><Link to="/" aria-label="FirstGear home"><FirstGearBrand /></Link><span>YOUR JOURNEY. OUR DRIVE.</span></header>
+    <div className="login-grid">
+      <section className="login-story">
+        <p className="eyebrow">BUILT FOR THE ROAD AHEAD</p>
+        <h1>First<span>Gear</span></h1>
+        <h2>Your school.<br />One connected workspace.</h2>
+        <p>From a learner’s first enquiry to their licence. Keep every lesson, every milestone and every payment moving together.</p>
+        <div className="login-road" aria-hidden="true"><div className="road-orbit" /><CarFront /><span>LET’S GET MOVING</span></div>
+        <div className="login-features"><span><CalendarDays />Smart scheduling</span><span><UsersRound />Learner journeys</span><span><CreditCard />Clear payments</span></div>
+      </section>
+      <section className="login-card">
+        <span className="login-kicker"><span />YOUR FIRSTGEAR WORKSPACE</span>
+        <h2>Welcome back.</h2><p>Sign in and put your day in motion.</p>
+        <form onSubmit={async event => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setBusy(true); setError('');
+          try { const user = await login(String(data.get('email')), String(data.get('password'))); navigate(home(user.role), { replace: true }); }
+          catch (e) { const response = (e as { response?: { data?: { message?: string } } }).response; setError(response?.data?.message ?? 'Unable to sign in. Check your details and try again.'); }
+          finally { setBusy(false); }
+        }}>
+          <label className="form-field">Email address<input className="form-control" name="email" type="email" placeholder="you@firstgear.school" autoComplete="username" required /></label>
+          <label className="form-field">Password<input className="form-control" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required /></label>
+          {error && <p className="login-error" role="alert">{error}</p>}
+          <button className="primary-button login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight /></button>
+        </form>
+        <p className="login-support">Need access? Contact your school administrator.</p>
+        {withMocks() && <Link className="login-preview" to="/overview">Explore the demo workspace <ArrowRight /></Link>}
+        <div className="login-trust"><ShieldCheck />One school. A connected team.</div>
+      </section>
+    </div>
+    <footer className="login-footer">FIRSTGEAR <span>Driving school management, in a higher gear.</span></footer>
+  </main>;
 }

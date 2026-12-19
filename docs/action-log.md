@@ -63,3 +63,11 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 
 1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.
 2. Grouped the work into five commits covering the documentation merge, vehicle schema and migration tests, availability service, API and endpoint tests, and M3 documentation. Kept the branch local.
+
+## Team branch integration
+
+1. Fetched all branches. M3 already included main (81b78c8). M2 (0360467) included M1 (5827970), so merging M2 brought in both members' work without conflicts.
+2. Installed frontend dependencies from the lockfile and built the production frontend successfully.
+3. The first SQLite run passed 35 tests and found two setup errors. Updated the training integration fixture on M3 to supply the required vehicle registration and display name when using the full fleet schema.
+4. Reran the backend suite. All 37 tests passed with the existing Starlette warning. Checked for conflicts and untracked files.
+5. Targeted only origin/feature/m3-fleet-compliance for publication from the local codex/m3-fleet-compliance branch.

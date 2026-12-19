@@ -49,14 +49,25 @@ Skip environment creation if already installed. Open http://localhost:8000/healt
 
 Implemented in code: role-based access, instructor registration and roster, availability for enrolled learners, booking and changes, lesson balances, absences, substitute selection, outcomes, progress and rule-based help. React components passed isolated type checks.
 
-Pending for M2: instructor and skill seed data, trials without enrollment, real billing and fleet adapters, mobile walkthroughs and concurrent booking tests. The current UI takes an enrollment number and records one skill at a time. The API accepts multiple skills. Signing out or refreshing loses the in-memory session. No Ollama, dues or licence answers are included.
-## Temporary local preview
+M1 now supplies CRM, enrollment, invoicing, the frontend shell and shared API client. The instructor can complete an M1 trial before enrollment. Login persists through refresh via local storage. M3 fleet, licensing, migrations, seed coordination and concurrent PostgreSQL checks remain pending.
+## Run the integrated frontend
 
-On the M2 development PC, open http://127.0.0.1:5176/login if already running. To restart from a PowerShell terminal with Node on PATH, use the existing isolated installation:
+From frontend use npm.cmd ci on a fresh checkout and npm.cmd run build for the TypeScript and Vite build. For API mode in a PowerShell terminal with an initialized backend:
+
+```powershell
+$env:VITE_USE_MOCKS = 'false'
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000/v1'
+npm.cmd run dev
+```
+
+Open http://localhost:5173/login. The checked-in development configuration enables front-office mocks by default. The previous standalone M2 preview predates M1's imports and database models. Use the merged application for integration.
+## Combined local demo
+
+The schedule now lists active learners and courses. A learner with one active course gets it automatically. On this development PC a temporary helper runs the merged application against a disposable local database. The helper lives outside Git and requires the installed dependencies. When the demo is stopped, launch it from PowerShell:
 
 ```powershell
 Set-Location (Join-Path $env:TEMP 'firstgear-m2-check-0181f0a')
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\combined.ps1
 ```
 
-Keep the terminal open. Stop with Ctrl+C before restarting. The launcher reads the M2 folders again on startup and uses the existing backend virtual environment. It assumes the current checkout location. This local helper and its dependencies live in Windows Temp and are not shipped with Git. If the folder is cleared the helper must be recreated. The preview does not supply M1's production package.json.
+Open http://127.0.0.1:5177/login. This uses the combined API on port 8017. The vehicle rows and sequence are simulated. Use only demo accounts.

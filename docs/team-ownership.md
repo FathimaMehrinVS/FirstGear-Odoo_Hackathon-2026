@@ -1,6 +1,6 @@
 # First Gear team ownership and folder map
 
-This file applies the user's project naming instruction: use **First Gear** as the product name. The attached execution plan contains older `DriveDesk` branding and an earlier layer-based allocation. The team handoff's corrected vertical-slice allocation is used here where it is more specific. Requirements and business rules in the attachments remain planning guidance; this scaffold does not claim those features are implemented.
+This file applies the user's project naming instruction: use **First Gear** as the product name. The team handoff provides the corrected vertical-slice allocation, which is used here where it is more specific than the earlier layer-based plan. Requirements and business rules in the attachments remain planning guidance; this scaffold does not claim those features are implemented.
 
 ## Shared rules
 

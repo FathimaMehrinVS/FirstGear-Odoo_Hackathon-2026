@@ -1,0 +1,48 @@
+[
+  {
+    "full_name": "Aisha Khan",
+    "phone": "9876543210",
+    "email": "aisha@example.com",
+    "date_of_birth": "2005-08-14",
+    "gender": "female",
+    "address": "Kothrud, Pune",
+    "pickup_address": "Kothrud Depot, Pune",
+    "guardian_name": "Sameer Khan",
+    "guardian_phone": "9876543211",
+    "prefers_female_instructor": true,
+    "status": "active",
+    "course_code": "CAR_LICENCE"
+  },
+  {
+    "full_name": "Rohan Mehta",
+    "phone": "9822011223",
+    "email": "rohan@example.com",
+    "date_of_birth": "2001-03-22",
+    "gender": "male",
+    "address": "Aundh, Pune",
+    "pickup_address": "Aundh Road, Pune",
+    "status": "active",
+    "course_code": "TWO_WHEELER"
+  },
+  {
+    "full_name": "Sara Patel",
+    "phone": "9765421098",
+    "email": "sara@example.com",
+    "date_of_birth": "1998-11-07",
+    "gender": "female",
+    "address": "Baner, Pune",
+    "status": "alumni",
+    "course_code": "CAR_LEARNER"
+  },
+  {
+    "full_name": "Kabir Desai",
+    "phone": "9881033002",
+    "email": "kabir@example.com",
+    "date_of_birth": "1995-06-02",
+    "gender": "male",
+    "address": "Pashan, Pune",
+    "pickup_address": "Pashan Circle, Pune",
+    "status": "active",
+    "course_code": "REFRESHER"
+  }
+]
