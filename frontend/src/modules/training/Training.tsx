@@ -140,8 +140,14 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
   })
   const next = lessons.data?.slice().sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)).find(l=>l.status==="scheduled" && Date.parse(l.starts_at)>Date.now())
   const personal = learner || instructor
-  const [filter, setFilter] = useState<"all"|"scheduled"|"history">("all")
+  const [filter, setFilter] = useState<"all"|"scheduled"|"history">(learner ? "scheduled" : "all")
   const visible = lessons.data?.filter(l => filter==="all" || (l.status==="scheduled") === (filter==="scheduled"))
+    .sort((a,b) => {
+      if (!learner) return 0
+      if (learner && filter === "all" && (a.status === "scheduled") !== (b.status === "scheduled")) return a.status === "scheduled" ? -1 : 1
+      return filter === "history" ? Date.parse(b.starts_at)-Date.parse(a.starts_at) : Date.parse(a.starts_at)-Date.parse(b.starts_at)
+    })
+  const summaryLessons = lessons.data?.filter(l => !eid || l.enrollment_id === Number(eid))
   const counts = lessons.data && [
     ["Scheduled", lessons.data.filter(l=>l.status==="scheduled").length],
     ["Completed", lessons.data.filter(l=>l.status==="completed").length],
@@ -158,7 +164,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
     </header>
     {learner && <>
       <section className="learner-hero-card"><div className="learner-hero-copy"><span className="learner-kicker"><i /> READY FOR THE ROAD AHEAD</span><h2>{next ? "Your next drive is on the calendar." : "Your next chapter starts here."}</h2><p>{next ? "Next lesson · " + time(next.starts_at) : "Pick a time that works for you and book your next lesson."}</p><a className="learner-hero-cta" href="#book-lesson">Plan your next lesson <ArrowRight size={17} /></a></div><div className="learner-hero-visual" aria-hidden="true"><span className="learner-hero-orbit" /><span className="learner-hero-platform" /><CarFront /></div><div className="learner-hero-glint" aria-hidden="true" /></section>
-      <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong>{balance.data ? balance.data.remaining : "—"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>BOOKED</small><strong>{balance.data ? balance.data.booked : "—"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{balance.data ? balance.data.consumed : "—"}</strong></div></article></section>
+      <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong className={!eid ? "learner-stat-small" : undefined}>{balance.data ? balance.data.remaining : !eid ? "Choose a course" : balance.isError ? "Unavailable" : "Loading…"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>BOOKED</small><strong>{balance.data ? balance.data.booked : summaryLessons ? summaryLessons.filter(l=>l.status==="scheduled").length : "—"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{summaryLessons ? summaryLessons.filter(l=>l.status==="completed").length : "—"}</strong></div></article></section>
     </>}
     {!learner && counts && <div className="drive-numbers">{counts.map(([label,value])=>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>}
@@ -220,7 +226,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
           {!learner && <span><UserRound/> Learner {l.learner_id}</span>}
           {!instructor && <span><UserRound/> Instructor {l.instructor_id}</span>}
           <span><CarFront/> Vehicle {l.vehicle_id ?? "unassigned"}</span>
-          <span>{l.lesson_type==="test_day"?"Driving test":l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</span>
+          <span>{l.lesson_type==="test_day"?"Driving test":options.data?.find(o=>o.id===l.enrollment_id)?.course || (l.enrollment_id ? "Driving lesson" : "Trial")}</span>
         </div>
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
         {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
