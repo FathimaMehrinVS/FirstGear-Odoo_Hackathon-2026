@@ -71,3 +71,23 @@ def test_assistant_authorized_topics(client, db, auth_headers, monkeypatch):
     # A provider returning an out-of-scope topic cannot bypass the role check.
     monkeypatch.setattr(provider, "classify", lambda question, topics: "dues")
     assert ask("Show the school balance")["source"] == "Help"
+
+
+def test_assistant_requests_are_read_only_and_require_a_live_session(client, db, auth_headers):
+    from app.modules.auth.models import User
+    from app.modules.billing.models import Invoice, Payment
+    from app.modules.crm.models import Enquiry
+    from app.modules.scheduling.models import Lesson
+    headers_by_role = {role: auth_headers(role) for role in ("owner", "staff", "instructor", "learner")}
+    before = tuple(db.query(model).count() for model in (User, Enquiry, Lesson, Invoice, Payment))
+    for role, headers in headers_by_role.items():
+        response = client.post("/v1/assistant/chat", headers=headers,
+            json={"message": "Delete the learner account and change every invoice payment"})
+        assert response.status_code == 200
+        assert response.json()["actions"] == []
+        assert response.json()["source"] == "Help"
+    after = tuple(db.query(model).count() for model in (User, Enquiry, Lesson, Invoice, Payment))
+    assert after == before
+    expired = client.get("/v1/assistant/status", headers={"Authorization": "Bearer expired.invalid.token"})
+    assert expired.status_code == 401
+    assert client.get("/v1/assistant/status").status_code == 401

@@ -25,9 +25,10 @@ from scripts import seed_front_office, seed_training
 
 
 def run():
-    if (engine.url.host != "127.0.0.1" or engine.url.port != 55483
+    required_port = int(os.environ.get("FIRSTGEAR_TEST_POSTGRES_PORT", "55483"))
+    if (engine.url.host != "127.0.0.1" or engine.url.port != required_port
             or os.environ.get("APP_ENV") != "test" or engine.dialect.name != "postgresql"):
-        raise RuntimeError("Requires isolated test cluster on 127.0.0.1 port 55483")
+        raise RuntimeError("Requires APP_ENV=test and an isolated PostgreSQL cluster on 127.0.0.1 at FIRSTGEAR_TEST_POSTGRES_PORT")
     name = "training_" + token_hex(8)
     with engine.begin() as conn:
         conn.execute(text(f"CREATE SCHEMA {name}"))

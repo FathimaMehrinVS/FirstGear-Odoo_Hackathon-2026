@@ -8,12 +8,16 @@ approval before ``--apply`` may be used.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
+import re
 from types import SimpleNamespace
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 
 import app.models  # noqa: F401 - register the complete ORM before sessions
@@ -41,9 +45,18 @@ ACCOUNT_SPECS += [("instructor", "instructor@demo.test"),
                   *(("instructor", f"instructor{i:02d}@demo.test") for i in range(2, 5))]
 ACCOUNT_SPECS += [("learner", "learner@demo.test"),
                   *(("learner", f"learner{i:02d}@demo.test") for i in range(2, 9))]
-PASSWORD = "preview123"
 LEARNER_COUNT, ENQUIRY_COUNT, TRIAL_COUNT = 8, 12, 6
 REGULAR_LESSON_COUNT, COMPLETED_COUNT = 20, 15
+COMPLETED_TRIAL_COUNT = 2
+PLAN_VERSION = 1
+
+
+def demo_password():
+    """Return an explicitly configured password; never silently seed a shared default."""
+    password = os.getenv("FIRSTGEAR_DEMO_PASSWORD", "")
+    if len(password.encode("utf-8")) < 12 or len(password.encode("utf-8")) > 72:
+        raise RuntimeError("Set FIRSTGEAR_DEMO_PASSWORD to 12–72 UTF-8 bytes before creating demo accounts")
+    return password
 
 
 def _learner_name(i: int) -> str:
@@ -121,16 +134,17 @@ def plan(db):
     for i in range(1, TRIAL_COUNT + 1):
         enquiry = enquiry_records.get(_enquiry_name(i))
         prospect = prospects.get(i)
-        if enquiry and (enquiry.status != "trial_scheduled" or not enquiry.learner_id or
+        if enquiry and (enquiry.status not in {"trial_scheduled", "trial_done", "converted"} or not enquiry.learner_id or
                         (prospect and enquiry.learner_id != prospect.id)):
             conflicts.append(f"{_enquiry_name(i)} (trial enquiry does not match the expected prospect workflow)")
 
     expected_keys = [f"fg-seed-course-{i:02d}" for i in range(1, REGULAR_LESSON_COUNT + 1)] + [
-        f"fg-seed-trial-{i:02d}" for i in range(1, TRIAL_COUNT + 1)]
+        f"trial-enquiry-{enquiry_records[_enquiry_name(i)].id}" for i in range(1, TRIAL_COUNT + 1)
+        if enquiry_records[_enquiry_name(i)] is not None]
     existing_lessons = {row.idempotency_key: row for row in db.scalars(
         select(Lesson).where(Lesson.idempotency_key.in_(expected_keys)))}
     for key, row in existing_lessons.items():
-        expected_type = "trial" if key.startswith("fg-seed-trial-") else "course"
+        expected_type = "trial" if key.startswith("trial-enquiry-") else "course"
         if row.lesson_type != expected_type:
             conflicts.append(f"{key} (idempotency key belongs to a different lesson type)")
     current = {
@@ -153,6 +167,8 @@ def plan(db):
         Payment.idempotency_key.like("fg-seed-payment-%"))))
     invoice_enrollments = set(db.scalars(select(Invoice.enrollment_id).where(Invoice.status != "void")))
     applications = list(db.scalars(select(LicenceApplication)))
+    existing_payment_keys = {row.idempotency_key for row in existing_payments}
+    primary_invoice_new = {}
     return {"users": users, "courses": courses, "course": course,
             "licensing_course": licensing_course, "missing_roles": missing_roles,
             "conflicts": sorted(set(conflicts)), "instructor_specs": instructor_specs,
@@ -161,6 +177,8 @@ def plan(db):
             "prospects": prospects, "existing_lessons": existing_lessons,
             "active_vehicles": active_vehicles, "skills": skills,
             "existing_absences": existing_absences, "existing_payments": existing_payments,
+            "existing_payment_keys": existing_payment_keys,
+            "primary_invoice_new": primary_invoice_new,
             "invoice_enrollments": invoice_enrollments, "applications": applications,
             "current": current}
 
@@ -172,7 +190,7 @@ def _counts(p):
     new_prospects = sum(x is None for x in p["prospects"].values())
     new_lessons = REGULAR_LESSON_COUNT + TRIAL_COUNT - len(p["existing_lessons"])
     new_absences = max(0, 2 - len(p["existing_absences"]))
-    new_payments = max(0, 5 - len(p["existing_payments"]))
+    new_payments = 0
     planned_enrollments = 0
     planned_invoices = 0
     planned_base_invoices = 0
@@ -180,6 +198,7 @@ def _counts(p):
     for email in p["learner_emails"]:
         learner = p["learner_records"][email]
         if learner is None:
+            p["primary_invoice_new"][email] = not p["course"].is_per_lesson
             planned_enrollments += 1
             planned_base_invoices += int(not p["course"].is_per_lesson)
             planned_invoices += int(not p["course"].is_per_lesson)
@@ -188,12 +207,19 @@ def _counts(p):
             for row in learner.enrollments:
                 if row.course_id == p["course"].id and row.status == "active": enrollment = row
             if enrollment is None:
+                p["primary_invoice_new"][email] = not p["course"].is_per_lesson
                 planned_enrollments += 1
                 planned_base_invoices += int(not p["course"].is_per_lesson)
                 planned_invoices += int(not p["course"].is_per_lesson)
             elif enrollment.id not in p["invoice_enrollments"]:
+                p["primary_invoice_new"][email] = True
                 planned_base_invoices += 1
                 planned_invoices += 1
+            else:
+                p["primary_invoice_new"][email] = False
+    new_payments = sum(1 for index, email in enumerate(p["learner_emails"][:5], 1)
+                       if p["primary_invoice_new"].get(email, False)
+                       and f"fg-seed-payment-{index:02d}" not in p["existing_payment_keys"])
     if p["licensing_course"]:
         for email in p["learner_emails"][:3]:
             learner = p["learner_records"][email]
@@ -210,8 +236,9 @@ def _counts(p):
                     planned_apps += 1
                 elif not any(a.enrollment_id == existing.id for a in p["applications"]):
                     planned_apps += 1
-    assessment_count = 0 if not p["skills"] else max(0, COMPLETED_COUNT - len(
-        [row for row in p["existing_lessons"].values() if row.status == "completed"]))
+    assessment_count = 0 if not p["skills"] else max(
+        0, COMPLETED_COUNT + COMPLETED_TRIAL_COUNT - sum(
+            row.status == "completed" for row in p["existing_lessons"].values()))
     invoice_items = planned_base_invoices * int(not p["course"].is_per_lesson)
     if p["licensing_course"] and p["licensing_course"].id != p["course"].id:
         licensing_invoice_count = sum(1 for email in p["learner_emails"][:3]
@@ -229,9 +256,9 @@ def _counts(p):
             "learners": new_learners + new_prospects, "enrollments": planned_enrollments,
             "invoices": planned_invoices, "enquiries": new_enquiries,
             "invoice_items": invoice_items,
-            "lessons": max(0, new_lessons), "lesson_skill_ratings": assessment_count,
+            "lessons": max(0, new_lessons) + min(1, planned_apps), "lesson_skill_ratings": assessment_count,
             "instructor_absences": new_absences, "payments": new_payments,
-            "licence_applications": planned_apps, "licence_test_attempts": 0,
+            "licence_applications": planned_apps, "licence_test_attempts": min(1, planned_apps),
             "courses": 0, "vehicles": 0, "skills": 0}
 
 
@@ -243,7 +270,7 @@ def _assert_local_target(db, allow_supabase=False):
     if target.get_backend_name() == "sqlite" or target.host in {"localhost", "127.0.0.1", "::1"}:
         return
     configured = make_url(settings.database_url)
-    is_supabase = bool(target.host and target.host.lower().endswith((".supabase.co", ".pooler.supabase.com")))
+    is_supabase = bool(target.host and re.fullmatch(r"db\.([a-z0-9]{20})\.supabase\.co", target.host.lower()))
     if allow_supabase and is_supabase and configured.host == target.host:
         return
     if target.get_backend_name() != "sqlite" and target.host not in {"localhost", "127.0.0.1", "::1"}:
@@ -259,7 +286,7 @@ def dry_report(p):
     print("Account conflicts:", "; ".join(p["conflicts"]) or "none")
     print("Proposed synthetic inserts by table:")
     for table, count in _counts(p).items(): print(f"  {table}: {count}")
-    print("Proposed data: 8 learner account/profile enrollments/invoices; 12 enquiries; 6 linked trial prospects and trial bookings; 20 regular lessons (15 historical completions plus 5 upcoming); 15 skill ratings when skills are installed; up to 5 partial payments; 2 absences exercising reassignment; up to 3 licence applications when an eligible reference course exists.")
+    print("Proposed data: 8 learner account/profile enrollments/invoices; 12 enquiries; 6 linked trial prospects and bookings (2 completed, 4 upcoming); 20 regular lessons (15 completed, 5 upcoming); 17 skill ratings when skills are installed; up to 5 partial payments; up to 2 absences exercising reassignment; up to 3 licence applications and 1 pending driving test when reference data permits.")
     print("Reused/skipped: matching stable idempotency keys and synthetic identities; existing passwords, courses, and vehicles are untouched.")
     print("Counts before inserts:", p["current"])
     blockers = []
@@ -269,11 +296,106 @@ def dry_report(p):
     if blockers: print("Blocked scenarios:", "; ".join(blockers))
 
 
+def _seed_blockers(p):
+    blockers = []
+    if p["conflicts"]:
+        blockers.extend(p["conflicts"])
+    if not any(v.vehicle_type == p["course"].vehicle_type for v in p["active_vehicles"]):
+        blockers.append("no active vehicle matches the selected course")
+    if not p["skills"]:
+        blockers.append(f"no {p['course'].vehicle_type} skills are installed")
+    if len(p["instructor_specs"]) < 2:
+        blockers.append("at least two synthetic instructor accounts are required")
+    return blockers
+
+
+def _supabase_identity(db, expected_project_ref=None):
+    configured = make_url(settings.database_url)
+    bind = db.get_bind()
+    target = make_url(str(getattr(bind, "engine", bind).url))
+    match = re.fullmatch(r"db\.([a-z0-9]{20})\.supabase\.co", (target.host or "").lower())
+    if target.get_backend_name() != "postgresql" or not match:
+        raise RuntimeError("Remote seed requires a direct db.<project-ref>.supabase.co PostgreSQL connection")
+    project_ref = match.group(1)
+    if configured.host != target.host or configured.port != target.port or configured.database != target.database:
+        raise RuntimeError("Configured and active database connections do not identify the same target")
+    if expected_project_ref != project_ref:
+        raise RuntimeError("Connected Supabase project does not match --expected-project-ref")
+    database, schema = db.execute(text("SELECT current_database(), current_schema()")).one()
+    if database != "postgres" or schema != "public" or target.database != "postgres":
+        raise RuntimeError("Remote seed is restricted to the verified Supabase postgres/public target")
+    return {"project_ref": project_ref, "database": database, "schema": schema}
+
+
+def _review_payload(p, identity):
+    course = p["course"]
+    licensing_course = p["licensing_course"]
+    return {
+        "version": PLAN_VERSION,
+        "target": identity,
+        "course": {"id": course.id, "code": course.code, "vehicle_type": course.vehicle_type,
+                   "lesson_count": course.lesson_count, "lesson_minutes": course.lesson_minutes,
+                   "price": str(course.price), "includes_licence": bool(course.includes_licence)},
+        "licensing_course": ({"id": licensing_course.id, "code": licensing_course.code}
+                             if licensing_course else None),
+        "accounts_to_create": [list(item) for item in p["missing_roles"]],
+        "counts": _counts(p),
+        "existing_counts": p["current"],
+        "conflicts": p["conflicts"],
+        "blocked_scenarios": _seed_blockers(p),
+        "insert_only_contract": {
+            "existing_passwords_reset": False,
+            "courses_or_vehicles_updated": False,
+            "existing_business_rows_updated": False,
+            "execution_transaction": True,
+        },
+    }
+
+
+def _review_digest(payload):
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def write_review_plan(path, p, identity):
+    payload = _review_payload(p, identity)
+    receipt = {"dry_run_succeeded": not _seed_blockers(p), "sha256": _review_digest(payload),
+               "plan": payload}
+    Path(path).write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"Reviewed-plan candidate written (synthetic data only); SHA-256: {receipt['sha256']}")
+    if not receipt["dry_run_succeeded"]:
+        print("This plan is not eligible for apply until blockers are resolved and a clean dry run is produced.")
+    return receipt
+
+
+def verify_supabase_approval(p, identity, *, authorized, expected_project_ref,
+                             reviewed_plan, reviewed_sha256, approval_value=None):
+    if not authorized or approval_value != "I_APPROVE_INSERT_ONLY":
+        raise RuntimeError("Remote writes require --authorize-supabase-seed and FIRSTGEAR_ALLOW_SUPABASE_SEED=I_APPROVE_INSERT_ONLY")
+    if expected_project_ref != identity["project_ref"]:
+        raise RuntimeError("Expected Supabase project identity does not match the connected database")
+    if not reviewed_plan or not reviewed_sha256:
+        raise RuntimeError("Remote writes require a reviewed plan file and its SHA-256")
+    try:
+        receipt = json.loads(Path(reviewed_plan).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("The reviewed dry-run plan cannot be read") from exc
+    payload = _review_payload(p, identity)
+    digest = _review_digest(payload)
+    if not receipt.get("dry_run_succeeded") or receipt.get("plan") != payload:
+        raise RuntimeError("A successful dry run for the current database state is required")
+    if receipt.get("sha256") != digest or reviewed_sha256.lower() != digest:
+        raise RuntimeError("Reviewed plan hash mismatch; review a fresh dry run before any write")
+    if _seed_blockers(p):
+        raise RuntimeError("Remote seed is blocked: " + "; ".join(_seed_blockers(p)))
+    return digest
+
+
 def _get_or_create_user(db, email, role, created, existing):
     user = created.get(email) or existing.get(email)
     if user is None:
         user = User(full_name=f"FG_DEMO_{role.title()}_{email.split('@')[0]}", email=email,
-                    password_hash=hash_password(PASSWORD), role=role)
+                    password_hash=hash_password(demo_password()), role=role)
         db.add(user); db.flush(); created[email] = user
     return user
 
@@ -289,7 +411,7 @@ def _accounts(db, p):
         user = _get_or_create_user(db, email, "instructor", created, p["users"])
         profile = p["instructor_profiles"][email] or db.scalar(select(Instructor).where(Instructor.user_id == user.id))
         if profile is None:
-            profile = Instructor(user_id=user.id, gender="other", shift="both", can_teach_car=True,
+            profile = Instructor(user_id=user.id, gender="other", shift=("morning", "evening", "both", "both")[n % 4], can_teach_car=True,
                                  can_teach_scooter=True, hourly_rate=Decimal("250.00"))
             db.add(profile); db.flush()
         instructor_users.append(user); profiles.append(profile)
@@ -297,7 +419,7 @@ def _accounts(db, p):
 
 
 def _learners_enrollments_invoices(db, p, created, profiles):
-    learners, enrollments, invoices = [], [], []
+    learners, enrollments, invoices, new_invoice_ids = [], [], [], set()
     for i, email in enumerate(p["learner_emails"], 1):
         user = _get_or_create_user(db, email, "learner", created, p["users"])
         learner = p["learner_records"][email]
@@ -316,18 +438,21 @@ def _learners_enrollments_invoices(db, p, created, profiles):
         enrollments.append(enrollment)
         invoice = db.scalar(select(Invoice).where(Invoice.enrollment_id == enrollment.id,
                                                   Invoice.status != "void"))
-        if invoice is None: invoice = create_course_invoice(db, learner, enrollment, p["course"], commit=False)
+        if invoice is None:
+            invoice = create_course_invoice(db, learner, enrollment, p["course"], commit=False)
+            new_invoice_ids.add(invoice.id)
         invoices.append(invoice)
     db.flush()
-    return learners, enrollments, invoices
+    return learners, enrollments, invoices, new_invoice_ids
 
 
-def _enquiries_and_trials(db, p, owner, learners, created):
-    enquiry_rows = []
+def _enquiries_and_trials(db, p, owner, instructor_users, profiles):
+    enquiry_rows, new_enquiry_names = [], set()
     for i in range(1, ENQUIRY_COUNT + 1):
         name = _enquiry_name(i)
         enquiry = p["enquiry_records"].get(name)
         if enquiry is None:
+            new_enquiry_names.add(name)
             trial_index = i if i <= TRIAL_COUNT else None
             prospect = p["prospects"].get(trial_index) if trial_index else None
             if trial_index and prospect is None:
@@ -346,14 +471,27 @@ def _enquiries_and_trials(db, p, owner, learners, created):
         enquiry_rows.append(enquiry)
     db.flush()
     for i, enquiry in enumerate(enquiry_rows[:TRIAL_COUNT], 1):
-        key = f"fg-seed-trial-{i:02d}"
+        key = f"trial-enquiry-{enquiry.id}"
         if db.scalar(select(Lesson.id).where(Lesson.idempotency_key == key)): continue
         prospect = db.get(Learner, enquiry.learner_id) if enquiry.learner_id else None
         if prospect is None: raise RuntimeError(f"Trial enquiry {enquiry.id} has no linked prospect")
         day = (datetime.now(LOCAL).date() + timedelta(days=35+i))
         start = datetime.combine(day, time(9 + (i%4), 0), LOCAL)
         context_course = db.get(Course, enquiry.course_id)
-        scheduling.book_trial(db, owner, prospect, context_course, start, key, prospect.pickup_address)
+        trial = scheduling.book_trial(db, owner, prospect, context_course, start,
+                                      f"trial-enquiry-{enquiry.id}", prospect.pickup_address)
+        if i <= COMPLETED_TRIAL_COUNT and _enquiry_name(i) in new_enquiry_names:
+            # Book through normal availability checks, then use the test clock to
+            # finish this newly inserted synthetic row as a historical example.
+            past_day = datetime.now(LOCAL).date() - timedelta(days=40 + i)
+            trial.starts_at = datetime.combine(past_day, time(9 + i, 0), LOCAL)
+            trial.ends_at = trial.starts_at + timedelta(minutes=min(context_course.lesson_minutes, 30))
+            assigned = db.get(Instructor, trial.instructor_id)
+            teacher = db.get(User, assigned.user_id)
+            ratings = {p["skills"][0].id: 4} if p["skills"] else {}
+            scheduling.finish(db, teacher, trial.id,
+                              SimpleNamespace(ratings=ratings, remarks=f"Synthetic completed trial {i}"),
+                              now=trial.ends_at + timedelta(minutes=1))
     return enquiry_rows
 
 
@@ -388,7 +526,7 @@ def _historical_lessons(db, owner, instructor_users, profiles, learners, enrollm
 
 def _future_lessons(db, owner, learners, enrollments, p):
     from app.modules.scheduling.router import Booking
-    rows = []
+    rows, inserted = [], []
     for i in range(COMPLETED_COUNT+1, REGULAR_LESSON_COUNT+1):
         key = f"fg-seed-course-{i:02d}"
         existing = db.scalar(select(Lesson).where(Lesson.idempotency_key == key))
@@ -398,16 +536,24 @@ def _future_lessons(db, owner, learners, enrollments, p):
         day = datetime.now(LOCAL).date()+timedelta(days=i)
         slots = scheduling.get_availability(db, owner, enrollments[n].id, day)
         if not slots: raise RuntimeError(f"No valid booking slot for synthetic lesson {i} on {day}")
-        slot = slots[0]
+        preferred_instructor = enrollments[n].primary_instructor_id
+        slot = next((candidate for candidate in slots
+                     if preferred_instructor in candidate["instructor_ids"]), slots[0])
+        instructor_id = (preferred_instructor if preferred_instructor in slot["instructor_ids"]
+                         else slot["instructor_ids"][0])
         request = Booking(enrollment_id=enrollments[n].id, starts_at=slot["starts_at"],
-                          instructor_id=slot["instructor_ids"][0], vehicle_id=slot["vehicle_ids"][0])
-        rows.append(scheduling.book_lesson(db, owner, request, key))
-    return rows
+                          instructor_id=instructor_id, vehicle_id=slot["vehicle_ids"][0])
+        row = scheduling.book_lesson(db, owner, request, key)
+        rows.append(row)
+        inserted.append(row)
+    return rows, inserted
 
 
-def _payments(db, owner, invoices):
+def _payments(db, owner, invoices, new_invoice_ids):
     """Record five partial test payments without calling a service that commits internally."""
     for i, invoice in enumerate(invoices[:5], 1):
+        if invoice.id not in new_invoice_ids:
+            continue
         key = f"fg-seed-payment-{i:02d}"
         if db.scalar(select(Payment.id).where(Payment.idempotency_key == key)): continue
         remaining = Decimal(invoice.total_amount) - Decimal(invoice.amount_paid)
@@ -433,7 +579,7 @@ def _absences(db, lessons):
         print(f"Absence scenario {i}: reassigned={outcome['reassigned']} needs_attention={outcome['needs_attention']}")
 
 
-def _licensing(db, enrollments, p):
+def _licensing(db, enrollments, p, owner):
     if not p["licensing_course"]: return 0
     from app.modules.licensing.service import create_application
     eligible = []
@@ -454,12 +600,33 @@ def _licensing(db, enrollments, p):
                 provision_account=False)
             create_course_invoice(db, learner, match, p["licensing_course"], commit=False)
         eligible.append(match)
+    created_apps = []
     for enrollment in eligible[:3]:
+        prior = db.scalar(select(LicenceApplication).where(
+            LicenceApplication.enrollment_id == enrollment.id))
         row = create_application(db, enrollment)
-        if row.stage == "docs_pending":
-            row.stage = "docs_collected"
+        if prior is None:
+            created_apps.append(row)
+    # One synthetic licence journey reaches a pending DL test. Only newly
+    # inserted applications are advanced; a rerun never changes old records.
+    if created_apps and p["active_vehicles"]:
+        from app.modules.licensing import service as licensing
+        row = created_apps[0]
+        issued = datetime.now(LOCAL).date() - timedelta(days=45)
+        row.ll_number = f"FG-LL-DEMO-{row.id}"
+        row.ll_issued_on = issued
+        row.ll_expires_on = licensing.six_months(issued)
+        row.stage = "ll_issued"
+        enrollment = next(item for item in eligible if item.id == row.enrollment_id)
+        for offset in range(45, 90):
+            day = datetime.now(LOCAL).date() + timedelta(days=offset)
+            slots = scheduling.get_availability(db, owner, enrollment.id, day)
+            if slots:
+                licensing.schedule_test(db, owner, row.id, slots[0]["starts_at"],
+                                        f"fg-seed-dl-test-{row.id}")
+                break
     db.flush()
-    return len(eligible[:3])
+    return len(created_apps)
 
 
 def seed(db, p, allow_supabase=False):
@@ -467,14 +634,13 @@ def seed(db, p, allow_supabase=False):
     if p["conflicts"]: raise RuntimeError("Synthetic identity conflicts: " + "; ".join(p["conflicts"]))
     created, instructor_users, profiles = _accounts(db, p)
     owner = _get_or_create_user(db, "owner@demo.test", "owner", created, p["users"])
-    learners, enrollments, invoices = _learners_enrollments_invoices(db, p, created, profiles)
-    enquiries = _enquiries_and_trials(db, p, owner, learners, created)
+    learners, enrollments, invoices, new_invoice_ids = _learners_enrollments_invoices(db, p, created, profiles)
+    enquiries = _enquiries_and_trials(db, p, owner, instructor_users, profiles)
     completed = _historical_lessons(db, owner, instructor_users, profiles, learners, enrollments, p)
-    upcoming = _future_lessons(db, owner, learners, enrollments, p)
-    all_lessons = completed + upcoming
-    _payments(db, owner, invoices)
-    _absences(db, upcoming)
-    licence_count = _licensing(db, enrollments, p)
+    upcoming, inserted_upcoming = _future_lessons(db, owner, learners, enrollments, p)
+    _payments(db, owner, invoices, new_invoice_ids)
+    _absences(db, inserted_upcoming)
+    licence_count = _licensing(db, enrollments, p, owner)
     db.flush()
     return {"users": len(created), "learners": len(learners), "enquiries": len(enquiries),
             "completed_lessons": len(completed), "upcoming_lessons": len(upcoming),
@@ -485,13 +651,29 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="read-only plan (default)")
     parser.add_argument("--apply", action="store_true", help="apply inserts transactionally; requires local/test environment")
-    parser.add_argument("--apply-supabase", action="store_true", help="apply reviewed synthetic inserts to the configured Supabase project")
+    parser.add_argument("--apply-supabase", action="store_true", help="apply a reviewed insert-only plan to a verified Supabase project")
+    parser.add_argument("--write-plan", metavar="PATH", help="write a synthetic-data-only review receipt during a successful Supabase dry run")
+    parser.add_argument("--expected-project-ref", help="the exact 20-character Supabase project reference to verify")
+    parser.add_argument("--reviewed-plan", metavar="PATH", help="successful dry-run receipt reviewed by a human")
+    parser.add_argument("--reviewed-plan-sha256", help="digest printed by the dry run and reviewed plan")
+    parser.add_argument("--authorize-supabase-seed", action="store_true", help="explicitly authorize the reviewed remote insert transaction")
     args = parser.parse_args()
     if (args.apply or args.apply_supabase) and args.dry_run: parser.error("choose dry-run or one apply mode")
     if args.apply and args.apply_supabase: parser.error("choose only one apply mode")
+    if args.write_plan and not args.dry_run: parser.error("--write-plan is available only with --dry-run")
+    if args.apply_supabase and not (args.expected_project_ref and args.reviewed_plan and
+                                    args.reviewed_plan_sha256 and args.authorize_supabase_seed):
+        parser.error("--apply-supabase requires --expected-project-ref, --reviewed-plan, --reviewed-plan-sha256, and --authorize-supabase-seed")
+    if args.write_plan and not args.expected_project_ref:
+        parser.error("a remote review plan requires --expected-project-ref")
     with SessionLocal() as db:
         proposal = plan(db)
         dry_report(proposal)
+        if args.write_plan:
+            identity = _supabase_identity(db, args.expected_project_ref)
+            receipt = write_review_plan(args.write_plan, proposal, identity)
+            if not receipt["dry_run_succeeded"]:
+                raise RuntimeError("Dry-run has blockers; no eligible reviewed plan was produced")
         if not (args.apply or args.apply_supabase): return
         if args.apply:
             configured_target = make_url(settings.database_url)
@@ -499,14 +681,12 @@ def main():
                 raise RuntimeError("--apply is restricted to local databases; remote database writes are blocked")
             _assert_local_target(db)
         if args.apply_supabase:
-            configured_target = make_url(settings.database_url)
-            host = (configured_target.host or "").lower()
-            if not host.endswith((".supabase.co", ".pooler.supabase.com")):
-                raise RuntimeError("--apply-supabase requires the configured Supabase PostgreSQL host")
-            if proposal["conflicts"]:
-                raise RuntimeError("Supabase seed blocked by identity conflicts: " + "; ".join(proposal["conflicts"]))
-            if not proposal["skills"] or not proposal["licensing_course"] or not proposal["active_vehicles"]:
-                raise RuntimeError("Supabase seed blocked because required vehicles, skills, or licensing course are unavailable")
+            identity = _supabase_identity(db, args.expected_project_ref)
+            verify_supabase_approval(
+                proposal, identity, authorized=args.authorize_supabase_seed,
+                expected_project_ref=args.expected_project_ref, reviewed_plan=args.reviewed_plan,
+                reviewed_sha256=args.reviewed_plan_sha256,
+                approval_value=os.getenv("FIRSTGEAR_ALLOW_SUPABASE_SEED"))
         try:
             result = seed(db, proposal, allow_supabase=args.apply_supabase)
             db.commit()

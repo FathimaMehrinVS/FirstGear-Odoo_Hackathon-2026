@@ -1,5 +1,9 @@
 # FirstGear M2 API
 
+## Assistant role and read-only contract
+
+`GET /v1/assistant/status` and `POST /v1/assistant/chat` require an authenticated bearer session. Suggestions and answers depend on role. Learners see only their own lessons and learner-safe package information; instructors see assigned lessons; staff and owners can receive school-wide scheduling summaries. Assistant chat does not perform record mutations. Invalid or expired tokens are rejected by authentication middleware. Tests verify denied sessions, role-scoped schedules and unchanged database counts after requests asking for destructive actions.
+
 All examples use the path shown, JSON bodies and school times in Asia/Kolkata. IDs and responses are illustrative. Send `Authorization: Bearer <access_token>` on protected calls. O = owner, S = staff, I = instructor, L = learner. All = any of these signed-in roles. Success is 200 unless stated. All lesson mutations below return the lesson object shown under Booking.
 
 ## Runtime, users and roster

@@ -144,6 +144,10 @@ def test_assistant_isolation(db):
     own_schedule = chat(Question(message="My upcoming classes"), a, db)["answer"]
     assert "Your upcoming classes" in own_schedule and "Driving lesson" in own_schedule
     assert "no upcoming lessons booked" in chat(Question(message="My upcoming classes"), b, db)["answer"].lower()
+    assigned = chat(Question(message="My next lesson"), db.get(User, 1), db)["answer"]
+    unassigned = chat(Question(message="My next lesson for learner 20"), db.get(User, 2), db)["answer"]
+    assert "Your next lesson starts" in assigned
+    assert unassigned == "No upcoming lessons."
 @pytest.mark.parametrize("condition,code", [
     ("in_service", "VEHICLE_UNAVAILABLE"), ("breakdown", "VEHICLE_UNAVAILABLE"),
     ("retired", "VEHICLE_UNAVAILABLE"), ("deleted", "VEHICLE_UNAVAILABLE"),

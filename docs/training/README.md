@@ -1,5 +1,11 @@
 # FirstGear | Training operations
 
+## Current verification status • 19 December 2026
+
+Assistant role scoping and launcher visibility are implemented at `0d92335`. Regression tests cover all four roles, unauthenticated access, schedule scoping, and read-only assistant behavior. The owner assistant was visually exercised against live local API data; this run did not visually verify every role and route.
+
+The expanded synthetic workflow seed supports role accounts, instructors and shifts, linked learners, trials, regular lessons, assessments, billing records, absence/reassignment, and licensing where reference data permits. Local isolated PostgreSQL application and idempotent rerun were previously verified. Remote Supabase writes are guarded by project identity, a successful reviewed dry run, hash confirmation, and explicit authorization; none were executed. Current sandbox could not run the configured Supabase dry run or fresh backend suite because its Python dependency failed with access denied. See [Testing](TESTING.md) for actual evidence and limits.
+
 FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. The integrated shell runs with private fixtures. Shared deployment still requires database verification.
 
 [Implementation journal](DEV_LOG.md) · [API examples](API_REFERENCE.md) · [Verification](TESTING.md) · [M1 and M3 handoff](INTEGRATION.md)

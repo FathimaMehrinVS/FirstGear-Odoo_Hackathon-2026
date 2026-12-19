@@ -1,5 +1,11 @@
 # FirstGear integration checklist
 
+## Workflow seed and assistant status • 2026-12-19
+
+The role-aware assistant is mounted only in its intended workspaces and derives answers through role-scoped database services. Learner and instructor schedule access is scoped; staff/owner office topics are school-level. The assistant cannot invoke write actions. Tests cover all four roles and invalid sessions. Browser visual validation in this pass covered the owner only.
+
+The extended seed supports synthetic role accounts, instructor shifts, linked learner accounts, trial and regular lessons, lesson ratings, invoices/payments, absences/reassignment, and licensing where the production schema and active reference data support it. It never resets existing passwords or modifies courses, fleet rows, or existing invoices. Use a disposable isolated PostgreSQL database first. Remote writes require exact Supabase project identity, a successful dry-run receipt/hash, `--authorize-supabase-seed`, and `FIRSTGEAR_ALLOW_SUPABASE_SEED=I_APPROVE_INSERT_ONLY`; this authorization was not exercised and no shared writes were made. Current sandbox access prevented a new Supabase dry run. See [Testing](TESTING.md) for exact verification limits.
+
 ## 1. Agree on the runtime and schema
 
 M2 supplies `app.core.db.Base`, `SessionLocal`, `get_db`, `app.core.deps.get_current_user` and `require_roles(*roles)`. Each module exposes a FastAPI `router` from `app/modules/<name>/router.py`. The app factory adds /v1 once. Keep router prefixes relative to that base. Use one request session and let the outer route commit. Raise an exception on failure so get_db can roll back.

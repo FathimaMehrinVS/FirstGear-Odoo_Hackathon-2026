@@ -1,5 +1,17 @@
 # Integration verification • 19 December 2026
 
+## Assistant role and safe seed review • 19 December 2026
+
+The assistant regression tests now exercise all four roles. They send prompts asking to delete an account and change invoice payments, then verify no database counts change and the response contains no record-changing action. Missing and invalid bearer tokens are rejected. Learners and instructors receive only their own schedule scope; staff and owners use office-wide topics. These are API/service checks; only the owner dashboard and its assistant response were visually inspected in the browser in this run.
+
+The workflow seed script now supports eight learner accounts and enrollments, four demo instructors with varied shifts, twelve enquiries, six linked trial bookings (two completed), twenty regular lessons, assessments, partial payments, instructor absence/reassignment, and up to three licence applications plus one pending DL test when the reference course and fleet permit it. It requires `FIRSTGEAR_DEMO_PASSWORD` (12–72 UTF-8 bytes) to create accounts; no shared default password is embedded. Existing accounts/passwords, course configuration, and existing invoices are not modified. Seed application runs in one database transaction and rolls back on exceptions. Idempotency keys and synthetic identity checks prevent duplicate inserts.
+
+Remote writes remain opt-in and were not run. `--apply-supabase` requires an exact direct Supabase project reference, a successful dry-run receipt with the matching SHA-256 and current insert plan, the `--authorize-supabase-seed` flag, and `FIRSTGEAR_ALLOW_SUPABASE_SEED=I_APPROVE_INSERT_ONLY`. The receipt contains synthetic IDs/counts only. The configured Supabase dry run could not be executed in the current sandbox: Python dependency loading failed with an access-denied error before the database connection; no shared writes were attempted. Run the read-only dry run from a working backend environment and review every proposed table/count before considering remote authorization.
+
+The isolated PostgreSQL seed review previously completed on a disposable local cluster: migrations and Alembic check passed; first seed transaction inserted the planned synthetic set; a second plan proposed zero duplicate inserts; isolated PostgreSQL concurrency checks passed for instructor, learner and vehicle conflicts. The current sandbox cannot freshly rerun Python tests because the virtual environment's compiled `_pydantic_core` dependency is denied access. This is an environment limitation, not a passing test result for this invocation.
+
+The currently running preview responds at `http://127.0.0.1:8023/health` and `http://127.0.0.1:5183/login`. The Vite shell and FastAPI health returned HTTP 200. Frontend TypeScript compilation passed with the installed Node runtime. Full Vite build and fresh backend suite were not runnable in this sandbox because process execution / compiled Python dependencies are access-denied. Do not treat the running preview as Supabase-backed; it uses a disposable local PostgreSQL database.
+
 ## Reproduce from the repository root
 
 Use an installed backend virtual environment and frontend dependencies. The first block uses a dummy database setting. The tests supply their own SQLite fixtures.
