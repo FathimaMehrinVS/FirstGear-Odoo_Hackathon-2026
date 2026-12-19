@@ -217,3 +217,23 @@ def test_shift_and_personal_dashboards(db, shift, hour):
     assert s.lessons(db, db.get(User, 1), start.date())[0]["id"] == row.id
     assert s.lessons(db, User(role="learner", id=20))[0]["id"] == row.id
     assert not s.lessons(db, db.get(User, 2))
+
+
+def test_reassignment_preserves_feedback_and_completed_hours(db):
+    from app.modules.scheduling.router import Completion
+
+    db.add(s.Skill(id=1, name="Parking", code="P", vehicle_type="car"))
+    first = s.book_lesson(db, actor, slot(), "completed")
+    second = s.book_lesson(db, actor, slot(45), "upcoming")
+    end = start + timedelta(minutes=90)
+    feedback = Completion(ratings={1: 5}, remarks="Good control")
+    teacher = db.get(User, 1)
+    s.finish(db, teacher, first.id, feedback, end)
+    with pytest.raises(AppError) as exc:
+        s.finish(db, teacher, first.id, feedback, end)
+    assert exc.value.status == 409
+    assert s.add_absence(db, 1, start, end)["reassigned"] == [second.id]
+    db.flush()
+    assert (first.instructor_id, second.instructor_id) == (1, 2)
+    assert s.get_progress(db, actor, 1)[0]["remarks"] == "Good control"
+    assert s.get_lesson_stats(db, start, end) == {"instructor_hours": {1: 0.75}}

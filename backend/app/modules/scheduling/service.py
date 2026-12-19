@@ -342,6 +342,7 @@ def most_used_vehicle_id(db, enrollment_id):
 
 
 def get_lesson_stats(db, start, end):
+    start, end = utc(start), utc(end)
     rows = db.scalars(select(Lesson).where(Lesson.starts_at >= start, Lesson.starts_at < end))
     hours = {}
     for row in rows:
