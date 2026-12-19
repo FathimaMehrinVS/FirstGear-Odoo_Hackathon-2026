@@ -13,8 +13,8 @@ import { useApiError } from '@/shared/api/use-api-error';
 import { formatDateTime } from '@/shared/lib/format';
 import { Link } from 'react-router-dom';
 
-const sources: EnquirySource[] = ['WhatsApp', 'Walk-in', 'Phone call', 'Website', 'Referral'];
-const courses = ['Car learner course', 'Two-wheeler course', 'Refresher course'];
+const sources: EnquirySource[] = ['WhatsApp', 'Walk-in', 'Phone call'];
+const courses = ['Car Learner Course', 'Car + Licence Course', 'Two-Wheeler Course', 'Refresher Lesson'];
 
 export function EnquiriesPage() {
   const [search, setSearch] = useState('');

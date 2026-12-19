@@ -3,26 +3,77 @@ import type { Page } from '@/shared/types/common';
 import type { Enquiry, Invoice, Learner, PaymentMethod } from '../types';
 import { demoEnquiries, demoInvoices, demoLearners } from '../mocks/front-office';
 
+type CourseApi = { id: number; code: string; name: string; price: string; lesson_count: number | null };
+type EnquiryApi = {
+  id: number; full_name: string; phone: string; source: string; course_id: number | null;
+  status: Enquiry['status']; follow_up_on: string | null; learner_id: number | null; created_at: string;
+};
+
+const sourceToApi: Record<Enquiry['source'], string> = {
+  WhatsApp: 'whatsapp', 'Walk-in': 'walk_in', 'Phone call': 'call', Website: 'call', Referral: 'call',
+};
+const sourceFromApi: Record<string, Enquiry['source']> = { whatsapp: 'WhatsApp', walk_in: 'Walk-in', call: 'Phone call' };
+
+async function listApiCourses(): Promise<CourseApi[]> {
+  return (await apiClient.get<CourseApi[]>('/courses')).data;
+}
+
+async function mapApiEnquiry(row: EnquiryApi, courses?: CourseApi[]): Promise<Enquiry> {
+  const available = courses ?? await listApiCourses();
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    phone: row.phone,
+    course: available.find((course) => course.id === row.course_id)?.name ?? 'Course to be selected',
+    source: sourceFromApi[row.source] ?? 'Phone call',
+    status: row.status,
+    createdAt: row.created_at,
+    followUpAt: row.follow_up_on ?? undefined,
+    convertedLearnerId: row.learner_id ?? undefined,
+  };
+}
+
 let enquiries = [...demoEnquiries];
 let learners = [...demoLearners];
 let invoices = [...demoInvoices];
 
 export async function listEnquiries(search = ''): Promise<Page<Enquiry>> {
-  if (!withMocks()) return (await apiClient.get<Page<Enquiry>>('/enquiries', { params: { search } })).data;
+  if (!withMocks()) {
+    const [{ data }, courses] = await Promise.all([
+      apiClient.get<{ items: EnquiryApi[]; total: number }>('/enquiries', { params: { search } }),
+      listApiCourses(),
+    ]);
+    return { items: await Promise.all(data.items.map((row) => mapApiEnquiry(row, courses))), total: data.total };
+  }
   const term = search.trim().toLowerCase();
   const items = enquiries.filter((item) => !term || item.fullName.toLowerCase().includes(term) || item.phone.includes(term));
   return { items, total: items.length };
 }
 
 export async function createEnquiry(input: Omit<Enquiry, 'id' | 'createdAt'>): Promise<Enquiry> {
-  if (!withMocks()) return (await apiClient.post<Enquiry>('/enquiries', input)).data;
+  if (!withMocks()) {
+    const courses = await listApiCourses();
+    const course = courses.find((item) => item.name === input.course);
+    const { data } = await apiClient.post<EnquiryApi>('/enquiries', {
+      full_name: input.fullName,
+      phone: input.phone,
+      source: sourceToApi[input.source],
+      course_id: course?.id ?? null,
+      wants_trial: false,
+      follow_up_on: input.followUpAt?.slice(0, 10) ?? null,
+    });
+    return mapApiEnquiry(data, courses);
+  }
   const record: Enquiry = { ...input, id: Date.now(), createdAt: new Date().toISOString() };
   enquiries = [record, ...enquiries];
   return record;
 }
 
 export async function updateEnquiryStatus(id: number, status: Enquiry['status']): Promise<Enquiry> {
-  if (!withMocks()) return (await apiClient.patch<Enquiry>(`/enquiries/${id}`, { status })).data;
+  if (!withMocks()) {
+    const { data } = await apiClient.patch<EnquiryApi>(`/enquiries/${id}`, { status });
+    return mapApiEnquiry(data);
+  }
   enquiries = enquiries.map((item) => item.id === id ? { ...item, status } : item);
   const updated = enquiries.find((item) => item.id === id);
   if (!updated) throw new Error('Enquiry not found.');
@@ -86,7 +137,13 @@ export async function getParentView(token: string) {
 }
 
 export async function bookTrial(id: number, trialAt: string, pickupAddress: string): Promise<Enquiry> {
-  if (!withMocks()) return (await apiClient.post<Enquiry>(`/enquiries/${id}/trial`, { trial_at: trialAt, pickup_address: pickupAddress })).data;
+  if (!withMocks()) {
+    await apiClient.post(`/enquiries/${id}/trial`, { starts_at: trialAt, pickup_address: pickupAddress });
+    const page = await listEnquiries();
+    const scheduled = page.items.find((item) => item.id === id);
+    if (!scheduled) throw new Error('Trial was booked, but the enquiry could not be reloaded.');
+    return { ...scheduled, status: 'trial_scheduled', trialAt, pickupAddress };
+  }
   const item = enquiries.find((enquiry) => enquiry.id === id);
   if (!item) throw new Error('Enquiry not found.');
   if (item.status === 'lost' || item.status === 'converted') throw new Error('This enquiry cannot be scheduled for a trial.');
@@ -95,7 +152,15 @@ export async function bookTrial(id: number, trialAt: string, pickupAddress: stri
 }
 
 export async function convertEnquiry(id: number): Promise<Learner> {
-  if (!withMocks()) return (await apiClient.post<Learner>(`/enquiries/${id}/convert`)).data;
+  if (!withMocks()) {
+    const { data } = await apiClient.post<{ learner_id: number }>(`/enquiries/${id}/convert`, {});
+    const learner = (await apiClient.get<Record<string, unknown>>(`/learners/${data.learner_id}`)).data;
+    return {
+      id: Number(learner.id), fullName: String(learner.full_name), phone: String(learner.phone),
+      email: String(learner.email ?? ''), course: 'Course enrolled', status: 'active',
+      lessonsCompleted: 0, lessonsTotal: 0, balanceDue: 0,
+    };
+  }
   const item = enquiries.find((enquiry) => enquiry.id === id);
   if (!item) throw new Error('Enquiry not found.');
   if (item.status === 'lost') throw new Error('A lost enquiry cannot be converted.');
@@ -105,11 +170,12 @@ export async function convertEnquiry(id: number): Promise<Learner> {
   }
   if (item.status !== 'trial_done') throw new Error('Mark the trial as complete before converting this enquiry.');
   const prices: Record<string, { fee: number; governmentFee: number; lessons: number }> = {
-    'Car learner course': { fee: 10500, governmentFee: 1000, lessons: 20 },
-    'Two-wheeler course': { fee: 7000, governmentFee: 500, lessons: 15 },
-    'Refresher course': { fee: 4500, governmentFee: 0, lessons: 8 },
+    'Car Learner Course': { fee: 7500, governmentFee: 0, lessons: 20 },
+    'Car + Licence Course': { fee: 10500, governmentFee: 0, lessons: 20 },
+    'Two-Wheeler Course': { fee: 3500, governmentFee: 0, lessons: 10 },
+    'Refresher Lesson': { fee: 700, governmentFee: 0, lessons: 1 },
   };
-  const pricing = prices[item.course] ?? prices['Car learner course'];
+  const pricing = prices[item.course] ?? prices['Car Learner Course'];
   const cgst = Math.round(pricing.fee * 0.09 * 100) / 100;
   const sgst = Math.round((pricing.fee * 0.18 - cgst) * 100) / 100;
   const total = pricing.fee + cgst + sgst + pricing.governmentFee;
