@@ -5,6 +5,7 @@ import { InstructorPanel } from './InstructorPanel'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
+import './learner-training.css'
 
 type Lesson = { lesson_type?:string; id:number; enrollment_id:number | null; starts_at:string; version:number; learner_id:number; instructor_id:number; vehicle_id:number; status:string; needs_attention:boolean }
 type Slot = { starts_at:string; instructor_ids:number[]; vehicle_ids:number[] }
@@ -15,9 +16,14 @@ const zone = "Asia/Kolkata"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: zone })
 const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zone, dateStyle:"medium",timeStyle:"short" })
 
-export function ProgressTab({learnerId}:{learnerId:number}) {
+export function ProgressTab({learnerId,preview=false}:{learnerId:number;preview?:boolean}) {
   const {api} = useAuth()
-  const q = useQuery({ queryKey:["progress",learnerId], queryFn:()=>api<Progress[]>("/learners/"+learnerId+"/progress") })
+  const q = useQuery({ queryKey:["progress",learnerId], queryFn:()=>preview ? Promise.resolve<Progress[]>([
+    {skill_id:1,name:"Vehicle control",rating:4,trend:1,remarks:"Smooth starts and stops."},
+    {skill_id:2,name:"Road awareness",rating:3,trend:1,remarks:"Getting more confident at junctions."},
+    {skill_id:3,name:"Manoeuvres",rating:3,trend:null,remarks:null},
+    {skill_id:4,name:"Safety checks",rating:5,trend:1,remarks:"A strong pre-drive routine."},
+  ]) : api<Progress[]>("/learners/"+learnerId+"/progress") })
   return <section className="learner-panel learner-progress-panel"><div className="learner-panel-heading"><div><span className="learner-kicker">YOUR SKILLS, LEVELING UP</span><h2>Progress that feels good.</h2></div><span className="learner-heading-icon"><Gauge /></span></div>
     {q.error?.message && <p role="alert">{q.error.message}</p>}
     {q.isPending && <p className="learner-muted">Loading your progress…</p>}
@@ -39,29 +45,34 @@ function bookingKey() {
   ).join("")
 }
 
-export function Training() {
+export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
   const { user, api } = useAuth()
   const cache = useQueryClient()
-  const instructor = user?.role === "instructor"
-  const learner = user?.role === "learner"
+  const currentUser = previewLearner ? {id:0,full_name:"Demo Learner",role:"learner" as const,learner_id:1,instructor_id:null} : user
+  const instructor = currentUser?.role === "instructor"
+  const learner = previewLearner || currentUser?.role === "learner"
   const [day,setDay] = useState(today)
   const [picked,setEid] = useState("")
   const options = useQuery({
-    queryKey:["booking-options",user?.id],
-    enabled:!!user && !instructor,
+    queryKey:["booking-options",currentUser?.id],
+    enabled:(!!currentUser || previewLearner) && !instructor,
     staleTime:0,
-    queryFn:()=>api<EnrollmentOption[]>("/scheduling/enrollments"),
+    queryFn:()=>previewLearner ? Promise.resolve<EnrollmentOption[]>([{id:901,learner:"Demo Learner",course:"Car Learner"}]) : api<EnrollmentOption[]>("/scheduling/enrollments"),
   })
   const eid = picked || (learner && options.data?.length === 1 ? String(options.data[0].id) : "")
   const [moving,setMoving] = useState<Lesson|null>(null)
   const [selected,setSelected] = useState("")
   const [key,setKey] = useState(bookingKey)
   const lessons = useQuery({queryKey:[instructor?"my-day":"lessons",learner?"mine":day],
-    queryFn:()=>api<Lesson[]>(instructor?"/instructors/me/today":learner?"/lessons":"/lessons?date="+day)})
+    queryFn:()=>previewLearner ? Promise.resolve<Lesson[]>([
+      {id:901,enrollment_id:901,starts_at:new Date(Date.now()+86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"scheduled",needs_attention:false},
+      {id:902,enrollment_id:901,starts_at:new Date(Date.now()+4*86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"scheduled",needs_attention:false},
+      {id:899,enrollment_id:901,starts_at:new Date(Date.now()-3*86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"completed",needs_attention:false},
+    ]) : api<Lesson[]>(instructor?"/instructors/me/today":learner?"/lessons":"/lessons?date="+day)})
   const slots = useQuery({queryKey:["availability",eid,day],enabled:!!eid,
-    queryFn:()=>api<Slot[]>("/availability?enrollment_id="+eid+"&date="+day)})
+    queryFn:()=>previewLearner ? Promise.resolve<Slot[]>([]) : api<Slot[]>("/availability?enrollment_id="+eid+"&date="+day)})
   const balance = useQuery({queryKey:["balance",Number(eid)],enabled:!!eid,
-    queryFn:()=>api<Balance>("/enrollments/"+eid+"/lesson-balance")})
+    queryFn:()=>previewLearner ? Promise.resolve<Balance>({remaining:6,booked:2,consumed:4}) : api<Balance>("/enrollments/"+eid+"/lesson-balance")})
   const chosen = slots.data?.find(s=>s.starts_at===selected)
   const skills = useQuery({queryKey:["skills"],enabled:instructor,queryFn:()=>api<{id:number;name:string;vehicle_type:string}[]>("/skills")})
   const action = useMutation({
@@ -82,11 +93,11 @@ export function Training() {
     ["Need attention", lessons.data.filter(l=>l.needs_attention && l.status==="scheduled").length]
   ]
   return <div className={"fg-training" + (learner ? " learner-training" : "")}>
-    {personal && <div className="training-bar"><FirstGearBrand/><AccountMenu/></div>}
+    {personal && <div className="training-bar"><FirstGearBrand/>{previewLearner ? <span className="learner-preview-badge">Preview mode · sample data</span> : <AccountMenu/>}</div>}
     <header className="drive-hero">
       <div className="eyebrow"><Gauge size={16}/> {instructor?"Instructor":learner?"Learner":"Training operations"}</div>
       <h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1>
-      <p>{user?.full_name} · India time</p>
+      <p>{currentUser?.full_name} · India time</p>
       {personal && <div className="next-drive"><Clock3 size={17}/><span>{instructor?"Next today":"Next lesson"}</span>
         <strong>{lessons.isPending?"Loading…":lessons.isError?"Unavailable":next?time(next.starts_at):"None scheduled"}</strong></div>}
     </header>
@@ -100,9 +111,9 @@ export function Training() {
     {!instructor && <section className={"booking-panel" + (learner ? " learner-panel learner-booking-panel" : "")} id={learner ? "book-lesson" : undefined}>
       {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date, then pick from times, instructors, and vehicles available for your course.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
       <div className="actions">
-      <label>Date<input type="date" required value={day} onChange={e=>{setDay(e.target.value);setSelected("")}}/></label>
+      <label>Date<input type="date" required disabled={previewLearner} value={day} onChange={e=>{setDay(e.target.value);setSelected("")}}/></label>
       <label>{learner?"Course":"Learner and course"}
-        <select disabled={!!moving || !options.data?.length} value={eid} onChange={e=>{
+        <select disabled={previewLearner || !!moving || !options.data?.length} value={eid} onChange={e=>{
           setEid(e.target.value); setSelected(""); setKey(bookingKey())
         }}>
           <option value="">{options.isPending?"Loading courses…":options.data?.length?"Select enrollment":"No active enrollments"}</option>
@@ -117,7 +128,7 @@ export function Training() {
         <div><strong>{balance.data.booked}</strong><span>Booked</span></div>
         <div><strong>{balance.data.consumed}</strong><span>Used</span></div>
       </div>}
-      {eid && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
+      {eid && !previewLearner && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
         e.preventDefault()
         if (!chosen) return
         const data = new FormData(e.currentTarget)
@@ -160,7 +171,7 @@ export function Training() {
           <span>{l.lesson_type==="test_day"?"Driving test":l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</span>
         </div>
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
-        {l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
+        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)
@@ -177,6 +188,6 @@ export function Training() {
           </div>)}
       </article>
     })}
-    {learner && user?.learner_id && <ProgressTab learnerId={user.learner_id}/>}
+    {learner && currentUser?.learner_id && <ProgressTab learnerId={currentUser.learner_id} preview={previewLearner}/>}
   </div>
 }

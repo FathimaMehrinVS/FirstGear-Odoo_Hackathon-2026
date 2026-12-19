@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '@/shared/types/common';
 
-type MobileLayoutProps = { children: ReactNode; navItems: NavItem[] };
+type MobileLayoutProps = { children: ReactNode; navItems: NavItem[]; className?: string };
 
-export function MobileLayout({ children, navItems }: MobileLayoutProps) {
+export function MobileLayout({ children, navItems, className = '' }: MobileLayoutProps) {
   return (
-    <div className="mobile-shell">
+    <div className={`mobile-shell ${className}`.trim()}>
       <main className="mobile-content">{children}</main>
       <nav className="bottom-nav" aria-label="Mobile navigation">
         {navItems.map(({ label, path, icon: Icon }) => (
