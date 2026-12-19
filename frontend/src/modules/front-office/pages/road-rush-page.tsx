@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bike, CarFront, Gamepad2, Trophy, Zap, ShieldCheck, MoveRight } from 'lucide-react';
 import { MobileLayout } from '@/shared/layouts/mobile-layout';
 import type { NavItem } from '@/shared/types/common';
-import { apiClient, withMocks } from '@/shared/api/api-client';
+import { apiClient } from '@/shared/api/api-client';
 import { RoadRushScene, type RoadRushCheckpoint } from './road-rush-scene';
 import './road-rush.css';
 
@@ -19,8 +20,17 @@ const gameNav: NavItem[] = [
   { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 },
 ];
 
+const briefingFallback = 'Keep to 30 km/h at the speed checkpoint, stop fully before the STOP line, use the driving controls, and read the feedback at each checkpoint.';
+type GameBriefing = { mode: 'groq' | 'rules'; coach_message: string };
+
 export function RoadRushPage() {
-  const localPreview = import.meta.env.DEV && (withMocks() || new URLSearchParams(window.location.search).get('preview') === '1');
+  const localPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === '1';
+  const briefing = useQuery({
+    queryKey: ['road-rush-briefing'],
+    enabled: !localPreview,
+    retry: false,
+    queryFn: async () => (await apiClient.get<GameBriefing>('/game/briefing')).data,
+  });
   const [vehicle, setVehicle] = useState<'Car' | 'Two-wheeler' | null>(null);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
@@ -119,6 +129,15 @@ export function RoadRushPage() {
       {gameError && <p className="game-disclaimer road-rush-error" role="alert">{gameError}</p>}
       {!vehicle ? <section className="game-card panel game-lobby">
         <div className="game-lobby-copy"><span className="game-kicker"><i /> 3D SAFE-DRIVING RUN</span><h1>Take the wheel.<br /><em>Read the road.</em></h1><p>Drive a short city route, spot the signs, and make safe decisions behind the wheel. Your run is scored for control and awareness—not speed.</p>
+          <section className="rr-briefing" aria-labelledby="rr-briefing-title">
+            <div className="rr-briefing-heading"><span className="game-kicker"><i /> BEFORE YOU DRIVE</span><span className="rr-briefing-source">{briefing.data?.mode === 'groq' ? 'GROQ COACH' : 'CORE RULES'}</span></div>
+            <p id="rr-briefing-title" className="rr-briefing-coach">{briefing.data?.coach_message ?? briefingFallback}</p>
+            <div className="rr-rule-grid">
+              <div><strong>01 · SPEED</strong><span>Cross the 30 km/h checkpoint at 30 or below.</span></div>
+              <div><strong>02 · STOP</strong><span>Brake to a full stop before the STOP line.</span></div>
+              <div><strong>03 · CONTINUE</strong><span>Read checkpoint feedback before driving on.</span></div>
+            </div>
+          </section>
           <div className="game-choice-row"><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Car')}><span className="game-choice-icon"><CarFront /></span><span><strong>{busy ? 'Preparing…' : 'Car learner'}</strong><small>Take the driver’s seat</small></span><MoveRight className="game-choice-arrow" /></button><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Two-wheeler')}><span className="game-choice-icon"><Bike /></span><span><strong>{busy ? 'Preparing…' : 'Two-wheeler'}</strong><small>Practice road awareness</small></span><MoveRight className="game-choice-arrow" /></button></div>
           <div className="game-lobby-meta"><span><Zap /> 3D practice route</span><span><ShieldCheck /> Safety-first scoring</span></div>
         </div>

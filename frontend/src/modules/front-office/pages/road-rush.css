@@ -5,13 +5,26 @@
   padding: 24px clamp(16px, 4vw, 48px) 120px;
 }
 
+/* Scope over the shared .game-page width so the lobby keeps a useful canvas. */
+.road-rush-page.game-page {
+  box-sizing: border-box;
+  width: min(1320px, 100%);
+  padding: 24px clamp(16px, 4vw, 48px) 120px;
+}
+
 .road-rush-page .game-header {
-  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  max-width: 1180px;
   margin-bottom: 28px;
 }
 
-.road-rush-page .game-title-mark { color: #ffb47d; }
+.road-rush-page .game-back { justify-self: start; }
+.road-rush-page .game-title-mark { justify-self: center; color: #ffb47d; }
 .road-rush-page .game-score {
+  justify-self: end;
   min-width: 74px;
   justify-content: center;
   padding: 10px 14px;
@@ -21,7 +34,7 @@
   box-shadow: inset 0 1px #ffffff18, 0 8px 24px #0003;
 }
 
-.road-rush-content { width: 100%; }
+.road-rush-content { width: 100%; max-width: 1180px; margin: 0 auto; }
 .road-rush-error {
   width: fit-content;
   max-width: 100%;
@@ -37,9 +50,10 @@
 .game-lobby {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, .96fr) minmax(360px, 1.04fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
-  min-height: 490px;
+  min-height: 0;
+  min-width: 0;
   overflow: hidden;
   padding: 0;
   border-color: #ffffff20;
@@ -50,11 +64,12 @@
 
 .game-lobby-copy {
   z-index: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  padding: clamp(28px, 5vw, 66px);
+  padding: clamp(25px, 3.2vw, 42px) clamp(24px, 4vw, 50px) 28px;
 }
 
 .game-kicker {
@@ -77,10 +92,11 @@
 }
 
 .game-lobby-copy h1 {
-  margin: 23px 0 14px;
+  max-width: 720px;
+  margin: 15px 0 10px;
   color: var(--rr-cream);
   font-family: Manrope, sans-serif;
-  font-size: clamp(34px, 4.5vw, 58px);
+  font-size: clamp(32px, 3.5vw, 48px);
   font-weight: 800;
   letter-spacing: -.065em;
   line-height: 1.02;
@@ -93,7 +109,8 @@
 }
 
 .game-lobby-copy>p {
-  max-width: 430px;
+  width: 100%;
+  max-width: 620px;
   margin: 0;
   color: #c2b8b4;
   font-size: 14px;
@@ -103,9 +120,9 @@
 .game-lobby .game-choice-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  width: 100%;
+  width: min(100%, 760px);
   gap: 10px;
-  margin: 28px 0 0;
+  margin: 19px 0 0;
 }
 
 .road-rush-page .game-choice {
@@ -115,7 +132,7 @@
   justify-items: initial;
   gap: 10px;
   min-width: 0;
-  min-height: 72px;
+  min-height: 78px;
   padding: 12px;
   border: 1px solid #ffffff24;
   border-radius: 16px;
@@ -147,13 +164,31 @@
 .road-rush-page .game-choice small { color: #aaa09e; font-size: 9px; }
 .road-rush-page .game-choice .game-choice-arrow { width: 15px; color: #cf9b77; }
 
-.game-lobby-meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 22px; color: #aaa3a0; font-size: 10px; }
+.rr-briefing {
+  width: min(100%, 900px);
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #ff9a5633;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #ff974212, #ffffff05 55%, #00000014);
+  box-shadow: inset 0 1px #ffffff0c;
+}
+.rr-briefing-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.rr-briefing-source { color: #c8a58e; font-size: 8px; font-weight: 800; letter-spacing: .15em; }
+.rr-briefing-coach { max-width: 780px; margin: 10px 0 13px; color: #eee1d8; font-size: 12px; line-height: 1.6; }
+.rr-rule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rr-rule-grid>div { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 10px; border: 1px solid #ffffff12; border-radius: 12px; background: #100f1280; }
+.rr-rule-grid strong { color: #ffad75; font-size: 8px; letter-spacing: .12em; }
+.rr-rule-grid span { color: #aaa09e; font-size: 10px; line-height: 1.45; }
+
+.game-lobby-meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; color: #aaa3a0; font-size: 10px; }
 .game-lobby-meta span { display: inline-flex; align-items: center; gap: 6px; }
 .game-lobby-meta svg { width: 13px; height: 13px; color: #ff9c5d; }
 
 .game-scene {
   position: relative;
-  min-height: 490px;
+  min-height: 250px;
+  max-height: 280px;
   overflow: hidden;
   isolation: isolate;
   background:
@@ -311,27 +346,39 @@
 .road-rush-page .game-result>p:not(.eyebrow) { color: #b8afab; font-size: 12px; line-height: 1.7; }
 .road-rush-page .game-result .primary-button { min-height: 44px; padding: 0 22px; }
 
-@media (max-width: 850px) {
-  .game-lobby { grid-template-columns: 1fr; }
-  .game-lobby-copy { padding-bottom: 30px; }
-  .game-scene { min-height: 330px; margin-top: -20px; }
+@media (min-width: 1500px) {
+  .game-lobby { grid-template-columns: minmax(0, 1.08fr) minmax(420px, .92fr); min-height: 500px; }
+  .game-lobby-copy { padding: clamp(34px, 4vw, 58px); }
+  .game-scene { min-height: 500px; max-height: none; }
+}
+
+@media (max-width: 960px) {
+  .game-lobby .game-choice-row { max-width: 100%; }
+  .game-scene { min-height: 235px; }
+}
+
+@media (max-width: 1499px) {
+  .scene-signpost { top: 6%; right: 9%; transform: scale(.72) perspective(500px) rotateY(-10deg) rotateZ(3deg); transform-origin: top right; }
 }
 
 @media (max-width: 560px) {
-  .road-rush-page { padding: 14px 12px 112px; }
+  .road-rush-page, .road-rush-page.game-page { width: 100%; padding: 14px 12px 112px; }
   .road-rush-page .game-header { margin-bottom: 19px; }
   .game-back { font-size: 9px; }
   .road-rush-page .game-title-mark { gap: 4px; font-size: 8px; letter-spacing: 1px; }
   .road-rush-page .game-score { min-width: 56px; padding: 8px 10px; font-size: 10px; }
   .game-lobby { min-height: auto; border-radius: 23px; }
-  .game-lobby-copy { padding: 28px 20px 17px; }
-  .game-lobby-copy h1 { margin-top: 17px; font-size: clamp(35px,10vw,48px); }
+  .game-lobby-copy { padding: 25px 20px 21px; }
+  .game-lobby-copy h1 { margin-top: 14px; font-size: clamp(32px,9vw,42px); }
   .game-lobby-copy>p { font-size: 12px; }
   .game-lobby .game-choice-row { grid-template-columns: 1fr; margin-top: 21px; }
   .road-rush-page .game-choice { min-height: 64px; }
   .game-lobby-meta { gap: 11px; margin-top: 17px; font-size: 9px; }
-  .game-scene { min-height: 265px; margin-top: -7px; }
-  .scene-signpost { top: 11%; right: 12%; transform: scale(.78) perspective(500px) rotateY(-10deg) rotateZ(3deg); transform-origin: top right; }
+  .rr-briefing { margin-top: 17px; padding: 13px; }
+  .rr-rule-grid { grid-template-columns: 1fr; }
+  .rr-rule-grid>div { grid-template-columns: 74px minmax(0,1fr); align-items: start; }
+  .game-scene { min-height: 225px; max-height: 225px; }
+  .scene-signpost { top: 6%; right: 12%; transform: scale(.66) perspective(500px) rotateY(-10deg) rotateZ(3deg); transform-origin: top right; }
   .game-question-card { padding: 20px 15px; border-radius: 21px; }
   .game-question-card>.progress-track { margin-bottom: 19px; }
   .question-stage { padding: 20px 13px 19px; border-radius: 17px; }
@@ -479,6 +526,7 @@
 .rr-touch-controls .rr-accelerate-control { min-width: 66px; height: 61px; border-color: #ffad6980; background: linear-gradient(145deg,#ff9b51d9,#e95e2bd9); color: #26170f; font-size: 12px; }
 
 .rr-results { text-align: center; }
+.road-rush-page .rr-results { width: min(760px, 100%); margin: 36px auto; }
 .rr-results .game-emblem { display: grid; place-items: center; width: 62px; height: 62px; margin: 0 auto 15px; border: 1px solid #ffad6b55; border-radius: 20px; background: #ff9c4d19; color: #ffb875; }
 .rr-results .game-emblem svg { width: 27px; height: 27px; }
 .rr-results .eyebrow { color: #f3a46d; font-size: 9px; font-weight: 900; letter-spacing: .2em; }

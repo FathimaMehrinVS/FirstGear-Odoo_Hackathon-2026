@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
 import { home, useAuth } from './auth-context';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
-import { withMocks } from '@/shared/api/api-client';
 import './login-depth.css';
 
 export function LoginPage() {
@@ -42,7 +41,6 @@ export function LoginPage() {
         </form>
         <RecoveryButton/>
         <p className="login-support">Need access? Contact your school administrator.</p>
-        {withMocks() && <Link className="login-preview" to="/overview">Explore the demo workspace <ArrowRight /></Link>}
         <div className="login-trust"><ShieldCheck />One school. A connected team.</div>
       </section>
     </div>

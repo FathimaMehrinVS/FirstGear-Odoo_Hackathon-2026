@@ -10,7 +10,6 @@ import { Training } from '@/modules/training/Training';
 import { LoginPage } from '@/shared/auth/login-page';
 import { LandingPage } from '@/modules/landing/landing-page';
 import { RequireRole } from '@/shared/auth/require-role';
-import { withMocks } from '@/shared/api/api-client';
 import '@/modules/training/training.css';
 
 function StaffAccess({ children }: { children: ReactNode }) {
@@ -25,7 +24,7 @@ function StaffRoutes() {
   </Routes></StaffLayout></StaffAccess>;
 }
 export default function App() {
-  const localPreview = import.meta.env.DEV && (withMocks() || new URLSearchParams(window.location.search).get('preview') === '1')
+  const localPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === '1'
   return <Routes>
     <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />

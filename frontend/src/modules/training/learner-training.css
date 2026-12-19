@@ -40,6 +40,23 @@
 }
 .learner-training .drive-hero .next-drive { display: none; }
 .learner-training .drive-hero h1 { font-size: clamp(28px, 4vw, 40px); }
+.learner-training.fg-training .drive-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 4px 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.learner-training.fg-training .drive-hero h1 { margin: 0; color: #fff8f1; font-size: clamp(30px, 3.4vw, 40px); line-height: 1.1; }
+.learner-training.fg-training .drive-hero .eyebrow { color: #f8b27b; font-size: 10px; }
+.learner-training.fg-training .drive-hero p { margin: 2px 0 0; color: #c8bec2; font-size: 12px; }
 .learner-training .training-page-header {
   align-items: center;
   padding-bottom: 22px;
@@ -153,6 +170,7 @@
   width: 45%;
   perspective: 800px;
 }
+.learner-training .learner-hero-visual,.learner-training .learner-hero-glint { display: none; }
 .learner-hero-visual > svg {
   z-index: 1;
   width: clamp(100px, 14vw, 180px);
@@ -246,6 +264,34 @@
 .learner-balance-line { margin: 20px 0 0; color: #f2ddd0; font-size: 11px; }
 .learner-balance-line span { color: #ff9d4c; padding-inline: 6px; }
 .learner-training form { gap: 13px; margin-top: 20px; }
+.learner-training .learner-booking-panel > .actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  margin-top: 22px;
+}
+.learner-training .learner-booking-panel .actions label { min-width: 0; }
+.learner-training form.learner-slot-pending,
+.learner-training form.learner-slot-selected {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 14px;
+}
+.learner-training form.learner-slot-pending > label,
+.learner-training form.learner-slot-selected > label:first-child { grid-column: 1 / -1; }
+.learner-training form.learner-slot-selected > label:first-child { grid-column: auto; }
+.learner-training .learner-slot-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px dashed #ffb87742;
+  border-radius: 12px;
+  background: #ff8c2c09;
+  color: #c8bec2;
+  font-size: 11px;
+}
 .learner-training label { color: #ddd4d8; font-size: 11px; }
 .learner-training :is(input,select) {
   width: 100%;
@@ -361,23 +407,17 @@
   }
   .learner-training {
     display: grid;
-    grid-template-columns: minmax(0, 1.22fr) minmax(300px, .9fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    column-gap: clamp(18px, 2vw, 30px);
+    row-gap: 0;
   }
-  .learner-training > .training-bar,
-  .learner-training > .drive-hero,
-  .learner-training > .learner-hero-card,
-  .learner-training > .learner-stats,
-  .learner-training > .learner-progress-panel,
-  .learner-training > details,
-  .learner-training > [role="alert"],
-  .learner-training > [role="status"] { grid-column: 1 / -1; }
-  .learner-training > .learner-booking-panel { grid-column: 1; }
-  .learner-training > .agenda-heading,
-  .learner-training > .agenda-empty,
-  .learner-training > .learner-lesson-card { grid-column: 2; }
-  .learner-training > .learner-lesson-card { align-self: start; }
+  .learner-training > * { grid-column: 1; }
+  .learner-training > .drive-hero { margin-bottom: 2px; }
+  .learner-training > .learner-hero-card { min-height: 270px; margin: 16px 0 15px; }
+  .learner-training > .learner-stats { margin: 0 0 18px; }
+  .learner-training > section.learner-booking-panel { margin: 0 0 14px; }
+  .learner-training .learner-agenda-heading { margin: 20px 0 12px; }
+  .learner-training > .agenda-empty { margin: 0 0 12px; }
 }
 
 @media(max-width:1099px) and (min-width:761px) {
@@ -417,7 +457,13 @@
   .learner-panel-heading h2 { font-size: 21px; }
   .learner-panel-heading .learner-muted { font-size: 10px; }
   .learner-heading-icon { width: 39px; height: 39px; border-radius: 12px; }
-  .learner-training form { align-items: stretch; flex-direction: column; }
+  .learner-training .learner-booking-panel > .actions { grid-template-columns: minmax(0, 1fr); gap: 11px; margin-top: 16px; }
+  .learner-training form { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .learner-training form.learner-slot-pending,
+  .learner-training form.learner-slot-selected { grid-template-columns: minmax(0, 1fr); }
+  .learner-training form.learner-slot-pending > label,
+  .learner-training form.learner-slot-selected > label:first-child,
+  .learner-training form > .learner-slot-empty { grid-column: 1; }
   .learner-training form > button { align-self: flex-start; }
   .learner-training .learner-skill-grid { grid-template-columns: 1fr; }
   .learner-lesson-card { align-items: flex-start; flex-wrap: wrap; padding: 13px !important; }
@@ -439,3 +485,95 @@
 @media(prefers-reduced-motion:reduce) {
   .learner-training *, .learner-training *::before, .learner-training *::after { transition: none !important; }
 }
+
+/* The native date picker uses browser chrome, so learner booking uses a themed calendar. */
+.learner-date-field { position: relative; display: grid; gap: 8px; min-width: 0; color: #ddd4d8; font-size: 11px; }
+.learner-date-label { color: #ddd4d8; font-size: 11px; }
+.learner-training button.learner-date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #ffffff2a;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#111014,#211e25);
+  box-shadow: inset 0 2px 7px #0007,0 1px 0 #ffffff12;
+  color: #f8f0eb;
+  font-size: 12px;
+  text-align: left;
+}
+.learner-date-trigger > span { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.learner-date-trigger > span svg { width: 17px; height: 17px; flex: none; color: #ffad70; }
+.learner-date-trigger > svg { width: 16px; height: 16px; flex: none; color: #a9a0a4; transition: transform .18s; }
+.learner-date-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.learner-training .learner-date-trigger:hover:not(:disabled) { border-color: #ffad7088; background: linear-gradient(145deg,#19151a,#29212a); box-shadow: inset 0 1px #ffffff17,0 5px 18px #0004; transform: none; }
+.learner-training .learner-date-trigger:focus-visible { outline: 2px solid #ff9a4a; outline-offset: 2px; }
+.learner-date-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 9px);
+  left: 0;
+  width: min(356px,calc(100vw - 36px));
+  padding: 15px;
+  border: 1px solid #ffffff24;
+  border-top-color: #ffc58d78;
+  border-radius: 18px;
+  background: linear-gradient(145deg,#29252c,#17151a 78%);
+  box-shadow: 0 16px 45px #000b,inset 0 1px #ffffff19;
+  color: #f8f0eb;
+}
+.learner-calendar-heading { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; gap: 9px; margin-bottom: 13px; }
+.learner-calendar-heading strong { color: #fff5ed; font-family: Manrope,sans-serif; font-size: 14px; text-align: center; }
+.learner-training .learner-calendar-heading button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
+  background: #ffffff08;
+  box-shadow: none;
+  color: #d4c8c1;
+}
+.learner-training .learner-calendar-heading button svg { width: 16px; height: 16px; }
+.learner-training .learner-calendar-heading button:hover:not(:disabled) { border-color: #ffad7066; background: #ff8c2c16; box-shadow: none; transform: none; }
+.learner-training .learner-calendar-heading button:disabled { opacity: .35; }
+.learner-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.learner-calendar-weekdays { margin-bottom: 5px; }
+.learner-calendar-weekdays span { display: grid; place-items: center; height: 29px; color: #a69ba0; font-size: 9px; font-weight: 700; }
+.learner-training button.learner-calendar-day {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: #eee5df;
+  font-size: 11px;
+  font-weight: 550;
+}
+.learner-training button.learner-calendar-day:hover:not(:disabled) { border-color: #ffad7055; background: #ff8c2c18; box-shadow: none; transform: none; }
+.learner-training button.learner-calendar-day.is-outside { color: #8d8589; }
+.learner-training button.learner-calendar-day.is-today { border-color: #ffad7070; color: #ffc18d; }
+.learner-training button.learner-calendar-day[aria-pressed="true"] { border-color: #ffd09a; background: linear-gradient(130deg,#ffad50,#ef6328); box-shadow: 0 3px 0 #79351c,inset 1px 1px #fff8; color: #21140e; font-weight: 850; }
+.learner-training button.learner-calendar-day:disabled { opacity: .3; }
+.learner-training button.learner-calendar-today {
+  min-height: 34px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 10px;
+  background: #ffffff08;
+  box-shadow: none;
+  color: #ffc08c;
+  font-size: 10px;
+}
+.learner-training button.learner-calendar-today:hover { border-color: #ffad7066; background: #ff8c2c14; box-shadow: none; transform: none; }

@@ -1,8 +1,12 @@
+import json
 from datetime import datetime, timedelta, timezone
+
+import httpx
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError
 from app.modules.game.models import GameAnswer, GameSession, PracticeQuestion
 
@@ -10,6 +14,42 @@ POINTS_CORRECT = 10
 PENALTY_WRONG = 5
 STREAK_BONUS = 5
 QUESTION_COUNT = 10
+RULES_COACH_FALLBACK = "Use the 30 km/h sign to pace your approach, then make a complete stop before the STOP line. Read each checkpoint message before continuing."
+
+
+def game_briefing() -> dict:
+    """Return a short AI explanation anchored to the game's fixed rules."""
+    key = settings.groq_api_key.get_secret_value().strip() if settings.groq_api_key else ""
+    if not settings.ai_enabled or not key:
+        return {"mode": "rules", "coach_message": RULES_COACH_FALLBACK}
+    instructions = (
+        "Explain these exact Road Rush practice rules to a new learner in one friendly, "
+        "brief sentence: cross the 30 km/h checkpoint at or below 30 km/h; make a full "
+        "stop before the STOP line (the game accepts 1.5 km/h or lower); use the displayed "
+        "keyboard or touch controls; read checkpoint feedback before continuing. "
+        "Do not change thresholds, add legal claims, or invent game mechanics. "
+        "Return JSON with exactly one string field named coach_message."
+    )
+    try:
+        response = httpx.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json={"model": settings.groq_model, "temperature": 0.2,
+                  "max_completion_tokens": 120,
+                  "response_format": {"type": "json_object"},
+                  "messages": [{"role": "system", "content": instructions},
+                               {"role": "user", "content": "Give me my pre-drive briefing."}]},
+            timeout=httpx.Timeout(4, connect=2),
+        )
+        response.raise_for_status()
+        payload = json.loads(response.json()["choices"][0]["message"]["content"])
+        message = payload.get("coach_message")
+        if (not isinstance(message, str) or not 20 <= len(message.strip()) <= 240
+                or "30" not in message or "stop" not in message.casefold()):
+            raise ValueError("Groq briefing did not preserve the fixed game rules")
+        return {"mode": "groq", "coach_message": message.strip()}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+        return {"mode": "rules", "coach_message": RULES_COACH_FALLBACK}
 
 
 def _error(status: int, code: str, message: str, details: dict | None = None) -> AppError:
