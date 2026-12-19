@@ -24,3 +24,9 @@ Live PostgreSQL verification and the application schema remain pending. Lessons 
 6. Updated both logs and checked Git status. No M2 files changed. No staging, commit or push.
 
 The vehicle model now resolves the lesson vehicle reference. Live PostgreSQL testing and the full lesson migration with M1's tables remain pending.
+
+## Step 1c – Local commit history
+
+1. Checked the M3 branch, starting commit 6ac3a05, empty staging area and 12 pending files.
+2. Grouped the existing settings, migration setup, models, tests and documentation into 20 local commits at the user's request. The file guide includes all 12 files.
+3. Kept the work local on `codex/m3-fleet-compliance`. No push was requested.
