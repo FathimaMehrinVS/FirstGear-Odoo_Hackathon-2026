@@ -1,5 +1,7 @@
 # First Gear team ownership and folder map
 
+> This is the original allocation. Review the [proposed handover](final-integration/SHARED_CONTRACTS.md) and [three-member plan](final-integration/AUDIT.md) before starting final integration. Existing ownership remains in effect until approval.
+
 This file applies the user's project naming instruction: use **First Gear** as the product name. The team handoff provides the corrected vertical-slice allocation, which is used here where it is more specific than the earlier layer-based plan. Requirements and business rules in the attachments remain planning guidance; this scaffold does not claim those features are implemented.
 
 ## Shared rules

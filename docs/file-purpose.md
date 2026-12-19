@@ -41,7 +41,10 @@ M2's `backend/scripts/seed_training.py` supplies demo instructors and skills for
 
 | File | Purpose |
 | --- | --- |
-| `docs/M1-Front-Office-and-Revenue-checklist.md` | Lists M1's frontend, enrollment and billing work, including integration with M3 licensing and reporting. |
-| `docs/M2-Training-Operations-checklist.md` | Covers authentication, scheduling, training and the fleet availability handoff. |
-| `docs/M3-Fleet-Compliance-and-Insights-checklist.md` | Defines our data platform, fleet, licensing, notifications, reporting and delivery responsibilities. |
+| [Audit](final-integration/AUDIT.md) | Current findings and API inventory |
+| [Shared contracts](final-integration/SHARED_CONTRACTS.md) | Proposed ownership and transaction boundaries |
+| [Member 1](final-integration/MEMBER_1_STAFF_INSTRUCTOR.md) | Staff and instructor backend |
+| [Member 2](final-integration/MEMBER_2_LEARNER_OWNER.md) | Learner and owner backend |
+| [Member 3](final-integration/MEMBER_3_FRONTEND.md) | All four frontend portals |
+| [Integration and testing](final-integration/INTEGRATION_AND_TESTING.md) | Merge order and browser acceptance scenarios |
 | `docs/FirstGear DSMS — 15-hour hackathon execution plan.pdf` | Provides proposed schemas, API contracts, demo scenarios and milestones. Use the team ownership map and member checklists for current assignments. |
