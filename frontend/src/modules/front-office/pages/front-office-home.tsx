@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ArrowUpRight as OpenIcon, BadgeIndianRupee, Clock3, Plus, Search, Sparkles, UserRoundPlus, UsersRound } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ArrowUpRight as OpenIcon, BadgeIndianRupee, Clock3, Gamepad2, Plus, Search, Sparkles, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatMoney } from '@/shared/lib/format';
 

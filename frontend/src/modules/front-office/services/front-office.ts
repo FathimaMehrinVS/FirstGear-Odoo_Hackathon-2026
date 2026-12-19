@@ -132,7 +132,7 @@ export async function listInvoices(): Promise<Page<Invoice>> {
   if (!withMocks()) {
     const { data } = await apiClient.get<{ items: InvoiceApi[]; total: number }>('/invoices');
     const learnersById = new Map((await listLearners()).items.map((learner) => [learner.id, learner.fullName]));
-    return { items: await Promise.all(data.items.map((row) => mapApiInvoice(row, learnersById.get(row.learner_id))), total: data.total };
+    return { items: await Promise.all(data.items.map((row) => mapApiInvoice(row, learnersById.get(row.learner_id)))), total: data.total };
   }
   return { items: invoices, total: invoices.length };
 }
@@ -157,14 +157,14 @@ export async function recordPayment(id: number, amount: number, method: PaymentM
   const paid = invoice.paid + amount;
   const status = paid >= invoice.total ? 'paid' : 'partially_paid';
   invoices[index] = { ...invoice, paid, status };
-  learners = learners.map((learner) => learner.id === invoice.learnerId ? { ...learner, balanceDue: Math.max(0, learner.balanceDue - amount) } : learner);
+  learners = learners.map((learner) => learner.id === invoice.learnerId && learner.balanceDue !== undefined ? { ...learner, balanceDue: Math.max(0, learner.balanceDue - amount) } : learner);
   return invoices[index];
 }
 
 export function listMockLearners() { return learners; }
 export function listMockInvoices() { return invoices; }
 
-export async function getParentView(token: string) {
+export async function getParentView(token: string): Promise<import('../types').ParentSummary> {
   if (!withMocks()) {
     const { data } = await apiClient.get<{
       learner: { full_name: string; course: string | null };

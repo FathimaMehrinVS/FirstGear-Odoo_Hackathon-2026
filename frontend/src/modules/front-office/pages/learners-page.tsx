@@ -10,7 +10,6 @@ import { ErrorCard } from '@/shared/components/error-card';
 import { Money } from '@/shared/components/money';
 import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
-import { formatDateTime } from '@/shared/lib/format';
 
 export function LearnersPage() {
   const [search, setSearch] = useState('');

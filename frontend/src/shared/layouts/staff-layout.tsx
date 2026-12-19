@@ -1,21 +1,26 @@
-import { Bell, ChevronDown, CircleHelp } from 'lucide-react';
+import { Bell, ChevronDown, CircleHelp, LogOut } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { frontOfficeNav } from '@/modules/front-office/nav';
 import type { NavItem } from '@/shared/types/common';
 import type { ReactNode } from 'react';
+import { FirstGearBrand } from '@/shared/components/firstgear-brand';
+import { useAuth } from '@/shared/auth/auth-context';
+import { Link } from 'react-router-dom';
 import { ToastViewport } from '@/shared/components/toast-viewport';
 
 type StaffLayoutProps = { children: ReactNode; additionalNav?: NavItem[] };
 
 export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) {
+  const { user, logout } = useAuth();
+  const name = user?.full_name ?? 'Demo workspace';
+  const initials = name.split(' ').map(part => part[0]).slice(0, 2).join('');
   const navItems = [...frontOfficeNav, ...additionalNav];
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <NavLink className="brand" to="/overview" aria-label="First Gear home">
-          <span className="brand-mark">F</span>
-          <span className="brand-copy"><strong>First Gear</strong><small>DRIVING SCHOOL</small></span>
+          <FirstGearBrand />
         </NavLink>
         <div className="nav-caption">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
@@ -23,15 +28,14 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
             <NavLink key={path} to={path} className={({ isActive }) => `side-nav-link${isActive ? ' active' : ''}`}>
               <Icon aria-hidden="true" />
               <span>{label}</span>
-              {label === 'Enquiries' && <span className="nav-count">8</span>}
             </NavLink>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="help-link" type="button"><CircleHelp /><span>Help & support</span></button>
+          <Link className="help-link" to="/login"><CircleHelp /><span>School sign-in</span></Link>
           <div className="profile-card">
-            <span className="avatar">AS</span>
-            <span className="profile-copy"><strong>Admin Staff</strong><small>Front office</small></span>
+            <span className="avatar">{initials}</span>
+            <span className="profile-copy"><strong>{name}</strong><small>{user?.role ?? 'Preview mode'}</small></span>
             <ChevronDown className="profile-chevron" />
           </div>
         </div>
@@ -43,8 +47,8 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
           <div className="topbar-actions">
             <button className="icon-button notification-button" aria-label="Notifications" type="button"><Bell /><i /></button>
             <span className="topbar-divider" />
-            <span className="avatar avatar-small">AS</span>
-            <span className="topbar-name">Admin Staff</span>
+            <span className="avatar avatar-small">{initials}</span>
+            <span className="topbar-name">{name}</span>{user && <button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut /></button>}
             <ChevronDown className="chevron-small" />
           </div>
         </header>
