@@ -7,6 +7,17 @@
   color: var(--learner-text);
   font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 }
+.learner-training .drive-hero {
+  min-height: auto;
+  gap: 6px;
+  padding: 10px 4px 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.learner-training .drive-hero .next-drive { display: none; }
+.learner-training .drive-hero h1 { font-size: clamp(28px, 4vw, 40px); }
 .learner-training .training-page-header {
   align-items: center;
   padding-bottom: 22px;
@@ -262,6 +273,22 @@
   background: linear-gradient(120deg, #342d37, #201c24) !important;
   box-shadow: 0 4px 0 #0b090d, 0 13px 21px #0005 !important;
 }
+.learner-training .learner-lesson-card {
+  display: block;
+  padding: 17px 19px !important;
+}
+.learner-training .learner-lesson-card .lesson-heading { justify-content: space-between; }
+.learner-training .learner-lesson-card .lesson-heading time { font-size: 14px; }
+.learner-training .learner-lesson-card .lesson-state { border: 1px solid #ffb26a63; background: #ff8c2c14; color: #ffc188; font-size: 9px; }
+.learner-training .learner-lesson-card .lesson-state.completed { border-color: #79cca460; background: #53bd8e14; color: #9de2be; }
+.learner-training .learner-lesson-card .drive-meta { margin: 12px 0; color: #c0b6be; font-size: 10px; }
+.learner-training .learner-lesson-card .drive-meta span { gap: 6px; }
+.learner-training .agenda-heading { margin: 28px 0 12px; }
+.learner-training .agenda-heading h2 { color: #fff8f1; font-family: Manrope,sans-serif; font-size: 21px; }
+.learner-training .agenda-heading [role=group] { padding: 4px; border: 1px solid #ffffff22; border-radius: 99px; background: #201d24; }
+.learner-training .agenda-heading button { min-height: 31px; padding: 5px 11px; border: 0; border-radius: 99px; background: transparent; box-shadow: none; color: #c2bcb9; font-size: 9px; }
+.learner-training .agenda-heading button[aria-pressed=true] { background: #ff84252b; color: #ffb77c; }
+.learner-training .agenda-empty { padding: 22px; border: 1px dashed #ffb87742; border-radius: 14px; color: #bcb2b9; font-size: 11px; }
 .learner-lesson-date { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .learner-date-icon { width: 40px; height: 40px; border-radius: 12px; }
 .learner-lesson-date time { color: #fff1e6 !important; font-size: 12px !important; font-weight: 700 !important; }
@@ -287,6 +314,7 @@
 @media(max-width:760px) {
   .learner-training { padding: 22px 16px 112px; }
   .learner-training .training-page-header { padding-bottom: 16px; }
+  .learner-training .drive-hero { padding: 5px 0 0; }
   .learner-training .training-page-header h1 { font-size: 29px; }
   .learner-training .training-user-line { margin: 9px 0 18px; font-size: 11px; }
   .learner-hero-card { min-height: 275px; margin-top: 17px; border-radius: 20px; align-items: flex-start; }
@@ -315,6 +343,8 @@
   .learner-training form > button { align-self: flex-start; }
   .learner-training .learner-skill-grid { grid-template-columns: 1fr; }
   .learner-lesson-card { align-items: flex-start; flex-wrap: wrap; padding: 13px !important; }
+  .learner-training .learner-lesson-card { padding: 13px !important; }
+  .learner-training .learner-lesson-card .drive-meta { gap: 8px 13px; }
   .learner-status { margin-left: 53px; }
   .learner-lesson-card > .actions { width: 100%; margin: 0 0 0 53px; }
 }
