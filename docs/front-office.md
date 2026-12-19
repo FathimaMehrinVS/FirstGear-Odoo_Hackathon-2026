@@ -17,7 +17,7 @@ Member 1 owns the learner lifecycle, enquiries, enrollment, billing, parent view
 
 - `GET/POST /v1/enquiries`, `PATCH /v1/enquiries/{id}`
 - `GET /v1/front-office/summary` (owner/staff overview)
-- `POST /v1/enquiries/{id}/trial`, `POST /v1/enquiries/{id}/convert`
+- `POST /v1/enquiries/{id}/trial` (requires a unique `Idempotency-Key` per attempt), `POST /v1/enquiries/{id}/convert`
 - `GET /v1/courses`
 - `GET/PATCH /v1/learners`, `GET /v1/learners/{id}`, `GET /v1/learners/{id}/history`
 - `POST /v1/learners/{id}/parent-link`, public `GET /v1/parent/{token}`
@@ -39,5 +39,6 @@ Member 1 owns the learner lifecycle, enquiries, enrollment, billing, parent view
 
 - M2 owns `backend/app/core/**`, `main.py`, and `requirements.txt`.
 - M2 provides `scheduling.service.book_lesson` for trial bookings.
+- Trial cancellation is recorded on the original lesson and reopens its enquiry as contacted. Assigned-instructor no-show does the same; neither outcome creates course credits or an invoice.
 - M3 owns `backend/app/models.py`, Alembic, shared seed runner, and licensing services.
 - Demo pass-through RTO fees can be set with `FIRSTGEAR_GOVT_FEE_CAR_LICENCE` and `FIRSTGEAR_GOVT_FEE_TWO_WHEELER`. Defaults are zero and are not official fee quotes.
