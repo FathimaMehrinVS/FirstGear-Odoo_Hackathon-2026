@@ -87,6 +87,32 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 3. Removed the staff "Mark done" action from the enquiry page. It now shows that a scheduled trial is awaiting the instructor outcome.
 4. Added CRM update tests for valid edits, forbidden transitions, lost reason validation and extra fields. Focused CRM and training integration tests passed (12). Frontend production build passed.
 
+## P0 – Reliable trial completion and conversion
+
+1. Limited enquiry PATCH edits to contact details, follow-up date, notes and lost fields; guarded the service against bypassing the request schema.
+2. Kept direct trial/conversion status changes blocked with HTTP 409 and required conversion to find the enquiry's linked trial lesson in `completed` state.
+3. Added a scheduling service guard so instructors cannot cancel lessons; only office roles and the owning learner may cancel. Added tests for cancellation and completion attempts by a different instructor.
+4. Added negative conversion tests for missing, scheduled, cancelled and no-show trial lessons. Focused backend tests passed: 56 passed, with one existing Starlette deprecation warning. The system Python lacked pytest; the backend virtual environment was used. No commit or push was made.
+
+### P0.2 – Atomic conversion handoff
+
+1. Connected CRM conversion to the shared `activate_and_enroll` service and made the CRM service commit enrollment, invoice, receipt and enquiry status in one transaction.
+2. Extended the unique per-enquiry conversion receipt with licence application ID and the activation state captured at conversion. Retries return the receipt's original IDs and activation state, even if the learner later gains another enrollment or activates their account.
+3. Added Alembic revision `0007_conversion_receipt_handoff`; it was tested on SQLite and was not applied to Supabase.
+4. Added integration coverage for invoice-failure rollback, successful retry, and replay after another enrollment exists. Focused conversion, migration and handoff tests passed: 27 passed, with one existing Starlette deprecation warning.
+
+## P1.3 – Trial cancellation, no-show and retry
+
+1. Routed trial cancellation through the scheduling service despite trials having no enrollment. Cancellation and assigned-instructor no-show return the enquiry to contacted while retaining the original lesson row.
+2. Required an `Idempotency-Key` header for trial booking and stored a namespaced digest for each attempt. Replaying a still-scheduled attempt returns the same lesson; a closed attempt requires a new key.
+3. Added coverage for same-key replay, repeated cancellation conflict, retry after cancellation and no-show, preserved historical lesson statuses, and absence of enrollment/invoice charges. Focused CRM, scheduling, integration, conversion and migration tests passed: 60 passed with one existing Starlette deprecation warning.
+
+## P1.4 – Shared resource allocation
+
+1. Added one `scheduling.allocate` path for availability previews, trial booking, regular bookings, rescheduling and absence replacement. It checks instructor qualification/shift/absence, vehicle type/status/overlap, learner overlap, school hours and old-slot exclusion.
+2. Made instructor and vehicle selections optional for bookings and reschedules; ordered instructor preferences rank eligible choices first, with deterministic IDs breaking ties. Explicit resource selections remain validated.
+3. Verified conflict, preference fallback, deterministic tie, eligibility and reschedule old-slot behavior. Focused backend suite passed: 61 passed with one existing Starlette deprecation warning.
+
 ## Safe main sync
 
 1. Fetched the latest `origin/main` without changing the worktree. It contained 27 incoming commits; local `main` had one local commit.
@@ -108,3 +134,23 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 4. Reran the backend suite. All 37 tests passed with the existing Starlette warning. Checked for conflicts and untracked files.
 5. Targeted only origin/feature/m3-fleet-compliance for publication from the local codex/m3-fleet-compliance branch.
 6. Published e8476f9 and verified the remote. M2 had advanced to 6332da8 during testing. Fetched and merged the instructor panel and training seed changes without conflicts. All 38 backend tests passed with the same warning and the production frontend build passed again.
+
+## M1 checklist – P1.5 weekly instructor availability
+
+1. Added weekly availability windows, breaks, dated open/closed overrides and an optimistic version to instructor profiles. Added instructor-only GET/PUT `/v1/instructors/me/availability`; changes validate unique days/dates, school hours, contained breaks and non-overlap, and cannot remove coverage from a future scheduled lesson.
+2. Added Alembic revision `0008_instructor_availability` after `0007_conversion_receipt_handoff`. It supplies empty JSON defaults and version 0 for existing instructor rows. The migration test upgrades and downgrades SQLite; it has not been run against Supabase.
+3. Integrated availability into the shared allocator for previews, trials, bookings, moves and replacement. Missing weekly days still use the legacy shift. Instructor rows are locked in stable ID order during allocation to coordinate booking with availability edits.
+4. Added API, validation, stale-version, booking conflict and migration tests. Focused availability, migration and scheduling tests passed: 43 passed with one existing Starlette deprecation warning.
+5. Added holiday override and 06:00/20:00 boundary coverage. Added a PostgreSQL-only concurrent absence/breakdown scenario to `backend/tests/training_postgres.py`; it requires the explicitly isolated local cluster on port 55483 and has not been run here.
+
+## M1 checklist – P1.6 absence and breakdown recovery
+
+1. Added one scheduling `reassign` service for instructor absences and vehicle breakdowns. It locks impacted future scheduled lessons, allocates only currently eligible resources, excludes the original lesson from overlap checks and retains completed lesson feedback and history.
+2. Kept unresolved lessons scheduled and flagged with `needs_attention`; the result returns `reassigned` and `needs_attention` lesson IDs. Reassignment notifications are recorded in the same transaction when the notification table is installed.
+3. Removed the fleet recovery fallback that used the deleted `choices` API. Repeated status events do not reprocess an unchanged vehicle status. Existing tests cover absence plus breakdown, no substitute, repeated breakdown status, preservation of completed feedback, and unchanged instructor-hour reports.
+
+## M1 checklist – P2.7 lesson summaries and outcome events
+
+1. Lesson summaries and mutation responses now include instructor and vehicle display labels alongside IDs, after existing role and assignment scoping has selected the authorized lesson rows.
+2. Instructor completion and no-show write deduplicated learner notifications in the same transaction as lesson status and skill feedback. Existing assigned-instructor, start-time, skill type and duplicate-transition guards remain active.
+3. Added integration tests for labels, completion/no-show events and duplicate completion. The full SQLite backend suite passed: 112 passed with one existing Starlette deprecation warning. The frontend production build (`tsc -b && vite build`) passed. The PostgreSQL concurrency scenario remains unrun because the configured database did not match the dedicated local test cluster guard (127.0.0.1:55483, APP_ENV=test).

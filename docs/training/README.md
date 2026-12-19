@@ -1,5 +1,11 @@
 # FirstGear | Training operations
 
+## Current verification status • 19 December 2026
+
+Assistant role scoping and launcher visibility are implemented at `0d92335`. Regression tests cover all four roles, unauthenticated access, schedule scoping, and read-only assistant behavior. The owner assistant was visually exercised against live local API data; this run did not visually verify every role and route.
+
+The expanded synthetic workflow seed supports role accounts, instructors and shifts, linked learners, trials, regular lessons, assessments, billing records, absence/reassignment, and licensing where reference data permits. Local isolated PostgreSQL application and idempotent rerun were previously verified. Remote Supabase writes are guarded by project identity, a successful reviewed dry run, hash confirmation, and explicit authorization; none were executed. Current sandbox could not run the configured Supabase dry run or fresh backend suite because its Python dependency failed with access denied. See [Testing](TESTING.md) for actual evidence and limits.
+
 FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. The integrated shell runs with private fixtures. Shared deployment still requires database verification.
 
 [Implementation journal](DEV_LOG.md) · [API examples](API_REFERENCE.md) · [Verification](TESTING.md) · [M1 and M3 handoff](INTEGRATION.md)
@@ -57,14 +63,14 @@ See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. N
 [Open the testing and demo guide](DEMO.md). M3 43c880b is integrated in e395d6b. The shared schema and seed runner passed on a fresh private database. Shared Supabase remains unverified.
 ## Final integration backend · local main
 
-Use [M2 handover](INTEGRATION.md#final-integration-handover) for pending dependencies. Migration head 0006_conversion_receipts is required for the new workflows. The older 0004 preview process and demo database are separate. No shared upgrade has been run. The frontend remains M3's responsibility.
+Use [M2 handover](INTEGRATION.md#final-integration-handover) for pending dependencies. Migration head 0007_conversion_receipt_handoff is required for stable CRM conversion handoffs. The older 0004 preview process and demo database are separate. No shared upgrade has been run. The frontend remains M3's responsibility.
 
 To try the updated API, use a fresh disposable local database with APP_ENV=test, a private JWT_SECRET, DATABASE_URL and FIRSTGEAR_DEMO_PASSWORD. Set FIRSTGEAR_SEED_ROLES=1 only for an empty isolated firstgear_demo or firstgear_test database on 127.0.0.1. From backend with the virtual environment active, use python -m alembic upgrade head, python -m alembic check, python -m scripts.seed and python -m uvicorn app.main:app --host 127.0.0.1 --port 8024 --no-access-log. Keep parent links off. Use /docs on that server. Never seed, reset or upgrade the shared instance from these instructions.
 
 
 ## Live workspace and optional Groq assistant
 
-Open http://localhost:5173/login. The frontend uses FastAPI only. The assistant button is in the lower right of signed-in workspaces. Its session history stays in the open workspace. Each question stands alone. The local mode supports the suggested topics even when Groq is disabled.
+Open http://localhost:5173/login. The frontend uses FastAPI only. The assistant appears on office overview, enquiry, schedule and billing pages, and in learner and instructor training workspaces. It is hidden from sign-in, parent views, learner and invoice detail pages, and Road Rush. Its suggestions and introduction change by role. Learner schedule answers use only that learner's own lessons; instructor answers use assigned lessons; office answers use school-wide data. Session history stays in the open workspace. The local mode supports the suggested topics even when Groq is disabled.
 
 Use the ignored backend/.env file. Leave the key blank until ready.
 

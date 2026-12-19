@@ -1,5 +1,9 @@
 # FirstGear M2 API
 
+## Assistant role and read-only contract
+
+`GET /v1/assistant/status` and `POST /v1/assistant/chat` require an authenticated bearer session. Suggestions and answers depend on role. Learners see only their own lessons and learner-safe package information; instructors see assigned lessons; staff and owners can receive school-wide scheduling summaries. Assistant chat does not perform record mutations. Invalid or expired tokens are rejected by authentication middleware. Tests verify denied sessions, role-scoped schedules and unchanged database counts after requests asking for destructive actions.
+
 All examples use the path shown, JSON bodies and school times in Asia/Kolkata. IDs and responses are illustrative. Send `Authorization: Bearer <access_token>` on protected calls. O = owner, S = staff, I = instructor, L = learner. All = any of these signed-in roles. Success is 200 unless stated. All lesson mutations below return the lesson object shown under Booking.
 
 ## Runtime, users and roster
@@ -13,8 +17,16 @@ All examples use the path shown, JSON bodies and school times in Asia/Kolkata. I
 | GET /v1/instructors | O S | — | `[{"id":3,"full_name":"Sam","shift":"morning","gender":"female","can_teach_car":true,"can_teach_scooter":false}]` |
 | POST /v1/instructors/3/absences | O S | `{"starts_at":"2035-01-02T06:00:00+05:30","ends_at":"2035-01-02T13:00:00+05:30","reason":"Leave"}` | `{"reassigned":[12],"needs_attention":[13]}` |
 | GET /v1/instructors/me/today | I | — | Array of assigned lessons, e.g. `[]` |
+| GET /v1/instructors/me/availability | I | — | `{"version":0,"weekly":[],"overrides":[]}` |
+| PUT /v1/instructors/me/availability | I | See availability below | Updated rules and incremented version |
 
 Login accepts a nonempty email up to 160 characters and password up to 72 characters (bcrypt validation limits it to 72 bytes). Tokens default to eight hours. An instructor needs an active instructor account, one unique profile, nonnegative hourly rate, gender female/male/other and shift morning/evening/both. Both vehicle qualifications default to true and at least one is required. Absences require aware timestamps, a positive interval and an optional reason up to 200 characters.
+
+Availability updates are instructor self-service only; the authenticated account determines the profile. Send the latest `version` returned by GET. Each weekday is Monday=0 through Sunday=6 and may occur once. Windows and breaks use local `HH:MM` values, must fit 06:00–20:00, and cannot overlap; each break must be inside a window. A date override uses `YYYY-MM-DD`; set `closed:true` for a holiday with no windows/breaks, or provide at least one window. Existing future booked lessons must remain covered. A stale version or booking conflict returns 409. Unconfigured weekdays continue using the profile's morning/evening/both shift.
+
+```json
+{"version":0,"weekly":[{"weekday":1,"windows":[{"start":"08:00","end":"12:00"}],"breaks":[{"start":"10:00","end":"10:30"}]}],"overrides":[{"date":"2035-01-03","closed":true,"windows":[],"breaks":[]}]}
+```
 
 ## Booking
 
@@ -22,8 +34,8 @@ Login accepts a nonempty email up to 160 characters and password up to 72 charac
 | --- | --- | --- | --- |
 | GET /v1/availability?enrollment_id=1&date=2035-01-02 | O S L | — | `[{"starts_at":"2035-01-02T07:00:00+05:30","instructor_ids":[3],"vehicle_ids":[5]}]` |
 | GET /v1/lessons?date=2035-01-02&instructor_id=3&vehicle_id=5&learner_id=2 | All | — | Array of lesson objects. All filters optional. I sees assigned rows, L sees own rows |
-| POST /v1/lessons | O S L | See below | Scheduled lesson |
-| PATCH /v1/lessons/12/reschedule | O S L | `{"version":1,"starts_at":"2035-01-02T09:00:00+05:30","instructor_id":3,"vehicle_id":5}` | Lesson with new times and version 2 |
+| POST /v1/lessons | O S L | See below; instructor and vehicle IDs are optional, with optional `preferred_instructor_ids` | Scheduled lesson |
+| PATCH /v1/lessons/12/reschedule | O S L | `{"version":1,"starts_at":"2035-01-02T09:00:00+05:30","preferred_instructor_ids":[3]}` | Lesson with allocated resources and version 2 |
 | POST /v1/lessons/12/cancel | O S L | `{"reason":"Unavailable"}` or `{}` | Lesson with status cancelled or late_cancelled |
 | GET /v1/enrollments/1/lesson-balance | O S L | — | `{"consumed":2,"booked":1,"remaining":17}` |
 
@@ -35,14 +47,14 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 Idempotency-Key: booking-example-01
 
-{"enrollment_id":1,"instructor_id":3,"vehicle_id":5,"starts_at":"2035-01-02T07:00:00+05:30"}
+{"enrollment_id":1,"starts_at":"2035-01-02T07:00:00+05:30","preferred_instructor_ids":[3]}
 ```
 
 ```json
 {"id":12,"enrollment_id":1,"learner_id":2,"instructor_id":3,"vehicle_id":5,"lesson_type":"course","status":"scheduled","version":1,"needs_attention":false,"starts_at":"2035-01-02T01:30:00Z","ends_at":"2035-01-02T02:15:00Z"}
 ```
 
-Use a fresh key of 1–64 characters per new booking. Reuse it for a retry with the same actor, enrollment and unchanged slot. A different slot with that key conflicts. Use a future quarter-hour start with a UTC offset. Course duration must fit 06:00–20:00 and the instructor's shift (split at 13:00). Learners can book or change only their own active enrollments. The service checks all three resources again when writing.
+Use a fresh key of 1–64 characters per new booking. Reuse it for a retry with the same actor, enrollment and unchanged slot. A different slot with that key conflicts. Use a future quarter-hour start with a UTC offset. Instructor/vehicle IDs may be selected explicitly; otherwise the shared allocator chooses available qualified resources, ranking `preferred_instructor_ids` first and using stable ID ordering for ties. Course duration must fit 06:00–20:00 and the instructor's shift (split at 13:00). Learners can book or change only their own active enrollments. The allocator checks all three resources again when writing.
 
 A cancellation before the lesson starts and less than three hours out consumes credit. Exactly three hours restores credit. The reason is optional up to 200 characters. Moves require the current version and at least three hours until the original start. Only course lessons count against a package. Extra and refresher bookings call billing.
 
@@ -57,7 +69,7 @@ A cancellation before the lesson starts and less than three hours out consumes c
 | GET /v1/assistant/status | All | — | `{"mode":"rules","ai_enabled":false}` |
 | POST /v1/assistant/chat | All | `{"message":"Cancellation rules"}` | `{"answer":"Cancelling less than three hours before the start uses a lesson.","source":"Training rules","suggestions":["Cancellation rules"],"actions":[]}` |
 
-Only the assigned active instructor can close a scheduled lesson once it starts. Provide at least one vehicle-compatible skill rated 1–5, plus optional remarks up to 1,000 characters. The skills filter is optional. Progress returns the latest score per skill and its change from the prior score, or null for a first score. Learners can read only their own progress. Chat accepts 1–500 characters. Suggestions depend on role. Learners can ask about remaining lessons, the next lesson and weakest skill. Staff and owners can ask about lessons needing attention.
+Only the assigned active instructor can close a scheduled lesson once it starts. Provide at least one vehicle-compatible skill rated 1–5, plus optional remarks up to 1,000 characters. The skills filter is optional. Lesson views include `instructor_label` and `vehicle_label` for the authorized lesson row. Completion and no-show create deduplicated learner notifications in the same transaction as the status change. Progress returns the latest score per skill and its change from the prior score, or null for a first score. Learners can read only their own progress. Chat accepts 1–500 characters. Suggestions depend on role. Learners can ask about remaining lessons, the next lesson and weakest skill. Staff and owners can ask about lessons needing attention.
 
 ## Error handling
 
@@ -79,7 +91,7 @@ Only the assigned active instructor can close a scheduled lesson once it starts.
 Other HTTP errors can use HTTP_ERROR. The response middleware adds X-Request-ID to handled responses.
 ## M1 trial handoff
 
-Staff or owner POST /v1/enquiries/1/trial with {"starts_at":"2035-01-02T09:00:00+05:30","date_of_birth":"1999-01-01"}. A 201 response supplies lesson_id. The assigned instructor uses the same complete or no-show endpoint as an enrolled lesson once it starts. Completing a trial advances the linked scheduled enquiry to trial_done. Staff can then POST /v1/enquiries/1/convert with {}. No-show does not enable conversion. Public trial moves and cancellation remain unsupported.
+Staff or owner POST /v1/enquiries/1/trial with an `Idempotency-Key` header (8–64 characters) and {"starts_at":"2035-01-02T09:00:00+05:30","date_of_birth":"1999-01-01"}. A 201 response supplies lesson_id. Reuse the key only to replay that same open attempt; after cancellation or no-show, use a new key. Staff can cancel a scheduled trial through POST /v1/lessons/{lesson_id}/cancel. The assigned instructor can record no-show through POST /v1/lessons/{lesson_id}/no-show or complete it once it starts. Cancellation and no-show reopen the enquiry as contacted and preserve the lesson. Completing a trial advances the enquiry to trial_done, after which staff can convert it. Trials do not consume course credits or create charges.
 ## Enrollment selection
 
 GET /v1/scheduling/enrollments accepts staff, owners and learners. Example response: [{"id":1,"learner":"Ravi","course":"Car Learner"}]. Only active enrollments for non-deleted learners are returned. Learner accounts are scoped by authenticated user ID. No phone numbers or financial records are returned.
@@ -135,4 +147,4 @@ GET /v1/enrollments/{enrollment_id}/credit-snapshot lets staff, owners and the e
 | GET /v1/parent-sharing | Staff or owner | Returns enabled. POST or DELETE /v1/learners/{id}/parent-link creates or revokes access. |
 | GET /v1/parent/{token} | Valid link | Progress, schedule and licence stage. No invoice amounts. |
 
-GET /v1/assistant/status returns mode, ai_enabled and role-specific suggestions. POST /v1/assistant/chat accepts a message of 1–500 characters. Each answer includes mode, source, suggestions and answer. For example, ask “Unread notifications”. Local rules handle recognized topics when Groq is disabled or unavailable. School totals are office-only. Learner package and fee questions always use the current learner.
+GET /v1/assistant/status returns mode, ai_enabled and role-specific suggestions. Learners receive “My upcoming classes”; instructors receive prompts about their assigned lessons; staff and owners receive office-wide prompts. POST /v1/assistant/chat accepts a message of 1–500 characters. Each answer includes mode, source, suggestions and answer. “My upcoming classes” returns up to five future scheduled lessons for the authenticated learner only. “My next lesson” and today’s schedule are scoped by the authenticated learner or assigned instructor; office roles see school scheduling summaries. Local rules handle recognized topics when Groq is disabled or unavailable. School totals are office-only. Learner package and fee questions always use the current learner.

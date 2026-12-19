@@ -30,8 +30,8 @@ export default function App() {
     <Route path="/login" element={<LoginPage />} />
     <Route path="/p/:token" element={<ParentViewPage />} />
     <Route path="/m/road-rush" element={localPreview ? <RoadRushPage /> : <RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
-    <Route path="/m/home" element={localPreview ? <MobileLayout className="learner-training-shell" navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush?preview=1', icon: Gamepad2 }]}><Training previewLearner /></MobileLayout> : <RequireRole roles={['learner']}><MobileLayout className="learner-training-shell" navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
-    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/home" element={localPreview ? <MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush?preview=1', icon: Gamepad2 }]}><Training previewLearner /></MobileLayout> : <RequireRole roles={['learner']}><MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="*" element={<StaffRoutes />} />
   </Routes>;
 }

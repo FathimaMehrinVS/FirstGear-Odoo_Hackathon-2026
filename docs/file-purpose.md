@@ -31,9 +31,29 @@ Paths are relative to the repository root.
 | `backend/scripts/reset_demo.py` | Truncates demo tables and reseeds only when `APP_ENV=local`. |
 | `backend/tests/test_seed_fleet.py` | Checks fleet seed counts and repeat-run idempotency. |
 | `backend/tests/test_crm_updates.py` | Covers the allowed enquiry PATCH fields, lost reason requirement, and protected trial/completion/conversion transitions. |
+| `backend/app/modules/crm/schemas.py` | Defines enquiry request and response shapes; enquiry PATCH accepts contact, follow-up and lost fields only. |
+| `backend/app/modules/crm/service.py` | Applies enquiry transitions, books trials and requires the linked trial lesson to be completed before conversion. |
+| `backend/app/modules/crm/router.py` | Exposes CRM routes; trial booking requires an idempotency key for each attempt. |
+| `backend/app/modules/enrollment/models.py` | Defines enrollments and the unique per-enquiry conversion receipt that preserves original handoff IDs and activation state. |
+| `backend/app/modules/enrollment/service.py` | Provides shared enrollment and activation handoff logic used by CRM conversion. |
+| `backend/alembic/versions/0007_conversion_receipt_handoff.py` | Adds licence application and activation-state fields to conversion receipts for stable retries. |
+| `backend/tests/test_migrations.py` | Verifies conversion receipt migration upgrade and downgrade while preserving existing receipt rows. |
+| `backend/app/modules/scheduling/service.py` | Owns shared resource allocation, availability, booking, rescheduling, absence replacement, instructor completion and cancellation permissions. |
+| `backend/tests/test_scheduling.py` | Exercises scheduling rules and ensures a different instructor cannot cancel or complete another instructor's lesson. |
+| `backend/app/modules/instructors/service.py` | Validates and saves each instructor's weekly windows, breaks and dated overrides; checks lesson coverage while honoring legacy shift fallback. |
+| `backend/app/modules/instructors/router.py` | Exposes GET/PUT `/v1/instructors/me/availability`, scoped to the signed-in instructor. |
+| `backend/app/modules/instructors/models.py` | Stores weekly availability JSON, dated overrides and optimistic version on each instructor profile. |
+| `backend/alembic/versions/0008_instructor_availability.py` | Adds instructor availability fields with safe defaults for existing profiles. |
+| `backend/tests/test_instructor_availability.py` | Covers self-service access, invalid ranges, stale versions and protection of existing bookings. |
+| `backend/app/modules/scheduling/service.py` | Also owns the locked, shared reassign service, checks instructor availability in allocation, adds lesson display labels and records completion/no-show events. |
+| `backend/app/modules/fleet/recovery.py` | Sends vehicle breakdown recovery through the shared scheduling reassign service. |
+| `backend/tests/test_lesson_summaries.py` | Checks authorized lesson labels and same-transaction completion/no-show notifications. |
+| `backend/tests/training_postgres.py` | Runs concurrency and PostgreSQL exclusion-constraint acceptance checks on a dedicated local test cluster; it includes the concurrent absence/breakdown recovery scenario. |
+| `backend/tests/test_migrations.py` | Also checks the instructor availability schema upgrade, defaults and downgrade. |
+| `frontend/src/modules/front-office/pages/enquiries-page.tsx` | Lists and manages front-office enquiries; trial completion is shown as awaiting the instructor instead of offering a staff completion action. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
-| `docs/action-log.md` | Includes the safe main sync record, its recovery branch, the resolved seed runner conflict and the pending uncommitted merge state. |
+| `docs/action-log.md` | Records completed work, test results and main synchronization history. |
 
 The ignored `backend/.venv/` directory contains local Python dependencies. Temporary migration test files are removed after the check.
 

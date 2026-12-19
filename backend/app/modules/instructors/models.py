@@ -1,13 +1,15 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Integer, CheckConstraint, DateTime, ForeignKey, Numeric, String, func, true
+from sqlalchemy import JSON, BigInteger, Integer, CheckConstraint, DateTime, ForeignKey, Numeric, String, func, true
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.common import TimestampMixin
 from app.core.db import Base
 
 ID = BigInteger().with_variant(Integer, "sqlite")
+AVAILABILITY_JSON = JSONB().with_variant(JSON, "sqlite")
 
 
 class Instructor(TimestampMixin, Base):
@@ -26,6 +28,11 @@ class Instructor(TimestampMixin, Base):
     hourly_rate: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    weekly_availability: Mapped[list[dict]] = mapped_column(
+        AVAILABILITY_JSON, nullable=False, default=list, server_default="[]")
+    availability_overrides: Mapped[list[dict]] = mapped_column(
+        AVAILABILITY_JSON, nullable=False, default=list, server_default="[]")
+    availability_version: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
 
 
 class InstructorAbsence(Base):

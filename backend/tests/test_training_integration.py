@@ -23,6 +23,9 @@ from app.modules.scheduling.router import Booking, Completion
 
 @pytest.fixture
 def integrated():
+    from app.modules.licensing.models import LicenceApplication  # register the receipt's optional FK target
+    from app.modules.notifications.models import Notification  # register payment event storage
+
     engine = create_engine("sqlite://")
     # Keep the lightweight fallback when the fleet model isn't loaded.
     vehicle = Table("vehicles", Base.metadata, Column("id", Integer, primary_key=True),
@@ -32,9 +35,10 @@ def integrated():
         with engine.connect() as connection:
             numbers = count(1)
             connection.connection.driver_connection.create_function("nextval", 1, lambda _: next(numbers))
-            tables = ("users", "learners", "courses", "enquiries", "enrollments", "instructors",
+            tables = ("users", "learners", "courses", "enquiries", "enrollments", "conversion_receipts",
+                      "licence_applications", "instructors",
                       "instructor_absences", "vehicles", "lessons", "skills", "lesson_skill_ratings",
-                      "invoices", "invoice_items", "payments")
+                      "invoices", "invoice_items", "payments", "notifications")
             Base.metadata.create_all(connection, tables=[Base.metadata.tables[name] for name in tables])
             connection.commit()
         with Session(engine, expire_on_commit=False) as db:
@@ -56,7 +60,7 @@ def integrated():
         engine.dispose()
 
 
-def test_trial_to_invoice(integrated):
+def test_trial_to_invoice(integrated, monkeypatch):
     db = integrated
     start = datetime.now(LOCAL).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=2)
     staff = db.get(User, 1)
@@ -76,9 +80,47 @@ def test_trial_to_invoice(integrated):
     training.finish(db, db.get(User, 2), lesson.id, outcome, start)
     db.commit()
     assert db.get(Enquiry, enquiry.id).status == "trial_done"
+    from app.modules.learners.models import Learner
+    db.get(Learner, trial["learner_id"]).email = "prospect@example.org"
+    db.commit()
+    from app.modules.enrollment.models import ConversionReceipt, Enrollment
+    from app.modules.billing import service as billing
+    def fail_invoice(*args, **kwargs):
+        raise RuntimeError("invoice unavailable")
+    with monkeypatch.context() as patch:
+        patch.setattr(billing, "create_course_invoice", fail_invoice)
+        with pytest.raises(RuntimeError):
+            crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
+    db.refresh(enquiry)
+    assert enquiry.status == "trial_done"
+    assert db.get(ConversionReceipt, enquiry.id) is None
+    assert db.scalar(select(Enrollment.id).where(
+        Enrollment.learner_id == trial["learner_id"], Enrollment.course_id == 1)) is None
     result = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
     assert result["learner_id"] == trial["learner_id"]
+    assert result["activation_state"] == "pending"
     assert result["balance"]["remaining"] == 1
+    replay = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
+    assert {key: replay[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")} == {
+        key: result[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")
+    }
+    learner_account = db.get(User, db.get(Learner, trial["learner_id"]).user_id)
+    learner_account.is_active = True
+    db.commit()
+    replay_after_activation = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
+    assert replay_after_activation["activation_state"] == result["activation_state"] == "pending"
+    from app.modules.enrollment.service import enroll
+    scooter_course = Course(id=2, code="SCOOTER_BASIC", name="Scooter", vehicle_type="scooter",
+                            price=Decimal("800"), lesson_minutes=30, lesson_count=1,
+                            extra_lesson_price=Decimal("300"), gst_rate=Decimal("18"), min_age=16)
+    db.add(scooter_course)
+    db.flush()
+    enroll(db, trial["learner_id"], scooter_course.id, commit=False)
+    db.commit()
+    replay_with_other_enrollment = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
+    assert {key: replay_with_other_enrollment[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")} == {
+        key: result[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")
+    }
     invoice = db.get(Invoice, result["invoice_id"])
     original = invoice.total_amount
     assert original == Decimal("1180.00")
@@ -106,6 +148,49 @@ def test_trial_to_invoice(integrated):
     db.refresh(invoice)
     assert invoice.total_amount == original
     assert not db.scalar(select(InvoiceItem).where(InvoiceItem.lesson_id == extra.id))
+
+
+def test_trial_cancel_no_show_and_retry_are_unbilled(integrated):
+    db = integrated
+    staff = db.get(User, 1)
+    enquiry = crm.create_enquiry(db, EnquiryCreate(
+        full_name="Retry prospect", phone="9000000022", course_id=1, source="whatsapp"), staff)
+    first_start = datetime.now(LOCAL).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=3)
+    first_body = TrialRequest(starts_at=first_start, date_of_birth=date(1998, 1, 1))
+
+    first = crm.book_trial(db, enquiry.id, first_body, staff, "trial-attempt-one")
+    duplicate_first = crm.book_trial(db, enquiry.id, first_body, staff, "trial-attempt-one")
+    assert duplicate_first["lesson_id"] == first["lesson_id"]
+    first_lesson = db.get(Lesson, first["lesson_id"])
+    training.cancel_lesson(db, staff, first_lesson.id, "Learner unavailable", first_start - timedelta(hours=4))
+    db.commit()
+    assert first_lesson.status == "cancelled"
+    assert db.get(Enquiry, enquiry.id).status == "contacted"
+    with pytest.raises(AppError) as repeated_cancel:
+        training.cancel_lesson(db, staff, first_lesson.id, "Repeat", first_start - timedelta(hours=4))
+    assert repeated_cancel.value.status == 409
+
+    second_start = first_start + timedelta(days=1)
+    second = crm.book_trial(db, enquiry.id, TrialRequest(
+        starts_at=second_start, date_of_birth=date(1998, 1, 1)), staff, "trial-attempt-two")
+    assert second["lesson_id"] != first["lesson_id"]
+    second_lesson = db.get(Lesson, second["lesson_id"])
+    assigned_instructor = db.get(Instructor, second_lesson.instructor_id)
+    training.finish(db, db.get(User, assigned_instructor.user_id), second_lesson.id,
+                    now=second_start)
+    db.commit()
+    assert second_lesson.status == "no_show"
+    assert db.get(Enquiry, enquiry.id).status == "contacted"
+
+    third_start = second_start + timedelta(days=1)
+    third = crm.book_trial(db, enquiry.id, TrialRequest(
+        starts_at=third_start, date_of_birth=date(1998, 1, 1)), staff, "trial-attempt-three")
+    assert len({first["lesson_id"], second["lesson_id"], third["lesson_id"]}) == 3
+    assert db.get(Lesson, first["lesson_id"]).status == "cancelled"
+    assert db.get(Lesson, second["lesson_id"]).status == "no_show"
+    assert db.scalar(select(Invoice.id).where(Invoice.learner_id == first["learner_id"])) is None
+    from app.modules.enrollment.models import Enrollment
+    assert db.scalar(select(Enrollment.id).where(Enrollment.learner_id == first["learner_id"])) is None
 def test_picker_filters_active_enrollments_and_scopes_accounts(integrated):
     from app.modules.enrollment.models import Enrollment
     from app.modules.learners.models import Learner

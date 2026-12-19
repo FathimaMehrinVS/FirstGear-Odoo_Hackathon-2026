@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
+from hashlib import sha256
 import secrets
 from zoneinfo import ZoneInfo
 
@@ -120,6 +121,10 @@ def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
     enquiry = db.get(Enquiry, enquiry_id)
     if enquiry is None:
         raise _error(404, "NOT_FOUND", "Enquiry was not found.")
+    allowed_fields = {"full_name", "phone", "source", "preferred_time", "follow_up_on",
+                      "lost_reason", "notes", "status"}
+    if set(changes) - allowed_fields:
+        raise _error(422, "VALIDATION_ERROR", "Only contact, follow-up, and lost fields can be edited.")
     requested_status = changes.get("status")
     if requested_status is not None and requested_status not in {"contacted", "lost"}:
         raise _error(409, "INVALID_TRANSITION", "Use trial booking or instructor completion to advance this enquiry.")
@@ -135,10 +140,26 @@ def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
     return enquiry
 
 
-def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None) -> dict:
+def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None, idempotency_key: str | None = None) -> dict:
+    from app.modules.scheduling.models import Lesson
+    from app.modules.scheduling.service import utc
+
     enquiry = db.scalar(select(Enquiry).where(Enquiry.id == enquiry_id).with_for_update())
     if enquiry is None:
         raise _error(404, "NOT_FOUND", "Enquiry was not found.")
+    attempt = idempotency_key or secrets.token_urlsafe(24)
+    trial_key = f"trial-enquiry-{enquiry.id}-{sha256(attempt.encode()).hexdigest()[:32]}"
+    previous = db.scalar(select(Lesson).where(Lesson.idempotency_key == trial_key))
+    if previous is not None:
+        matches_attempt = (enquiry.status == "trial_scheduled"
+                           and enquiry.learner_id == previous.learner_id
+                           and previous.lesson_type == "trial"
+                           and previous.status == "scheduled"
+                           and utc(previous.starts_at) == utc(body.starts_at))
+        if not matches_attempt:
+            raise _error(409, "IDEMPOTENCY_CONFLICT", "This trial key belongs to a different or closed attempt.")
+        return {"enquiry_id": enquiry.id, "status": enquiry.status,
+                "learner_id": previous.learner_id, "lesson_id": previous.id}
     if enquiry.status not in {"new", "contacted"}:
         raise _error(409, "INVALID_TRANSITION", "This enquiry is not ready for a trial booking.")
     if body.starts_at.tzinfo is None:
@@ -171,7 +192,7 @@ def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None) -> 
     from app.modules.scheduling.service import book_trial as schedule_trial
     try:
         lesson = schedule_trial(db, actor, learner, course, body.starts_at,
-                                f"trial-enquiry-{enquiry.id}", learner.pickup_address)
+                                trial_key, learner.pickup_address)
         db.commit()
         db.refresh(enquiry)
     except Exception:
@@ -181,53 +202,27 @@ def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None) -> 
 
 
 def convert_enquiry(db: Session, enquiry_id: int, body: ConvertRequest, actor=None) -> dict:
-    from app.modules.billing.models import Invoice
-    from app.modules.billing.service import create_course_invoice
-    from app.modules.enrollment.service import enroll, get_lesson_balance
+    from app.modules.enrollment.service import activate_and_enroll
 
     enquiry = db.scalar(select(Enquiry).where(Enquiry.id == enquiry_id).with_for_update())
     if enquiry is None:
         raise _error(404, "NOT_FOUND", "Enquiry was not found.")
-    if enquiry.status == "converted" and enquiry.learner_id is not None:
-        learner = db.get(Learner, enquiry.learner_id)
-        enrollment = db.scalar(select(Enrollment).where(Enrollment.learner_id == learner.id, Enrollment.status == "active").order_by(Enrollment.id.desc())) if learner else None
-        invoice = db.scalar(select(Invoice).where(Invoice.enrollment_id == enrollment.id).order_by(Invoice.id.desc())) if enrollment else None
-        if learner and enrollment and invoice:
-            balance = get_lesson_balance(db, enrollment.id)
-            return {"learner_id": learner.id, "enrollment_id": enrollment.id, "invoice_id": invoice.id, "licence_application_id": None, "parent_token": learner.parent_access_token, "balance": {"total": balance.total, "consumed": balance.consumed, "booked": balance.booked, "remaining": balance.remaining}}
-    if enquiry.status != "trial_done":
-        raise _error(409, "INVALID_TRANSITION", "Complete the trial before converting this enquiry.")
-    learner = db.get(Learner, enquiry.learner_id) if enquiry.learner_id else None
-    if learner is None:
-        learner = db.scalar(select(Learner).where(Learner.phone == enquiry.phone, Learner.deleted_at.is_(None)))
-    if learner is None:
-        raise _error(409, "INVALID_TRANSITION", "A trial learner record is required before conversion.")
     course_id = body.course_id or enquiry.course_id
     if course_id is None:
         raise _error(422, "VALIDATION_ERROR", "Choose a course before converting the enquiry.")
-    course = get_course(db, course_id)
+    if enquiry.learner_id is None:
+        raise _error(409, "INVALID_TRANSITION", "A linked trial learner is required before conversion.")
+    get_course(db, course_id)
     try:
-        learner.full_name = enquiry.full_name
-        learner.status = "active"
-        learner.parent_access_token = learner.parent_access_token or secrets.token_urlsafe(32)
-        if enquiry.pickup_address and not learner.pickup_address:
-            learner.pickup_address = enquiry.pickup_address
-        enrollment = enroll(db, learner.id, course.id, body.primary_instructor_id, commit=False)
-        invoice = create_course_invoice(db, learner, enrollment, course, commit=False)
-        licence_application_id = None
-        if course.includes_licence:
-            try:
-                from app.modules.licensing.service import create_application
-            except ImportError as exc:
-                raise _error(503, "LICENSING_UNAVAILABLE", "Licence enrollment is waiting for the Compliance module.") from exc
-            application = create_application(db, enrollment)
-            licence_application_id = application.id
-        enquiry.learner_id = learner.id
+        result = activate_and_enroll(
+            db, actor, enquiry.id, enquiry.learner_id, course_id,
+            key=f"enquiry-conversion-{enquiry.id}",
+            primary_instructor_id=body.primary_instructor_id,
+        )
         enquiry.status = "converted"
         db.flush()
         db.commit()
-        balance = get_lesson_balance(db, enrollment.id)
-        return {"learner_id": learner.id, "enrollment_id": enrollment.id, "invoice_id": invoice.id, "licence_application_id": licence_application_id, "parent_token": learner.parent_access_token, "balance": {"total": balance.total, "consumed": balance.consumed, "booked": balance.booked, "remaining": balance.remaining}}
+        return result
     except Exception:
         db.rollback()
         raise

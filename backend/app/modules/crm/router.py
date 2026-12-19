@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -35,8 +35,10 @@ def patch_enquiry(enquiry_id: int, body: EnquiryUpdate, db: Session = Depends(ge
 
 
 @router.post("/enquiries/{enquiry_id}/trial", response_model=TrialOut, status_code=status.HTTP_201_CREATED)
-def post_trial(enquiry_id: int, body: TrialRequest, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff"))):
-    return service.book_trial(db, enquiry_id, body, actor)
+def post_trial(enquiry_id: int, body: TrialRequest,
+               idempotency_key: str = Header(alias="Idempotency-Key", min_length=8, max_length=64),
+               db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff"))):
+    return service.book_trial(db, enquiry_id, body, actor, idempotency_key)
 
 
 @router.post("/enquiries/{enquiry_id}/convert", response_model=ConvertOut, status_code=status.HTTP_201_CREATED)

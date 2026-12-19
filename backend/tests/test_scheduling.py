@@ -9,6 +9,7 @@ from sqlalchemy.schema import CreateTable
 
 from app.core.db import Base
 from app.core.errors import AppError
+import app.models  # Register the complete shared mapper graph before ORM use.
 from app.modules.auth.models import User
 from app.modules.fleet.models import Vehicle
 from app.modules.instructors.models import Instructor, InstructorAbsence
@@ -86,12 +87,72 @@ def test_replay_and_extra(db, monkeypatch):
     s.book_lesson(db, actor, slot(45), "second")
     assert s.book_lesson(db, actor, slot(90), "third").lesson_type == "extra"
     charge.assert_called_once()
+
+
+def test_allocator_obeys_weekly_window_and_break(db):
+    first, second = db.get(Instructor, 1), db.get(Instructor, 2)
+    first.weekly_availability = [{"weekday": 1, "windows": [
+        {"start": "08:00:00", "end": "10:00:00"}], "breaks": [
+        {"start": "08:30:00", "end": "09:00:00"}]}]
+    second.weekly_availability = [{"weekday": 1, "windows": [], "breaks": []}]
+    with pytest.raises(AppError) as exc:
+        s.book_lesson(db, actor, Booking(starts_at=start, enrollment_id=1), "closed-window")
+    assert exc.value.code == "NO_RESOURCE_AVAILABLE"
+    with pytest.raises(AppError) as exc:
+        s.book_lesson(db, actor, Booking(starts_at=start.replace(hour=8, minute=15),
+                                         instructor_id=1, vehicle_id=1, enrollment_id=1), "break-window")
+    assert exc.value.code == "OUTSIDE_SHIFT"
+
+
+def test_allocator_uses_preferences_then_stable_ties(db, monkeypatch):
+    from app.modules.scheduling.router import Booking
+    monkeypatch.setattr(s, "billing", Mock())
+
+    preferred = s.book_lesson(
+        db, actor, Booking(starts_at=start, enrollment_id=1, preferred_instructor_ids=[2]), "preferred")
+    assert preferred.instructor_id == 2 and preferred.vehicle_id == 1
+
+    db.add(InstructorAbsence(instructor_id=2, starts_at=s.utc(start + timedelta(minutes=90)),
+                             ends_at=s.utc(start + timedelta(minutes=135))))
+    db.execute(text("UPDATE learners SET prefers_female_instructor=0 WHERE id=1"))
+    db.flush()
+    fallback = s.book_lesson(
+        db, actor, Booking(starts_at=start + timedelta(minutes=90), enrollment_id=1,
+                           preferred_instructor_ids=[2]), "fallback")
+    tied = s.book_lesson(
+        db, actor, Booking(starts_at=start + timedelta(minutes=135), enrollment_id=1), "stable-tie")
+    assert fallback.instructor_id == 1
+    assert tied.instructor_id == 1
 @pytest.mark.parametrize("minutes,remaining", [(179, 1), (180, 2), (181, 2)])
 def test_cancel(db, minutes, remaining):
     row = s.book_lesson(db, actor, slot(), "first")
     s.cancel_lesson(db, actor, row.id, None, start - timedelta(minutes=minutes))
     assert s.balance(db, s.enrollment(db, actor, 1))["remaining"] == remaining
     assert s.book_lesson(db, actor, slot(), "replacement").id != row.id
+
+
+def test_wrong_instructor_cannot_cancel_lesson(db):
+    row = s.book_lesson(db, actor, slot(), "wrong-instructor-cancel")
+    wrong_instructor = db.get(User, 2)
+
+    with pytest.raises(AppError) as error:
+        s.cancel_lesson(db, wrong_instructor, row.id, "Not assigned", start)
+
+    assert error.value.status == 403
+    assert row.status == "scheduled"
+
+
+def test_wrong_instructor_cannot_complete_lesson(db):
+    from app.modules.scheduling.router import Completion
+
+    row = s.book_lesson(db, actor, slot(), "wrong-instructor-complete")
+    wrong_instructor = db.get(User, 2)
+
+    with pytest.raises(AppError) as error:
+        s.finish(db, wrong_instructor, row.id, Completion(ratings={1: 4}), start)
+
+    assert error.value.status == 403
+    assert row.status == "scheduled"
 
 
 def test_move_and_privacy(db):
@@ -141,6 +202,13 @@ def test_assistant_isolation(db):
     answer = chat(Question(message="lessons left for user 20"), b, db)["answer"]
     assert "Enrollment 2 has 2" in answer and "Enrollment 1" not in answer
     assert "No upcoming" in chat(Question(message="next lesson"), b, db)["answer"]
+    own_schedule = chat(Question(message="My upcoming classes"), a, db)["answer"]
+    assert "Your upcoming classes" in own_schedule and "Driving lesson" in own_schedule
+    assert "no upcoming lessons booked" in chat(Question(message="My upcoming classes"), b, db)["answer"].lower()
+    assigned = chat(Question(message="My next lesson"), db.get(User, 1), db)["answer"]
+    unassigned = chat(Question(message="My next lesson for learner 20"), db.get(User, 2), db)["answer"]
+    assert "Your next lesson starts" in assigned
+    assert unassigned == "No upcoming lessons."
 @pytest.mark.parametrize("condition,code", [
     ("in_service", "VEHICLE_UNAVAILABLE"), ("breakdown", "VEHICLE_UNAVAILABLE"),
     ("retired", "VEHICLE_UNAVAILABLE"), ("deleted", "VEHICLE_UNAVAILABLE"),
