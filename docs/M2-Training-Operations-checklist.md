@@ -1,4 +1,4 @@
-# DriveDesk — Member 2 checklist: Training Operations
+# FirstGear — Member 2 checklist: Training Operations
 
 **You own:** instructors, shifts, absences, availability, conflict-free booking, cancel and countdown, lesson progress, instructor and learner mobile screens, the AI assistant, and the **backend runtime + auth** everyone depends on.
 **Backend modules:** `core`, `auth`, `instructors`, `scheduling`, `assistant` (+ `main.py`, `requirements.txt`)
@@ -79,7 +79,7 @@
 - [ ] Mobile polish on a real phone
 - [ ] **Reverse explanation:** explain M3's Fleet & Compliance slice (breakdown savepoints, licence dates, migrations)
 
-## 10:45–12:15 — A-2 DriveDesk Assistant (add-on)
+## 10:45–12:15 — FirstGear Assistant (add-on)
 - [ ] Intent router (keywords + difflib) + data intents: lessons left, next lesson, dues, test dates, course info, weakest skills
 - [ ] Staff intents: who is free at a time, needs-attention lessons
 - [ ] `faq.json` matcher

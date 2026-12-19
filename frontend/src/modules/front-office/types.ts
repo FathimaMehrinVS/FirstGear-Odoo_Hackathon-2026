@@ -59,6 +59,14 @@ export type LearnerHistoryItem = {
   occurredAt: string;
 };
 
+export type LearnerDue = {
+  learnerId: number;
+  fullName: string;
+  phone: string;
+  due: number;
+  oldestInvoiceDate: string;
+};
+
 export type FrontOfficeSummary = {
   enquiriesThisMonth: number;
   trialsThisWeek: number;

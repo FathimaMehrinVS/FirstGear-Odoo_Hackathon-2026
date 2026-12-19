@@ -1,4 +1,4 @@
-# DriveDesk — Member 3 checklist: Fleet, Compliance & Insights
+# FirstGear — Member 3 checklist: Fleet, Compliance & Insights
 
 **You own:** vehicles, papers, breakdowns, fines, the licence pipeline and test booking, notifications and daily checks, the owner dashboard, and the **data platform & delivery** (repo, migrations, seed runner, test fixtures, README, deployment).
 **Backend modules:** `fleet`, `licensing`, `notifications`, `reports` (+ `alembic/`, `app/models.py`, `scripts/seed.py`, `tests/conftest.py`)
@@ -11,7 +11,7 @@
 ## 0:00–1:00 — Design hour (all three)
 - [ ] Architecture walkthrough: you walk the DDL and ER diagram
 - [ ] Agree the DDL, API tables, error body and cross-module signatures; start `docs/api-contract.md`
-- [ ] 0:40 — create GitHub repo `drivedesk`, add collaborators, push root files (`README.md`, `.gitignore`, `.env.example`), create `develop` and the three branches
+- [ ] 0:40 — create the FirstGear GitHub repo, add collaborators, push root files (`README.md`, `.gitignore`, `.env.example`), create `develop` and the three branches
 - [ ] Create `feature/m3-fleet-compliance`
 
 ## By 2:00 — Data platform + stubs
@@ -96,7 +96,7 @@
 ## 12:15–13:30 — Harden (CP-5 at 13:15, Review 3 ready)
 - [ ] Run E2E items 15–20 + full cold start
 - [ ] `python -m scripts.reset_demo` dry run
-- [ ] `pg_dump -U drivedesk -Fc drivedesk -f demo.dump`
+- [ ] `pg_dump -U firstgear -Fc firstgear -f demo.dump`
 - [ ] 13:00 — E2E checklist run #2 all green
 - [ ] Integration walkthrough at 12:45
 

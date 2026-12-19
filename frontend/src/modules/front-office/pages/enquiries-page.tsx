@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Plus, Search, UserRoundPlus } from 'lucide-react';
 import { bookTrial, convertEnquiry, createEnquiry, listEnquiries, updateEnquiryStatus } from '../services/front-office';
@@ -18,12 +18,14 @@ const courses = ['Car Learner Course', 'Car + Licence Course', 'Two-Wheeler Cour
 
 export function EnquiriesPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [trialEnquiry, setTrialEnquiry] = useState<Enquiry | null>(null);
   const queryClient = useQueryClient();
   const { report } = useApiError();
-  const query = useQuery({ queryKey: ['enquiries', search], queryFn: () => listEnquiries(search) });
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300); return () => window.clearTimeout(timer); }, [search]);
+  const query = useQuery({ queryKey: ['enquiries', debouncedSearch], queryFn: () => listEnquiries(debouncedSearch) });
   const createMutation = useMutation({
     mutationFn: createEnquiry,
     onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },

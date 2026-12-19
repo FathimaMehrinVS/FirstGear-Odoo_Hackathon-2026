@@ -1,5 +1,6 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
+from zoneinfo import ZoneInfo
 
 from app.core.errors import AppError
 from app.modules.billing.models import Invoice
@@ -116,7 +117,32 @@ def get_parent_view(db: Session, token: str) -> dict:
         licence = get_licence_summary(db, learner.id)
     except (ImportError, AttributeError):
         pass
-    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": [], "licence": licence, "due": str(due), "invoices": invoices}
+    progress = []
+    next_lesson = None
+    try:
+        from app.modules.scheduling.models import Lesson, LessonSkillRating, Skill
+        next_lesson = db.scalar(
+            select(Lesson.starts_at).where(
+                Lesson.learner_id == learner.id, Lesson.status == "scheduled",
+                Lesson.starts_at > func.now(),
+            ).order_by(Lesson.starts_at).limit(1)
+        )
+        progress = [
+            {"skill": skill_name, "rating": rating,
+             "lesson_date": (starts_at.astimezone(ZoneInfo("Asia/Kolkata")) if starts_at.tzinfo else starts_at).date(),
+             "remarks": remarks}
+            for skill_name, rating, starts_at, remarks in db.execute(
+                select(Skill.name, LessonSkillRating.rating, Lesson.starts_at, Lesson.instructor_remarks)
+                .join(LessonSkillRating, LessonSkillRating.skill_id == Skill.id)
+                .join(Lesson, Lesson.id == LessonSkillRating.lesson_id)
+                .where(Lesson.learner_id == learner.id, Lesson.status == "completed")
+                .order_by(Lesson.starts_at.desc(), Skill.sort_order)
+                .limit(8)
+            )
+        ]
+    except ImportError:
+        pass
+    return {"learner": {"full_name": learner.full_name, "course": course, "next_lesson": next_lesson}, "balance": balance, "progress": progress, "licence": licence, "due": str(due), "invoices": invoices}
 
 
 def get_parent_link(db: Session, learner_id: int) -> dict:

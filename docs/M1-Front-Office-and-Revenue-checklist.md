@@ -1,4 +1,4 @@
-# DriveDesk — Member 1 checklist: Front Office & Revenue
+# FirstGear — Member 1 checklist: Front Office & Revenue
 
 **You own:** enquiry → trial → enrollment → invoice → payment → dues, learner records, parent link, the Road Rush game, and the **frontend platform** everyone builds on.
 **Backend modules:** `learners`, `crm`, `enrollment`, `billing`, `game`

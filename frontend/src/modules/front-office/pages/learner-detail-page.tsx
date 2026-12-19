@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Clock3, CreditCard, FileText, UserRound } from 'lucide-react';
-import { getLearner, getLearnerHistory, listInvoices } from '../services/front-office';
+import { createParentLink, getLearner, getLearnerHistory, listInvoices } from '../services/front-office';
 import type { Invoice, LearnerHistoryItem } from '../types';
 import { DataTable, type DataColumn } from '@/shared/components/data-table';
 import { ErrorCard } from '@/shared/components/error-card';
@@ -19,9 +19,11 @@ export function LearnerDetailPage() {
   const { id = '' } = useParams();
   const learnerId = Number(id);
   const [activeTab, setActiveTab] = useState<DetailTab>('Overview');
+  const [parentLinkCopied, setParentLinkCopied] = useState(false);
   const learnerQuery = useQuery({ queryKey: ['learner', learnerId], queryFn: () => getLearner(learnerId), enabled: Number.isFinite(learnerId) });
   const invoiceQuery = useQuery({ queryKey: ['invoices'], queryFn: listInvoices, enabled: activeTab === 'Billing' });
   const historyQuery = useQuery({ queryKey: ['learner-history', learnerId], queryFn: () => getLearnerHistory(learnerId), enabled: Number.isFinite(learnerId) && activeTab === 'Timeline' });
+  const parentLinkMutation = useMutation({ mutationFn: () => createParentLink(learnerId) });
   const learner = learnerQuery.data;
   const invoices = (invoiceQuery.data?.items ?? []).filter((invoice) => invoice.learnerId === learnerId);
 
@@ -36,9 +38,19 @@ export function LearnerDetailPage() {
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
   ];
 
+  async function copyParentLink(path: string) {
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
+      setParentLinkCopied(true);
+    } catch {
+      window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Clipboard access is unavailable. Open the parent view and copy its address.' } }));
+    }
+  }
+
   return <div>
     <div className="back-row"><Link className="back-link" to="/learners"><ArrowLeft /> Learners</Link></div>
-    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /><Link className="secondary-button" to="/p/demo-parent">Parent preview</Link></div>} />
+    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /><button className="secondary-button" type="button" disabled={parentLinkMutation.isPending} onClick={() => { setParentLinkCopied(false); parentLinkMutation.mutate(); }}>{parentLinkMutation.isPending ? 'Creating link…' : 'Create parent link'}</button>{parentLinkMutation.data && <><Link className="text-link" target="_blank" rel="noreferrer" to={parentLinkMutation.data.path}>Open parent view →</Link><button className="secondary-button" type="button" onClick={() => void copyParentLink(parentLinkMutation.data!.path)}>{parentLinkCopied ? 'Copied' : 'Copy link'}</button></>}</div>} />
+    {parentLinkMutation.isError && <ErrorCard message="Parent link could not be created." onRetry={() => parentLinkMutation.mutate()} />}
     <section className="panel detail-hero"><span className="detail-avatar">{learner.fullName.split(' ').map((part) => part[0]).slice(0,2).join('')}</span><div><h2>{learner.fullName}</h2><p>{learner.phone} · {learner.email}</p></div></section>
     <section className="detail-metrics metric-gap"><div className="detail-metric"><span>Course progress</span><strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined ? `${learner.lessonsCompleted} / ${learner.lessonsTotal} lessons` : 'Not available'}</strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined && <div className="progress-track progress-spaced"><span style={{ width: `${learner.lessonsTotal ? Math.min(100, Math.round(learner.lessonsCompleted / learner.lessonsTotal * 100)) : 0}%` }} /></div>}</div><div className="detail-metric"><span>Balance due</span><strong>{learner.balanceDue === undefined ? 'Not available' : <Money amount={learner.balanceDue} />}</strong><small className="table-secondary">Across open invoices</small></div><div className="detail-metric"><span>Next lesson</span><strong>{learner.nextLesson ? formatDateTime(learner.nextLesson) : 'Not available'}</strong></div></section>
     <section className="panel detail-panel">
