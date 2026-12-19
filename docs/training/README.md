@@ -52,3 +52,6 @@ M1 supplies the React shell, enquiry, enrollment and billing. M2 supplies login,
 The four seeded packages match the supplied list. Two-Wheeler costs INR 3,500 for ten 30-minute lessons. Car Learner costs INR 7,500 for twenty 45-minute lessons. Car + Licence costs INR 10,500 for the same lessons plus licensing services. Refresher costs INR 700 per hour before tax. The licence service itself is missing. No mandatory 30-day course duration was found. The RTO wait belongs to test eligibility.
 
 See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. Never point the demo at the shared database.
+## Remote migration update
+
+M3 43c880b now supplies the missing schema and fleet seed. [Local migration verification](TESTING.md) passed against that separate snapshot. This branch still needs integration and the shared database revision remains unknown.

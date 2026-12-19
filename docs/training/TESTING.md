@@ -57,3 +57,8 @@ Open http://127.0.0.1:5182/login and http://127.0.0.1:8022/docs. Sign in again a
 ## Final suite
 
 58 passed, zero failed, zero skipped. One Starlette TestClient httpx deprecation warning. The first teaching-hours regression failed before 55289e7 and passed after UTC normalization. No end-to-end licensing, compensation, fleet replacement, notification or shared database sign-off.
+## Superseding M3 migration check • 43c880b
+
+Exported the remote backend separately. Its SQLite suite passed 39 tests with one warning, separate from M2's 58. On a fresh private PostgreSQL 18 database, upgrade head reached 0004_shared_schema, the single head. Alembic check reported no new operations. Observed 24 application tables plus alembic_version, 38 foreign keys, 63 public indexes, invoice_no_seq and all three exclusions. Two seed runs left 12 cars, six scooters and ten users, all instructors.
+
+For this review only, ran the M2 training_postgres harness with its schema creation block replaced in memory by the migrated database engine. No metadata creation. At READ COMMITTED all three races gave one 200 and one 409. Adjacent rows succeeded and direct overlaps triggered the expected named exclusions. This does not test downgrade or existing-schema upgrades. Supabase read-only retry timed out with health 503.
