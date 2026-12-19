@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, UserRoundPlus } from 'lucide-react';
@@ -13,7 +13,9 @@ import { StatusBadge } from '@/shared/components/status-badge';
 
 export function LearnersPage() {
   const [search, setSearch] = useState('');
-  const query = useQuery({ queryKey: ['learners', search], queryFn: () => listLearners(search) });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300); return () => window.clearTimeout(timer); }, [search]);
+  const query = useQuery({ queryKey: ['learners', debouncedSearch], queryFn: () => listLearners(debouncedSearch) });
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   const columns: DataColumn<Learner>[] = [
     { key: 'learner', header: 'Learner', render: (row) => <><Link className="table-primary table-link" to={`/learners/${row.id}`}>{row.fullName}</Link><span className="table-secondary">{row.phone}</span></> },

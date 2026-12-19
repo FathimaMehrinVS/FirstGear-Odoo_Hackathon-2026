@@ -29,43 +29,49 @@ export function RoadRushPage() {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [serverAnswer, setServerAnswer] = useState<{ is_correct: boolean; correct_index: number; explanation: string } | null>(null);
   const [gameError, setGameError] = useState('');
+  const [busy, setBusy] = useState(false);
   const question = deck[questionIndex];
   const didAnswerCorrectly = serverAnswer ? serverAnswer.is_correct : selectedAnswer === question?.correct;
 
   async function startGame(choice: 'Car' | 'Two-wheeler') {
-    setGameError('');
-    setVehicle(choice);
-    if (withMocks()) return;
+    if (busy) return;
+    setBusy(true); setGameError(''); setQuestionIndex(0); setScore(0); setLives(3); setStreak(0);
+    setSelectedAnswer(null); setServerAnswer(null); setFinished(false); setSessionId(null); setDeck(questions);
+    if (withMocks()) { setVehicle(choice); setBusy(false); return; }
     try {
       const { data } = await apiClient.post<{ id: number; questions: { id: number; question: string; options: string[]; sign_code: string | null; category: string | null }[] }>('/game/sessions', {
         vehicle_type: choice === 'Car' ? 'car' : 'two_wheeler', level: 'city',
       });
+      if (!data.questions.length) throw new Error('No practice questions are available.');
       setSessionId(data.id);
       setDeck(data.questions.map((item) => ({ id: item.id, sign: item.sign_code ?? item.category ?? 'ROAD', prompt: item.question, answers: item.options })));
+      setVehicle(choice);
     } catch {
       setVehicle(null);
       setGameError('Road Rush could not start. Sign in as a learner and try again.');
-    }
+    } finally { setBusy(false); }
   }
 
   async function chooseAnswer(answer: string, answerIndex: number) {
-    if (selectedAnswer || !question || finished) return;
-    setSelectedAnswer(answer);
+    if (selectedAnswer || !question || finished || busy) return;
+    setGameError('');
     if (sessionId !== null && question.id !== undefined) {
+      setBusy(true);
       try {
         const { data } = await apiClient.post<{ is_correct: boolean; correct_index: number; explanation: string; score: number; streak: number; lives: number }>(`/game/sessions/${sessionId}/answers`, {
           question_id: question.id, chosen_index: answerIndex,
         });
         setServerAnswer(data);
+        setSelectedAnswer(answer);
         setScore(data.score);
         setStreak(data.streak);
         setLives(data.lives);
       } catch {
-        setSelectedAnswer(null);
         setGameError('Your answer could not be saved. Please choose again.');
-      }
+      } finally { setBusy(false); }
       return;
     }
+    setSelectedAnswer(answer);
     if (answer === question.correct) {
       const nextStreak = streak + 1;
       setStreak(nextStreak);
@@ -78,15 +84,17 @@ export function RoadRushPage() {
   }
 
   async function nextQuestion() {
+    if (busy) return;
     if (questionIndex >= deck.length - 1 || lives <= 0) {
       if (sessionId !== null) {
+        setBusy(true); setGameError('');
         try {
           const { data } = await apiClient.post<{ score: number }>(`/game/sessions/${sessionId}/finish`);
           setScore(data.score);
         } catch {
           setGameError('The session result could not be saved. Please retry.');
           return;
-        }
+        } finally { setBusy(false); }
       }
       setFinished(true);
       return;
@@ -96,11 +104,11 @@ export function RoadRushPage() {
     setServerAnswer(null);
   }
 
-  function restart() { setVehicle(null); setQuestionIndex(0); setScore(0); setLives(3); setStreak(0); setSelectedAnswer(null); setServerAnswer(null); setFinished(false); setSessionId(null); setDeck(questions); setGameError(''); }
+  function restart() { setBusy(false); setVehicle(null); setQuestionIndex(0); setScore(0); setLives(3); setStreak(0); setSelectedAnswer(null); setServerAnswer(null); setFinished(false); setSessionId(null); setDeck(questions); setGameError(''); }
 
   return <MobileLayout navItems={gameNav}><main className="game-page">
     <header className="game-header"><Link to="/overview" className="game-back"><ArrowLeft /> First Gear</Link><span className="game-title-mark"><Gamepad2 /> ROAD RUSH</span><span className="game-score"><Trophy /> {score}</span></header>
     {gameError && <p className="game-disclaimer" role="alert">{gameError}</p>}
-    {!vehicle ? <section className="game-card panel"><span className="game-emblem"><Gamepad2 /></span><p className="eyebrow">LEARN THE ROAD, ONE SIGN AT A TIME</p><h1>Ready for Road Rush?</h1><p>Choose what you are learning to drive. Answer road-sign questions and build a safe-driving streak.</p><div className="game-choice-row"><button className="game-choice" type="button" onClick={() => void startGame('Car')}><CarFront />Car learner</button><button className="game-choice" type="button" onClick={() => void startGame('Two-wheeler')}><Bike />Two-wheeler</button></div><p className="game-disclaimer">Practice mode · Scores are saved to your learner account when signed in.</p></section> : finished ? <section className="game-card panel game-result"><span className="game-emblem"><Trophy /></span><p className="eyebrow">SESSION COMPLETE</p><h1>Nice driving, learner!</h1><div className="result-score">{score}<small>points</small></div><p>You completed {questionIndex + (selectedAnswer ? 1 : 0)} questions in {vehicle} practice. Keep reviewing the explanations to build safe habits.</p><button className="primary-button" type="button" onClick={restart}>Play again</button></section> : question && <section className="game-card panel game-question-card"><div className="game-progress-row"><span>Question {questionIndex + 1} of {deck.length}</span><span className="life-count">{'♥'.repeat(lives)}<i>{'♥'.repeat(3-lives)}</i></span></div><div className="progress-track"><span style={{ width: `${((questionIndex + 1) / deck.length) * 100}%` }} /></div><div className="question-sign">{question.sign}</div><h1>{question.prompt}</h1><div className="answer-grid">{question.answers.map((answer, index) => { const chosen = selectedAnswer === answer; const correct = serverAnswer ? index === serverAnswer.correct_index : answer === question.correct; return <button className={`answer-button${selectedAnswer && correct ? ' correct' : ''}${chosen && !didAnswerCorrectly ? ' wrong' : ''}`} key={answer} type="button" disabled={Boolean(selectedAnswer)} onClick={() => void chooseAnswer(answer, index)}>{answer}</button>; })}</div>{selectedAnswer && <div className={`answer-feedback ${didAnswerCorrectly ? 'good' : 'needs-review'}`}><strong>{didAnswerCorrectly ? 'Correct!' : 'Not quite.'}</strong><p>{serverAnswer?.explanation ?? question.explanation}</p><button className="primary-button" type="button" onClick={() => void nextQuestion()}>{questionIndex === deck.length - 1 || lives <= 0 ? 'See my result' : 'Next question'}</button></div>}<p className="game-disclaimer">{vehicle} practice · Scoring is recorded by the game service.</p></section>}
+    {!vehicle ? <section className="game-card panel"><span className="game-emblem"><Gamepad2 /></span><p className="eyebrow">LEARN THE ROAD, ONE SIGN AT A TIME</p><h1>Ready for Road Rush?</h1><p>Choose what you are learning to drive. Answer road-sign questions and build a safe-driving streak.</p><div className="game-choice-row"><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Car')}><CarFront />{busy ? 'Starting…' : 'Car learner'}</button><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Two-wheeler')}><Bike />{busy ? 'Starting…' : 'Two-wheeler'}</button></div><p className="game-disclaimer">Practice mode · Scores are saved to your learner account when signed in.</p></section> : finished ? <section className="game-card panel game-result"><span className="game-emblem"><Trophy /></span><p className="eyebrow">SESSION COMPLETE</p><h1>Nice driving, learner!</h1><div className="result-score">{score}<small>points</small></div><p>You completed {questionIndex + (selectedAnswer ? 1 : 0)} questions in {vehicle} practice. Keep reviewing the explanations to build safe habits.</p><button className="primary-button" type="button" onClick={restart}>Play again</button></section> : question && <section className="game-card panel game-question-card"><div className="game-progress-row"><span>Question {questionIndex + 1} of {deck.length}</span><span className="life-count">{'♥'.repeat(lives)}<i>{'♥'.repeat(3-lives)}</i></span></div><div className="progress-track"><span style={{ width: `${((questionIndex + 1) / deck.length) * 100}%` }} /></div><div className="question-sign">{question.sign}</div><h1>{question.prompt}</h1><div className="answer-grid">{question.answers.map((answer, index) => { const chosen = selectedAnswer === answer; const correct = serverAnswer ? index === serverAnswer.correct_index : answer === question.correct; return <button className={`answer-button${selectedAnswer && correct ? ' correct' : ''}${chosen && !didAnswerCorrectly ? ' wrong' : ''}`} key={answer} type="button" disabled={Boolean(selectedAnswer) || busy} onClick={() => void chooseAnswer(answer, index)}>{answer}</button>; })}</div>{selectedAnswer && <div className={`answer-feedback ${didAnswerCorrectly ? 'good' : 'needs-review'}`}><strong>{didAnswerCorrectly ? 'Correct!' : 'Not quite.'}</strong><p>{serverAnswer?.explanation ?? question.explanation}</p><button className="primary-button" type="button" disabled={busy} onClick={() => void nextQuestion()}>{busy ? 'Saving…' : questionIndex === deck.length - 1 || lives <= 0 ? 'See my result' : 'Next question'}</button></div>}<p className="game-disclaimer">{vehicle} practice · Scoring is recorded by the game service.</p></section>}
   </main></MobileLayout>;
 }

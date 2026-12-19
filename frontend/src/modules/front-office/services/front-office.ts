@@ -1,6 +1,6 @@
 import { apiClient, withMocks } from '@/shared/api/api-client';
 import type { Page } from '@/shared/types/common';
-import type { Enquiry, Invoice, Learner, PaymentMethod } from '../types';
+import type { Enquiry, FrontOfficeSummary, Invoice, Learner, LearnerDue, LearnerHistoryItem, PaymentMethod } from '../types';
 import { demoEnquiries, demoInvoices, demoLearners } from '../mocks/front-office';
 
 type CourseApi = { id: number; code: string; name: string; price: string; lesson_count: number | null };
@@ -17,6 +17,80 @@ type InvoiceApi = {
 };
 
 const amount = (value: string | number | undefined) => Number(value ?? 0);
+
+export async function getFrontOfficeSummary(): Promise<FrontOfficeSummary> {
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{
+      enquiries_this_month: number;
+      trials_this_week: number;
+      outstanding_total: string;
+      learners_with_dues: number;
+      collected_this_month: string;
+      recent_enquiries: { id: number; full_name: string; phone: string; course: string | null; source: string; status: Enquiry['status']; created_at: string; trial_at: string | null }[];
+    }>('/front-office/summary');
+    return {
+      enquiriesThisMonth: data.enquiries_this_month,
+      trialsThisWeek: data.trials_this_week,
+      outstandingTotal: amount(data.outstanding_total),
+      learnersWithDues: data.learners_with_dues,
+      collectedThisMonth: amount(data.collected_this_month),
+      recentEnquiries: data.recent_enquiries.map((row) => ({
+        id: row.id, fullName: row.full_name, phone: row.phone, course: row.course ?? 'Course to be selected',
+        source: sourceFromApi[row.source] ?? 'Phone call', status: row.status, createdAt: row.created_at,
+        trialAt: row.trial_at ?? undefined,
+      })),
+    };
+  }
+  const openInvoices = invoices.filter((invoice) => invoice.status !== 'void' && invoice.total > invoice.paid);
+  const recent = [...enquiries].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
+  return {
+    enquiriesThisMonth: enquiries.length,
+    trialsThisWeek: enquiries.filter((item) => item.status === 'trial_scheduled').length,
+    outstandingTotal: openInvoices.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+    learnersWithDues: new Set(openInvoices.filter((invoice) => invoice.total > invoice.paid).map((invoice) => invoice.learnerId)).size,
+    collectedThisMonth: invoices.reduce((sum, invoice) => sum + invoice.paid, 0),
+    recentEnquiries: recent,
+  };
+}
+
+export async function getLearnerHistory(id: number): Promise<LearnerHistoryItem[]> {
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{ items: { kind: string; title: string; detail: string | null; occurred_at: string }[] }>(`/learners/${id}/history`);
+    return data.items.map((item) => ({ ...item, occurredAt: item.occurred_at }));
+  }
+  return [];
+}
+
+export async function listDues(): Promise<Page<LearnerDue>> {
+  if (!withMocks()) {
+    type ApiPage = { items: { learner_id: number; full_name: string; phone: string; due: string; oldest_invoice_date: string }[]; total: number };
+    const { data: first } = await apiClient.get<ApiPage>('/dues', { params: { limit: 50, offset: 0 } });
+    const pages = await Promise.all(Array.from({ length: Math.ceil(first.total / 50) - 1 }, (_, index) => apiClient.get<ApiPage>('/dues', { params: { limit: 50, offset: (index + 1) * 50 } })));
+    const rows = [...first.items, ...pages.flatMap((page) => page.data.items)];
+    return { total: first.total, items: rows.map((row) => ({ learnerId: row.learner_id, fullName: row.full_name, phone: row.phone, due: amount(row.due), oldestInvoiceDate: row.oldest_invoice_date })) };
+  }
+  const dueByLearner = new Map<number, LearnerDue>();
+  for (const invoice of invoices) {
+    if (invoice.status === 'void' || invoice.total <= invoice.paid) continue;
+    const learner = learners.find((item) => item.id === invoice.learnerId);
+    if (!learner) continue;
+    const row = dueByLearner.get(learner.id) ?? { learnerId: learner.id, fullName: learner.fullName, phone: learner.phone, due: 0, oldestInvoiceDate: invoice.issuedAt };
+    row.due += invoice.total - invoice.paid;
+    if (Date.parse(invoice.issuedAt) < Date.parse(row.oldestInvoiceDate)) row.oldestInvoiceDate = invoice.issuedAt;
+    dueByLearner.set(learner.id, row);
+  }
+  const items = [...dueByLearner.values()].sort((a, b) => Date.parse(a.oldestInvoiceDate) - Date.parse(b.oldestInvoiceDate));
+  return { items, total: items.length };
+}
+
+export async function createParentLink(id: number): Promise<{ path: string }> {
+  if (!withMocks()) {
+    const { data } = await apiClient.post<{ path: string }>(`/learners/${id}/parent-link`);
+    return data;
+  }
+  if (!learners.some((learner) => learner.id === id)) throw new Error('Learner was not found.');
+  return { path: `/p/demo-parent-${id}` };
+}
 
 function mapApiLearner(row: LearnerApi): Learner {
   return {
@@ -130,9 +204,12 @@ export async function getLearner(id: number): Promise<Learner> {
 
 export async function listInvoices(): Promise<Page<Invoice>> {
   if (!withMocks()) {
-    const { data } = await apiClient.get<{ items: InvoiceApi[]; total: number }>('/invoices');
+    type InvoicePageApi = { items: InvoiceApi[]; total: number };
+    const { data: first } = await apiClient.get<InvoicePageApi>('/invoices', { params: { limit: 50, offset: 0 } });
+    const pages = await Promise.all(Array.from({ length: Math.ceil(first.total / 50) - 1 }, (_, index) => apiClient.get<InvoicePageApi>('/invoices', { params: { limit: 50, offset: (index + 1) * 50 } })));
+    const page = { items: [...first.items, ...pages.flatMap((result) => result.data.items)], total: first.total };
     const learnersById = new Map((await listLearners()).items.map((learner) => [learner.id, learner.fullName]));
-    return { items: await Promise.all(data.items.map((row) => mapApiInvoice(row, learnersById.get(row.learner_id)))), total: data.total };
+    return { items: await Promise.all(page.items.map((row) => mapApiInvoice(row, learnersById.get(row.learner_id)))), total: page.total };
   }
   return { items: invoices, total: invoices.length };
 }
@@ -167,15 +244,16 @@ export function listMockInvoices() { return invoices; }
 export async function getParentView(token: string): Promise<import('../types').ParentSummary> {
   if (!withMocks()) {
     const { data } = await apiClient.get<{
-      learner: { full_name: string; course: string | null };
+      learner: { full_name: string; course: string | null; next_lesson: string | null };
       balance: { total: number; consumed: number; booked: number; remaining: number };
       due: string;
-      progress: { skill: string; rating: number; lesson_date: string | null }[];
+      progress: { skill: string; rating: number; lesson_date: string | null; remarks: string | null }[];
       invoices: { id: number; invoice_no: string; issue_date: string; total_amount: string; amount_paid: string; status: string }[];
     }>(`/parent/${token}`);
     const learner: Learner = {
       id: 0, fullName: data.learner.full_name, phone: '', email: '', course: data.learner.course ?? 'Course details unavailable', status: 'active',
       lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total, balanceDue: amount(data.due),
+      nextLesson: data.learner.next_lesson ?? undefined,
     };
     return {
       learner,
@@ -184,11 +262,12 @@ export async function getParentView(token: string): Promise<import('../types').P
         issuedAt: invoice.issue_date, courseFee: 0, cgst: 0, sgst: 0, governmentFee: 0,
         total: amount(invoice.total_amount), paid: amount(invoice.amount_paid), status: invoice.status as Invoice['status'],
       })),
-      recentProgress: data.progress.map((item) => ({ title: item.skill, note: `Instructor rating: ${item.rating}/5`, date: item.lesson_date ?? '' })),
+      recentProgress: data.progress.map((item) => ({ title: item.skill, note: [item.remarks, `Instructor rating: ${item.rating}/5`].filter(Boolean).join(' · '), date: item.lesson_date ?? '' })),
     };
   }
-  if (token !== 'demo-parent') throw new Error('This parent link is invalid or has expired.');
-  const learner = learners[0];
+  const id = token === 'demo-parent' ? learners[0]?.id : Number(token.replace('demo-parent-', ''));
+  const learner = learners.find((item) => item.id === id);
+  if (!learner) throw new Error('This parent link is invalid or has expired.');
   return {
     learner,
     invoices: invoices.filter((invoice) => invoice.learnerId === learner.id),

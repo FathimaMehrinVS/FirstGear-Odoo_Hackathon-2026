@@ -81,12 +81,14 @@ class LearnerHistoryOut(BaseModel):
 class ParentLearnerOut(BaseModel):
     full_name: str
     course: str | None = None
+    next_lesson: datetime | None = None
 
 
 class ParentProgressOut(BaseModel):
     skill: str
     rating: int
     lesson_date: date | None = None
+    remarks: str | None = None
 
 
 class ParentInvoiceOut(BaseModel):

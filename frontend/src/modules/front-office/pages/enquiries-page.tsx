@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Plus, Search, UserRoundPlus } from 'lucide-react';
 import { bookTrial, convertEnquiry, createEnquiry, listEnquiries, updateEnquiryStatus } from '../services/front-office';
@@ -18,30 +18,32 @@ const courses = ['Car Learner Course', 'Car + Licence Course', 'Two-Wheeler Cour
 
 export function EnquiriesPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [trialEnquiry, setTrialEnquiry] = useState<Enquiry | null>(null);
   const queryClient = useQueryClient();
   const { report } = useApiError();
-  const query = useQuery({ queryKey: ['enquiries', search], queryFn: () => listEnquiries(search) });
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300); return () => window.clearTimeout(timer); }, [search]);
+  const query = useQuery({ queryKey: ['enquiries', debouncedSearch], queryFn: () => listEnquiries(debouncedSearch) });
   const createMutation = useMutation({
     mutationFn: createEnquiry,
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
     onError: report,
   });
   const trialMutation = useMutation({
     mutationFn: ({ id, trialAt, pickupAddress, dateOfBirth }: { id: number; trialAt: string; pickupAddress: string; dateOfBirth?: string }) => bookTrial(id, trialAt, pickupAddress, dateOfBirth),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
     onError: report,
   });
   const convertMutation = useMutation({
     mutationFn: convertEnquiry,
-    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
+    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
     onError: report,
   });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Enquiry['status'] }) => updateEnquiryStatus(id, status),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); },
     onError: report,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter((item) => statusFilter === 'all' || item.status === statusFilter), [query.data, statusFilter]);
