@@ -148,6 +148,9 @@ def record_payment(db: Session, invoice_id: int, body: PaymentCreate, idempotenc
     invoice.amount_paid += amount
     invoice.status = "paid" if invoice.amount_paid == invoice.total_amount else "partially_paid"
     try:
+        from app.modules.notifications.service import notify_learner
+        db.flush()
+        notify_learner(db, invoice.learner_id, payment.id, "payment_received", invoice.id)
         db.commit()
         db.refresh(payment)
         db.refresh(invoice)

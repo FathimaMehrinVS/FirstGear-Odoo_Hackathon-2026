@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.deps import require_roles
 from .models import Vehicle, normalize_plate
+from .recovery import change_availability
 from .service import check_unassigned, find_free_vehicles, get_vehicle
 
 router = APIRouter(prefix="/vehicles", tags=["Vehicles"])
@@ -126,7 +127,9 @@ def edit(vehicle_id: int, body: VehicleEdit, actor=staff, db=Depends(get_db)):
     vehicle = get_vehicle(db, vehicle_id, lock=True)
     if body.status == "retired" or (body.vehicle_type and body.vehicle_type != vehicle.vehicle_type):
         check_unassigned(db, vehicle_id)
-    for key, value in body.model_dump(exclude_unset=True).items():
+    if body.status:
+        change_availability(db, vehicle, body.status)
+    for key, value in body.model_dump(exclude_unset=True, exclude={"status"}).items():
         setattr(vehicle, key, value)
     db.commit()
     return vehicle
@@ -137,7 +140,7 @@ def change_status(vehicle_id: int, body: StatusChange, actor=staff, db=Depends(g
     vehicle = get_vehicle(db, vehicle_id, lock=True)
     if body.status == "retired":
         check_unassigned(db, vehicle_id)
-    vehicle.status = body.status
+    change_availability(db, vehicle, body.status)
     db.commit()
     return vehicle
 
