@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -43,7 +45,7 @@ def records(db, learners, actor):
         .where(Lesson.learner_id.in_(ids), Lesson.status == "scheduled", Lesson.starts_at > func.now())
         .group_by(Lesson.learner_id)
     ):
-        rows[lid].next_lesson = upcoming
+        rows[lid].next_lesson = upcoming if upcoming.tzinfo else upcoming.replace(tzinfo=timezone.utc)
     if actor.role in ("owner", "staff", "learner"):
         dues = dict(db.execute(
             select(Invoice.learner_id, func.sum(Invoice.total_amount - Invoice.amount_paid))
@@ -148,16 +150,16 @@ def get_parent_view(db: Session, token: str) -> dict:
     learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.id == lid, Learner.deleted_at.is_(None)))
     if learner is None:
         raise _error(404, "NOT_FOUND", "This parent link is invalid or has expired.")
-    course = learner.enrollments[-1].course.name if learner.enrollments else None
-    balance = {"total": sum((enrollment.lessons_total or 0) for enrollment in learner.enrollments), "consumed": 0, "booked": 0, "remaining": 0}
+    summary = records(db, [learner], SimpleNamespace(role="parent"))[0]
+    course = summary.course
+    balance = {"total": summary.lessons_total, "completed": summary.lessons_completed,
+               "consumed": 0, "booked": 0}
+    from app.modules.scheduling.service import balance as credit_usage
     for enrollment in learner.enrollments:
-        try:
-            from app.modules.enrollment.service import get_lesson_balance
-            item = get_lesson_balance(db, enrollment.id)
-            balance["consumed"] += item.consumed
-            balance["booked"] += item.booked
-        except (ImportError, AttributeError):
-            pass
+        if enrollment.status != "cancelled":
+            usage = credit_usage(db, enrollment)
+            balance["consumed"] += usage["consumed"]
+            balance["booked"] += usage["booked"]
     balance["remaining"] = max(0, balance["total"] - balance["consumed"] - balance["booked"])
     licence = None
     try:
@@ -165,17 +167,7 @@ def get_parent_view(db: Session, token: str) -> dict:
         licence = get_licence_summary(db, learner.id)
     except (ImportError, AttributeError):
         pass
-    next_lesson = None
-    try:
-        from app.modules.scheduling.models import Lesson
-        next_lesson = db.scalar(
-            select(Lesson.starts_at).where(
-                Lesson.learner_id == learner.id, Lesson.status == "scheduled",
-                Lesson.starts_at > func.now(),
-            ).order_by(Lesson.starts_at).limit(1)
-        )
-    except ImportError:
-        pass
+    next_lesson = summary.next_lesson
     progress = [dict(skill=row["name"], rating=row["rating"], lesson_date=row["date"].astimezone(LOCAL).date())
                 for row in get_progress(db, SimpleNamespace(role="parent"), learner.id)]
     return {"learner": {"full_name": learner.full_name, "course": course, "next_lesson": next_lesson},
@@ -188,5 +180,7 @@ def get_parent_link(db: Session, learner_id: int) -> dict:
     from app.modules.auth.models import AccessGrant
     token = issue(db, f"parent:{learner_id}")
     expiry = db.scalar(select(AccessGrant.expires_at).where(AccessGrant.subject == f"parent:{learner_id}"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
     db.commit()
     return {"learner_id": learner_id, "token": token, "path": f"/p/{token}", "expires_at": expiry}

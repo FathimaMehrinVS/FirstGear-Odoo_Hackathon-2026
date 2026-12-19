@@ -123,3 +123,6 @@ PATCH /v1/auth/me changes the account display name and phone only. POST /v1/auth
 ## 2026-12-19 — connect account menus and notification inbox across roles
 
 The staff sidebar opens account settings. All four dashboard headers now offer a profile dropdown, password changes, sign out and a bell. The inbox pages through GET /v1/notifications and PATCHes /v1/notifications/{id}/read. Owner recovery codes stay in a temporary dialog. Forgot password on the login form accepts a code. Road Rush links back to My training. npm run build passed. Live browser role journeys still need visual testing.
+## 2026-12-19 — restore overview queries and normalize parent expiry
+
+A browser run with temporary SQLite accounts caught an invalid SQLAlchemy in__ call on overview and a naive UTC timestamp causing an early countdown. Corrected the invoice query, returned timezone-aware expiry and counted completed lessons separately from used credits. Added a regression test covering dashboard routes for all roles. Seven focused tests and TypeScript passed.

@@ -166,13 +166,13 @@ export async function recordPayment(id: number, amount: number, method: PaymentM
 export async function getParentView(token: string): Promise<import('../types').ParentSummary> {
   const { data } = await apiClient.get<{
     learner: { full_name: string; course: string | null; next_lesson: string | null };
-    balance: { total: number; consumed: number; booked: number; remaining: number };
+    balance: { total: number; completed: number; consumed: number; booked: number; remaining: number };
     licence?: { stage?: string };
     progress: { skill: string; rating: number; lesson_date: string | null; remarks: string | null }[];
   }>(`/parent/${token}`);
   const learner: Learner = {
     id: 0, fullName: data.learner.full_name, phone: '', email: '', course: data.learner.course ?? 'Course details unavailable', status: 'active',
-    lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total,
+    lessonsCompleted: data.balance.completed, lessonsTotal: data.balance.total,
     nextLesson: data.learner.next_lesson ?? undefined,
   };
   return {

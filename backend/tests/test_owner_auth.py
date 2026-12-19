@@ -56,7 +56,7 @@ def test_parent_links(client, db, make_learner, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "parent_links_enabled", True)
     assert client.get("/v1/parent-sharing", headers=h).json() == {"enabled": True}
     first = client.post(url, headers=h).json()
-    assert first["expires_at"]
+    assert datetime.fromisoformat(first["expires_at"].replace("Z", "+00:00")).tzinfo is not None
     token = client.post(url, headers=h).json()["token"]
     assert client.get("/v1/parent/" + first["token"]).status_code == 404
     path = "/v1/parent/"+token
