@@ -85,3 +85,5 @@ def test_scheduling_uses_migrated_fleet(fleet):
         starts_at=start, ends_at=end, lesson_type="course",
     ))
     assert available("car") == []
+    assert available("car", exclude=1) == [car.id]
+    assert available("car", at=end) == [car.id]
