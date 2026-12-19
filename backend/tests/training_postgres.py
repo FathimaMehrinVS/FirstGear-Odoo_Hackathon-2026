@@ -1,7 +1,7 @@
 """Run with python -m tests.training_postgres on a disposable local cluster only."""
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from secrets import token_hex
 from threading import Barrier
 
@@ -118,6 +118,38 @@ def run():
                 assert rejected.value.orig.diag.constraint_name == f"ex_{resource}_overlap"
             db.commit()
         print(expected, "200/409, one winner, adjacent accepted, exclusions enforced")
+
+    # Race the shared replacement path for one lesson affected by a breakdown and leave.
+    at = start + timedelta(days=5)
+    with Session(local) as db:
+        learner_id = db.scalar(select(Enrollment.learner_id).where(Enrollment.id == enrollments[0]))
+        lesson = Lesson(learner_id=learner_id, enrollment_id=enrollments[0],
+                        instructor_id=teachers[0], vehicle_id=cars[0], lesson_type="course",
+                        starts_at=at, ends_at=at + timedelta(minutes=45), created_by=staff.id)
+        db.add(lesson)
+        db.commit()
+        lesson_id, teacher_id, vehicle_id = lesson.id, teachers[0], cars[0]
+    barrier = Barrier(2)
+
+    def recover(action):
+        with TestClient(app) as client:
+            barrier.wait(timeout=10)
+            if action == "absence":
+                return client.post(f"/v1/instructors/{teacher_id}/absences",
+                    headers={"Authorization": "Bearer " + token},
+                    json={"starts_at": at.isoformat(),
+                          "ends_at": (at + timedelta(minutes=45)).isoformat(), "reason": "Race check"})
+            return client.patch(f"/v1/vehicles/{vehicle_id}/status",
+                headers={"Authorization": "Bearer " + token}, json={"status": "breakdown"})
+
+    with ThreadPoolExecutor(2) as pool:
+        recovery_responses = list(pool.map(recover, ("absence", "breakdown")))
+    assert all(response.status_code == 200 for response in recovery_responses), [r.text for r in recovery_responses]
+    with Session(local) as db:
+        recovered = db.get(Lesson, lesson_id)
+        assert recovered.status == "scheduled" and not recovered.needs_attention
+        assert recovered.instructor_id != teacher_id and recovered.vehicle_id != vehicle_id
+    print("concurrent absence/breakdown recovery: one safe replacement, no unresolved lesson")
     local.dispose()
 
 
