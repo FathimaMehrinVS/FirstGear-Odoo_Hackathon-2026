@@ -70,6 +70,31 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 7. First test collection found the seed scripts are executed from backend/scripts rather than imported as app.scripts. Adjusted imports to that established layout. All 39 backend tests now pass with the existing Starlette warning.
 8. Connected to the database configured in .env without printing its URL or credentials. Applied Alembic migrations to head. Verified revision 0004_shared_schema, all 13 checked M1/M2/M3 tables, invoice_no_seq and the three lesson exclusion constraints.
 
+## Landing page removal
+
+1. Removed the landing page component, styles, image asset and root route at the user's request.
+
+## Seed runner import fix
+
+1. Reproduced the reported `ModuleNotFoundError` from `python -m scripts.seed`. Sibling scripts were imported as top-level modules.
+2. Changed imports to `scripts.seed_*`, which works when the runner is launched as a module from backend.
+3. Verified the runner imports without connecting to the database and the fleet seed test passes. Did not execute seeding against Supabase.
+
+## P0.1 – Secure enquiry edits
+
+1. Limited PATCH schema to declared contact, follow-up and lost fields and reject unexpected keys.
+2. Restricted direct status updates to contacted and lost. Trial scheduling and instructor completion remain responsible for their own transitions. Lost requires a non-blank reason.
+3. Removed the staff "Mark done" action from the enquiry page. It now shows that a scheduled trial is awaiting the instructor outcome.
+4. Added CRM update tests for valid edits, forbidden transitions, lost reason validation and extra fields. Focused CRM and training integration tests passed (12). Frontend production build passed.
+
+## Safe main sync
+
+1. Fetched the latest `origin/main` without changing the worktree. It contained 27 incoming commits; local `main` had one local commit.
+2. Created recovery branch `backup/main-before-safe-pull` at the pre-sync local `main` commit.
+3. Prepared a no-commit merge of `origin/main` into `main`. Resolved the seed runner conflict by retaining the incoming package-based imports and guarded role-seeding implementation, which also fixes module execution imports.
+4. Finalized the staged integration as merge commit `1900541` after the user asked to resolve the non-fast-forward push rejection. Kept the local enquiry-security commit and all 27 fetched `origin/main` commits.
+5. Pushed `main` successfully to `origin` and verified that local `HEAD` matches `origin/main` with a clean worktree. No tests were run during this Git synchronization.
+
 ## Step 2c – Five local commits
 
 1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.
