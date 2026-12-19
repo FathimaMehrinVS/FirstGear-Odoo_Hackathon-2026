@@ -80,3 +80,8 @@ def test_scheduling_uses_migrated_fleet(fleet):
 
     assert available("car") == [car.id]
     assert available("scooter") == [scooter.id]
+    fleet.execute(Lesson.__table__.insert().values(
+        id=1, vehicle_id=car.id, instructor_id=1, learner_id=1,
+        starts_at=start, ends_at=end, lesson_type="course",
+    ))
+    assert available("car") == []
