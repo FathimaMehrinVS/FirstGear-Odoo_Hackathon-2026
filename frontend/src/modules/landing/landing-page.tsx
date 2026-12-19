@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUpRight, Bike, CalendarDays, CarFront, ChartNoAxesColumnIncreasing, Check, Coins, FileText, Menu, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
 import './landing.css';
+import './landing-depth.css';
 
 const features = [
   { icon: CalendarDays, title: 'Smart scheduling', copy: 'Lessons that fit real life. Find a slot, book it, and get back to your day.' },
