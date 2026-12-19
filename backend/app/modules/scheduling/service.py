@@ -135,6 +135,34 @@ def book_lesson(db, actor, req, idempotency_key, lesson_type=None):
     return row
 
 
+
+def book_trial(db, actor, learner, course, starts_at, idempotency_key, pickup_address=None):
+    """Reserve a prospect trial using the same resource validation as paid lessons."""
+    from types import SimpleNamespace
+    existing = db.scalar(select(Lesson).where(Lesson.idempotency_key == idempotency_key))
+    if existing:
+        if existing.learner_id == learner.id and existing.lesson_type == "trial" and utc(existing.starts_at) == utc(starts_at):
+            return existing
+        raise Conflict("IDEMPOTENCY_CONFLICT", "Key already used")
+    context = SimpleNamespace(learner_id=learner.id, vehicle_type=course.vehicle_type,
+                              lesson_minutes=min(course.lesson_minutes, 30),
+                              prefers_female_instructor=learner.prefers_female_instructor)
+    start = utc(starts_at)
+    end = start + MINUTE * context.lesson_minutes
+    teachers, vehicles, busy = choices(resources(db, start, end), context, start, end)
+    require(not busy, "LEARNER_BUSY", "Learner busy", 409)
+    require(teachers and vehicles, "NO_TRIAL_SLOT", "No instructor and vehicle are available for this trial time", 409)
+    request = SimpleNamespace(starts_at=start, instructor_id=teachers[0], vehicle_id=vehicles[0])
+    start, end = validate(db, context, request)
+    row = Lesson(learner_id=learner.id, enrollment_id=None, instructor_id=request.instructor_id,
+                 vehicle_id=request.vehicle_id, starts_at=start, ends_at=end, lesson_type="trial",
+                 created_by=actor.id, idempotency_key=idempotency_key,
+                 is_pickup=bool(pickup_address), pickup_address=pickup_address)
+    db.add(row)
+    db.flush()
+    return row
+
+
 def view(row):
     return {**{field: getattr(row, field) for field in (
         "id", "enrollment_id", "learner_id", "instructor_id", "vehicle_id",

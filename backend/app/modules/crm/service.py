@@ -98,21 +98,25 @@ def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None) -> 
     enquiry.learner_id = learner.id
     enquiry.wants_trial = True
     enquiry.status = "trial_scheduled"
+    if enquiry.course_id is None:
+        raise _error(422, "VALIDATION_ERROR", "Choose a course before booking a trial.")
+    course = get_course(db, enquiry.course_id)
+    if body.date_of_birth is not None:
+        learner.date_of_birth = body.date_of_birth
+    learner.prefers_female_instructor = body.prefers_female_instructor
+    learner.pickup_address = body.pickup_address or enquiry.pickup_address
+    if course.vehicle_type == "car":
+        if learner.date_of_birth is None:
+            raise _error(422, "VALIDATION_ERROR", "Date of birth is required for a car trial.")
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        born = learner.date_of_birth
+        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        if age < course.min_age:
+            raise _error(422, "UNDER_AGE", f"This trial requires age {course.min_age} or older.")
+    from app.modules.scheduling.service import book_trial as schedule_trial
     try:
-        from app.modules.scheduling.schemas import LessonCreate
-        from app.modules.scheduling.service import book_lesson
-    except ImportError as exc:
-        db.rollback()
-        raise _error(503, "SCHEDULING_UNAVAILABLE", "Trial booking is waiting for the Training Operations module.") from exc
-    payload = {
-        "learner_id": learner.id, "enrollment_id": None, "starts_at": body.starts_at,
-        "instructor_id": None, "vehicle_id": None,
-        "is_pickup": bool(body.pickup_address or enquiry.pickup_address),
-        "pickup_address": body.pickup_address or enquiry.pickup_address,
-        "prefers_female_instructor": body.prefers_female_instructor,
-    }
-    try:
-        lesson = book_lesson(db, actor, LessonCreate(**payload), f"trial-enquiry-{enquiry.id}", lesson_type="trial")
+        lesson = schedule_trial(db, actor, learner, course, body.starts_at,
+                                f"trial-enquiry-{enquiry.id}", learner.pickup_address)
         db.commit()
         db.refresh(enquiry)
     except Exception:

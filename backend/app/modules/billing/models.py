@@ -10,7 +10,7 @@ from app.core.db import Base
 if TYPE_CHECKING:
     from app.modules.learners.models import Learner
 
-invoice_no_seq = Sequence("invoice_no_seq")
+invoice_no_seq = Sequence("invoice_no_seq", metadata=Base.metadata)
 
 
 class Invoice(Base):

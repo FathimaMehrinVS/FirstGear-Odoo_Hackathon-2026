@@ -7,9 +7,10 @@ from starlette.exceptions import HTTPException
 
 
 class AppError(Exception):
-    def __init__(self, status, code, message):
+    def __init__(self, status, code, message, details=None):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
+        self.details = details
 
 
 class NotFound(AppError):
@@ -37,7 +38,8 @@ def register_handlers(app):
     async def respond(request, exc):
         return JSONResponse(
             {"status": exc.status, "code": exc.code, "message": exc.message,
-             "timestamp": datetime.now(timezone.utc).isoformat()},
+             "timestamp": datetime.now(timezone.utc).isoformat(),
+             **({"details": exc.details} if exc.details is not None else {})},
             status_code=exc.status,
             headers={"WWW-Authenticate": "Bearer"} if exc.status == 401 else None,
         )

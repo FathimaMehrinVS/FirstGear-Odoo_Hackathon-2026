@@ -90,6 +90,7 @@ class ParentProgressOut(BaseModel):
 
 
 class ParentInvoiceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     invoice_no: str
     issue_date: date
