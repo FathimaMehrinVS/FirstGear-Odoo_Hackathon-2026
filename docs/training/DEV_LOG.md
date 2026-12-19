@@ -1,0 +1,46 @@
+# M2 development journal
+
+All entries below are from 19 December 2026. Paths are relative to backend/app unless specified. See [API examples](API_REFERENCE.md) for requests and [verification](TESTING.md) for test boundaries.
+
+## Shared foundation
+
+1. **e7434c8 — Runtime.** main.py discovers module routers so a teammate can add a module without editing a central list. core/config.py and db.py load settings and provide a SQLAlchemy session per request. core/common.py, errors.py and logging.py provide timestamps, paging, uniform errors and request identifiers. backend/requirements.txt lists dependencies. The first health test failed because SQLite connections are thread-bound. The test permits its connection to be used by the API worker. One test passed.
+2. **49a2855 — Authentication.** modules/auth, core/security.py and core/deps.py separate password verification, token signing and access checks. A JWT carries an account ID. Reloading that account on every request lets disabled users lose access even before the token expires. The test client initially saw an empty SQLite database on a separate connection. StaticPool shares the fixture connection. Five tests passed across the runtime and four roles.
+3. **0181f0a — Environment discovery.** Launching inside backend missed the root settings file. core/config.py now derives both file paths from the module location. Added the five training guides. Initial DNS resolution failed, then the Supabase pooler responded to a read-only health query. Five tests passed.
+
+## Training records
+
+4. **f054150 — Instructor profiles.** modules/instructors/{models,router,service}.py separates the login account from pay, shift and teaching qualifications. The roster omits pay. The shift check converts both timestamps to school time so a lesson starting before 13:00 cannot run past the morning boundary. Seven tests passed.
+5. **2747f29 — Booking.** modules/scheduling/{models,router,service}.py and backend/tests/test_scheduling.py introduced availability, resource checks, retry keys and billing calls. The grid is a snapshot. Checking it again when booking prevents a stale screen from being treated as a reservation. PostgreSQL exclusions provide the final guard once migrated. Fourteen tests passed with simulated charges.
+
+```mermaid
+flowchart TD
+    A[Lock active enrollment] --> B{Key already used?}
+    B -->|Same request| C[Return existing lesson]
+    B -->|Different request| D[409 conflict]
+    B -->|New| E[Check shift and resources]
+    E --> F[Flush lesson]
+    F --> G{Extra or refresher?}
+    G -->|Yes| H[Call M1 billing]
+    G -->|No| I[Commit]
+    H --> I
+    H -->|Exception| J[Rollback]
+```
+
+6. **68132fd — Changes.** Scheduling derives remaining credit from purchased, scheduled and consumed lessons. This avoids two sources of truth. Late cancellation uses credit but releases the time slot. A version check prevents a stale form from overwriting a newer edit. Blocking moves inside three hours is a provisional decision to prevent bypassing cancellation rules. Eighteen tests passed, including both sides of the cutoff.
+7. **63010a4 — Outcomes.** Scheduling added Skill and LessonSkillRating. Each skill appears at most once per lesson. Progress walks completed lessons in time order, retaining each skill's latest score and change. The assigned instructor can record a no-show instead. Nineteen tests passed.
+8. **07db1b8 — Absences.** The scheduling service filters unavailable instructors, prioritizes preferences, locks a candidate and rechecks availability. If there is no substitute it preserves the booking and flags it. Added completed-hours and vehicle-use helpers. Twenty tests passed. Report integration remains unverified.
+
+## Browser and training help
+
+9. **9f46a3e — Browser session.** frontend/src/shared/auth provides AuthProvider, LoginPage and RequireRole. After login the browser requests the current profile to select a landing page. Keeping the token in memory requires a fresh login on reload. Query cache clearing avoids reusing another account's data.
+10. **cf1d1b8 — Screens.** frontend/src/modules/training contains Training.tsx, routes.tsx, nav.ts and training.css. The booking form works from returned slots. Mutations invalidate cached data so balances, progress and lists reload. The isolated type check passed. The shared shell is pending.
+11. **dc3b05e — Training help.** modules/assistant/router.py and AssistantWidget.tsx provide deterministic answers with source labels. IDs in a message cannot override the authenticated learner. Twenty-one tests passed including isolation and input length. No model inference is implemented.
+12. **0b6ded8 — Mobile compatibility.** Training.tsx used randomUUID during rendering. Some phone browsers omit that function on a local HTTP origin, preventing even the dashboard from opening. getRandomValues now supplies a 16-byte booking key. Strict type checking and a 1,000-key smoke test passed. A physical phone test remains pending.
+
+## Handoff
+
+The final documentation review reconciled all five guides with the code. Live database connectivity was confirmed but required tables were not visible. The branch still needs M1's records, billing and UI shell and M3's migration and fleet integration. Check [the handoff order](INTEGRATION.md) before running the complete demonstration. Future changes should record the decision, affected files, tests and remaining gaps alongside the implementation.
+## 2026-12-19 • Local UI preview
+
+An absent frontend/package.json prevented npm startup. A temporary React and Vite wrapper mounts the existing M2 auth and training components, with a separate instructor API panel. Only documentation is tracked. The initial roster-to-learner shortcut returned to login during role changes. Navigating through login before switching fixed the preview wrapper. Rechecked the switch and verified the assistant's remaining count matched the staff screen. See README for local startup and TESTING for coverage.
