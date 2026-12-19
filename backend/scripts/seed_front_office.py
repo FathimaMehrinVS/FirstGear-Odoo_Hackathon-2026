@@ -75,7 +75,7 @@ def seed_history(db: Session | None = None) -> None:
             if course and learner.status == "active":
                 enrollment = session.scalar(select(Enrollment).where(Enrollment.learner_id == learner.id, Enrollment.course_id == course.id, Enrollment.status == "active"))
                 if enrollment is None:
-                    enrollment = enroll(session, learner.id, course.id, commit=False)
+                    enrollment = enroll(session, learner.id, course.id, commit=False, provision_account=False)
                 invoice = session.scalar(select(Invoice).where(Invoice.enrollment_id == enrollment.id).order_by(Invoice.id.desc()))
                 if invoice is None:
                     invoice = create_course_invoice(session, learner, enrollment, course, commit=False)

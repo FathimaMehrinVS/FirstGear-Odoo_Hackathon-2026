@@ -69,6 +69,8 @@ def get_learner_history(db: Session, learner_id: int, actor=None) -> dict:
     enquiries = db.scalars(select(Enquiry).where(Enquiry.learner_id == learner_id).order_by(Enquiry.created_at)).all()
     for enquiry in enquiries:
         items.append({"kind": "enquiry", "title": f"Enquiry {enquiry.status.replace('_', ' ')}", "detail": enquiry.notes, "occurred_at": enquiry.updated_at})
+    if getattr(actor, "role", None) == "instructor":
+        return {"learner_id": learner_id, "items": items[:1]}
     invoices = db.scalars(select(Invoice).options(selectinload(Invoice.payments)).where(Invoice.learner_id == learner_id).order_by(Invoice.issue_date)).all()
     for invoice in invoices:
         items.append({"kind": "invoice", "title": f"Invoice {invoice.invoice_no}", "detail": f"Total {invoice.total_amount:.2f}", "occurred_at": invoice.created_at})
@@ -79,7 +81,13 @@ def get_learner_history(db: Session, learner_id: int, actor=None) -> dict:
 
 
 def get_parent_view(db: Session, token: str) -> dict:
-    learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.parent_access_token == token, Learner.deleted_at.is_(None)))
+    from app.modules.auth.grants import resolve
+    from app.modules.scheduling.service import get_progress, LOCAL
+    from types import SimpleNamespace
+    if len(token) != 43:
+        raise _error(404, "NOT_FOUND", "Invalid link")
+    lid = resolve(db, token, "parent")
+    learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.id == lid, Learner.deleted_at.is_(None)))
     if learner is None:
         raise _error(404, "NOT_FOUND", "This parent link is invalid or has expired.")
     due = db.scalar(select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0)).where(Invoice.learner_id == learner.id, Invoice.status != "void")) or 0
@@ -101,14 +109,14 @@ def get_parent_view(db: Session, token: str) -> dict:
         licence = get_licence_summary(db, learner.id)
     except (ImportError, AttributeError):
         pass
-    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": [], "licence": licence, "due": str(due), "invoices": invoices}
+    progress = [dict(skill=row["name"], rating=row["rating"], lesson_date=row["date"].astimezone(LOCAL).date())
+                for row in get_progress(db, SimpleNamespace(role="parent"), learner.id)]
+    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": progress, "licence": licence, "due": str(due), "invoices": invoices}
 
 
 def get_parent_link(db: Session, learner_id: int) -> dict:
-    import secrets
-    learner = get_learner(db, learner_id)
-    if learner.parent_access_token is None:
-        learner.parent_access_token = secrets.token_urlsafe(32)
-        db.commit()
-        db.refresh(learner)
-    return {"learner_id": learner.id, "token": learner.parent_access_token, "path": f"/p/{learner.parent_access_token}"}
+    from app.modules.auth.grants import issue
+    get_learner(db, learner_id)
+    token = issue(db, f"parent:{learner_id}")
+    db.commit()
+    return {"learner_id": learner_id, "token": token, "path": f"/p/{token}"}

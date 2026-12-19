@@ -88,3 +88,6 @@ B02–05. Enrollment routes reuse learner scope and the scheduling balance calcu
 ## 2026-12-19 · fix(seed): restrict demo resets and share one seed transaction
 
 B12 and B07. From backend use python -m scripts.seed. FIRSTGEAR_SEED_ROLES=1 opts into owner, staff and a linked learner on local firstgear_demo or firstgear_test only. Existing instructor accounts come from seed_training. Reset validates local host, database, confirmation and server identity. Truncation and population share a transaction. One target validation test passed. No reset run.
+## 2026-12-19 · feat(auth): provision learner accounts and secure owner invitations
+
+B01 B07 B11 B13. Active enrollment with email reserves an inactive learner login. Staff must confirm a matching profile email and issue a 24-hour invitation. Without email complete the profile first. Owner staff/instructor invitations, account state and pricing routes reuse JWT guards. Login and activation have an 8 KiB body cap and 20 requests per client per minute per process. Parent links now rotate, expire and can be revoked. Migration 0005 adds access grants and unique lesson charges. Ten targeted tests passed. Fresh PostgreSQL upgrade and Alembic check passed. Historical seed initially consumed every unlinked account. Opting historical imports out of provisioning allowed two runs with stable 13 accounts and 18 vehicles.

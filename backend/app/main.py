@@ -10,11 +10,13 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.errors import AppError, register_handlers
 from app.core.logging import log_request
+from app.core.login_limits import LoginLimits
 
 
 def create_app():
     production = settings.app_env.strip().lower() in {"production", "prod"}
     app = FastAPI(title="FirstGear", openapi_url=None if production else "/openapi.json")
+    app.add_middleware(LoginLimits)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],

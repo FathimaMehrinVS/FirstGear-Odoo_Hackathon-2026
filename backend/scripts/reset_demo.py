@@ -23,7 +23,7 @@ def reset():
         if name != engine.url.database or not local:
             raise RuntimeError("Unexpected PostgreSQL target")
         db.execute(text("""
-            TRUNCATE TABLE traffic_fines, vehicle_events, licence_test_attempts,
+            TRUNCATE TABLE access_grants, traffic_fines, vehicle_events, licence_test_attempts,
             notifications, audit_logs, licence_applications, lesson_skill_ratings,
             game_answers, game_sessions, payments, invoice_items, invoices,
             lessons, instructor_absences, enrollments, enquiries, learner_documents,

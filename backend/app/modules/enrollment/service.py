@@ -31,8 +31,8 @@ def get_enrollment(db: Session, enrollment_id: int, lock: bool = False) -> Enrol
     return enrollment
 
 
-def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: int | None = None, *, commit: bool = True) -> Enrollment:
-    learner = db.scalar(select(Learner).where(Learner.id == learner_id, Learner.deleted_at.is_(None)))
+def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: int | None = None, *, commit: bool = True, provision_account: bool = True) -> Enrollment:
+    learner = db.scalar(select(Learner).where(Learner.id == learner_id, Learner.deleted_at.is_(None)).with_for_update())
     course = db.scalar(select(Course).where(Course.id == course_id, Course.is_active.is_(True)))
     if learner is None or course is None:
         raise _error(404, "NOT_FOUND", "Learner or course was not found.")
@@ -46,6 +46,10 @@ def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: 
     if db.scalar(select(Enrollment.id).where(Enrollment.learner_id == learner_id, Enrollment.course_id == course_id, Enrollment.status == "active")):
         raise _error(409, "INVALID_TRANSITION", "This learner already has an active enrollment for the course.")
     enrollment = Enrollment(learner_id=learner_id, course_id=course_id, status="active", lessons_total=course.lesson_count, price_snapshot=Decimal(course.price), primary_instructor_id=primary_instructor_id)
+    if provision_account and learner.email and learner.user_id is None and learner.status == "active":
+        from app.modules.auth.grants import provision
+        account = provision(db, learner.full_name, learner.email, "learner")
+        learner.email, learner.user_id = account.email, account.id
     db.add(enrollment)
     try:
         db.flush()
