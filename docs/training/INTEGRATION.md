@@ -4,7 +4,7 @@
 
 M2 supplies `app.core.db.Base`, `SessionLocal`, `get_db`, `app.core.deps.get_current_user` and `require_roles(*roles)`. Each module exposes a FastAPI `router` from `app/modules/<name>/router.py`. The app factory adds /v1 once. Keep router prefixes relative to that base. Use one request session and let the outer route commit. Raise an exception on failure so get_db can roll back.
 
-M3 owns app/models.py and Alembic. Register the following six models against the same Base.metadata used by migration discovery. Import all foreign-key targets at runtime and before generating migrations. Importing routers alone is insufficient if a target model has not been loaded.
+M3 owns app/models.py and Alembic. The registry discovers the following six models against the same Base.metadata used by migration discovery. Import all foreign-key targets at runtime and before generating migrations. Importing routers alone is insufficient if a target model has not been loaded.
 
 | Import from | Class | Table |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ erDiagram
     SKILLS ||--o{ LESSON_SKILL_RATINGS : measures
 ```
 
-The schema permits nullable enrollment and vehicle IDs. The current public booking API requires both. M1 supplies learners, enrollments and courses. M3 supplies vehicles. Include learner and instructor account links in seed data for /auth/me.
+The schema permits nullable enrollment and vehicle IDs. Regular booking requires both. A CRM trial can have no enrollment. M1 supplies learners, enrollments and courses. M3 supplies vehicles. Include learner and instructor account links in seed data for /auth/me.
 
 ## 2. M3 migration review
 
@@ -57,7 +57,7 @@ The scheduling service currently reads these columns directly.
 - enrollments — id, course_id, learner_id, status, lessons_total. Use active status and the purchased lesson count.
 - courses — id, lesson_minutes, vehicle_type (car or scooter), is_per_lesson. Provide a positive duration.
 
-Provide both callables in `app.modules.billing.service`:
+M1 supplies both callables in `app.modules.billing.service`:
 
 - `add_lesson_charge(db, enrollment_row, lesson)` on extra or refresher booking after flush.
 - `void_lesson_charge(db, enrollment_row, lesson)` on an early cancellation of a paid lesson.
@@ -66,7 +66,7 @@ The enrollment argument is a SQLAlchemy result row with e.* and the joined cours
 
 ## 4. Connect M3 fleet and reports
 
-Today M2 reads vehicles.id, vehicle_type, status and deleted_at. Only active, undeleted, matching vehicles are offered. M3 and M2 still need to agree on and wire the fleet service. Proposed interface: `find_free_vehicles(db, vehicle_type, start, end, exclude_lesson_id=None)` returning eligible vehicles with IDs. A move must ignore its own old reservation. Confirm status and availability again at write time.
+Today M2 reads vehicles.id, vehicle_type, status and deleted_at. Only active, undeleted, matching vehicles are offered. The day grid batches reads. Booking and moves lock the vehicle through get_vehicle(lock=True) and call `find_free_vehicles(db, vehicle_type, start, end, exclude_lesson_id=None)` returning eligible vehicles with IDs. A move must ignore its own old reservation. Confirm status and availability again at write time.
 
 Available functions in `app.modules.scheduling.service`:
 
@@ -104,7 +104,7 @@ Use nav entries by role. /login is public, /schedule is for staff and owners, /m
 
 ## 6. Joint acceptance
 
-Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 provides the training seed function below. No migration or seed operation was performed for this handoff.
+Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 provides the training seed function below. Migration and seed checks ran only on disposable local databases.
 ## Integrated CRM and billing
 
 M1 calls scheduling.service.book_trial(db, actor, learner, course, starts_at, idempotency_key, pickup_address=None) with the key trial-enquiry-{id}. The unconverted trial has no enrollment. Completion loads the matching enquiry and course for validation. M1's conversion handles invoice creation. Licensing courses still need M3. The merged shell mounts the auth provider and schedule and mobile routes. The separate learner tabs still need M1 mounting.
@@ -112,3 +112,15 @@ M1 calls scheduling.service.book_trial(db, actor, learner, course, starts_at, id
 The panel is mounted in Training.tsx and invalidates roster, lesson and availability queries after changes. The account list excludes linked profiles. This supersedes the preview-only controls.
 ## Training seed data
 M3 should call scripts.seed_training.seed_master(db) in the demo seed transaction before scheduling. Set FIRSTGEAR_DEMO_PASSWORD privately in the runner environment (12 or more characters, up to 72 UTF-8 bytes). Instructor emails run from instructor01@firstgear.test to instructor10@firstgear.test. The caller commits or rolls back. Never run against production.
+## Release gates after M3 fe810f8
+
+1. M3 must complete Alembic. On clean PostgreSQL 18, 0001_enable_btree_gist, 0002_create_vehicles and the single head 0003_vehicle_details created the extension and vehicles only, plus Alembic's version table. The registry discovers 18 mapped tables. Supply the other 17, invoice_no_seq, foreign keys, unique keys, indexes and all three exclusions above. Inspect the target schema first to avoid collisions with existing tables. Test on an empty database, then compare migrated metadata and run the race suite against a migrated copy. The current race script builds from models. Obtain approval before any shared change.
+2. M1 should validate invoice learner against enrollment and derive package prices server-side in billing/service.py. Compare key, invoice, method and amount after a concurrent payment uniqueness error, just as on a normal retry. Resolve potential first-hour double billing on refresher conversion. Reconcile M1 lesson balance with M2 package-only usage. In crm/service.py restrict trial_done transitions to a completed trial. In learners/service.py add parent-link expiry and revocation and replace empty progress. Keep parent tokens out of access logs.
+3. M3 should supply a demo-only runner. After migrations run M1 and M2 master data, fleet fixtures and linked accounts, then history and scheduled lessons. Re-run and check stable counts. Implement breakdown recovery for existing reservations and delivery of notices. The fleet status update alone only prevents new assignments. Licensing needs issue and expiry dates, 30-day eligibility, six-month validity, warnings, test bookings with resource conflicts, results and retests. The most-used vehicle helper is only a starting point. Add owner reports for collections, dues, conversion, payroll, costs and pass rates.
+4. M1 should update React Router with a reviewed compatible patch, rebuild and mount the learner tabs. M2 should retest the integrated browser flow and mobile views after these changes. Keep assistant answers scoped to authenticated data. Generative help and automatic vehicle selection are optional.
+
+## Render deployment proposal, untested
+
+No deployment was performed. Use backend as the service root, install with python -m pip install -r requirements.txt and start with python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log. Set APP_ENV=production explicitly, a random high-entropy JWT_SECRET, private TLS PostgreSQL DATABASE_URL and comma-separated explicit HTTPS CORS_ORIGINS. Do not supply demo credentials. Terminate HTTPS at the platform and limit login rate and body sizes. Run approved migrations once before starting traffic. Check /health and a protected query since SELECT 1 cannot verify schema readiness.
+
+Build frontend with npm ci and npm run build, publish dist with SPA fallback to index.html, VITE_USE_MOCKS=false and VITE_API_BASE_URL set to the HTTPS API ending in /v1 at build time. Verify the browser origin, preflight and a real login. Bearer headers reduce ambient cookie CSRF exposure. Browser storage still exposes tokens to injected scripts. Avoid unsafe HTML and restrict scripts at the hosting layer.

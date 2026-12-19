@@ -1,6 +1,6 @@
 # FirstGear | Training operations
 
-FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. It still needs the shared schema and application shell for a live demo.
+FirstGear manages a driving school from enquiry to licence. Member 2 owns the shared FastAPI runtime, authentication, instructors, enrolled lesson scheduling, progress and training help. This branch is ready for team review. The integrated shell runs with private fixtures. Shared deployment is blocked by incomplete migrations.
 
 [Implementation journal](DEV_LOG.md) · [API examples](API_REFERENCE.md) · [Verification](TESTING.md) · [M1 and M3 handoff](INTEGRATION.md)
 
@@ -43,35 +43,12 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-access-log
 ```
 
-Skip environment creation if already installed. Open http://localhost:8000/health and http://localhost:8000/docs. The health route runs a single query. It does not migrate tables or create users. M3 must provide the schema and the team must supply test accounts before login. For frontend startup, follow M1's package scripts once available. Set VITE_API_BASE_URL to http://localhost:8000/v1 and include the browser origin in CORS_ORIGINS (default http://localhost:5173).
+Skip environment creation if already installed. Open http://localhost:8000/health and http://localhost:8000/docs. The health route runs a single query. It does not migrate tables or create users. M3 must provide the schema and the team must supply test accounts before login. For frontend startup, use npm.cmd ci and npm.cmd run dev in frontend with VITE_USE_MOCKS=false. Set VITE_API_BASE_URL to http://localhost:8000/v1 and include the browser origin in CORS_ORIGINS (default http://localhost:5173).
 
-## Current scope
+## Integrated scope on 19 December 2026
 
-Implemented in code: role-based access, instructor registration and roster, availability for enrolled learners, booking and changes, lesson balances, absences, substitute selection, outcomes, progress and rule-based help. React components passed isolated type checks.
+M1 supplies the React shell, enquiry, enrollment and billing. M2 supplies login, instructor profiles and absences, the schedule, slot selection, moves, cancellation, ratings, progress and rule-based help. M3 supplies vehicle management, eligibility checks and the first three migrations. The scheduling screen selects an instructor and vehicle for an enrolled lesson. The learner purchases teaching time. The selected vehicle reserves a resource. Automatic selection for regular lessons is optional.
 
-M1 now supplies CRM, enrollment, invoicing, the frontend shell and shared API client. The instructor can complete an M1 trial before enrollment. Login persists through refresh via local storage. M3 fleet, licensing, migrations, seed coordination and concurrent PostgreSQL checks remain pending.
-## Run the integrated frontend
+The four seeded packages match the supplied list. Two-Wheeler costs INR 3,500 for ten 30-minute lessons. Car Learner costs INR 7,500 for twenty 45-minute lessons. Car + Licence costs INR 10,500 for the same lessons plus licensing services. Refresher costs INR 700 per hour before tax. The licence service itself is missing. No mandatory 30-day course duration was found. The RTO wait belongs to test eligibility.
 
-From frontend use npm.cmd ci on a fresh checkout and npm.cmd run build for the TypeScript and Vite build. For API mode in a PowerShell terminal with an initialized backend:
-
-```powershell
-$env:VITE_USE_MOCKS = 'false'
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000/v1'
-npm.cmd run dev
-```
-
-Open http://localhost:5173/login. The checked-in development configuration enables front-office mocks by default. The previous standalone M2 preview predates M1's imports and database models. Use the merged application for integration.
-## Combined local demo
-
-The schedule now lists active learners and courses. A learner with one active course gets it automatically. On this development PC a temporary helper runs the merged application against a disposable local database. The helper lives outside Git and requires the installed dependencies. When the demo is stopped, launch it from PowerShell:
-
-```powershell
-Set-Location (Join-Path $env:TEMP 'firstgear-m2-check-0181f0a')
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\combined.ps1
-```
-
-Open http://127.0.0.1:5177/login. This uses the combined API on port 8017. The vehicle rows and sequence are simulated. Use only demo accounts.
-## Instructor management
-Open Instructors and absences on Schedule. Staff and owners see names, shifts and qualifications. Confirming a leave interval in India time shows the number reassigned and IDs needing attention. Owners can register profiles for existing active instructor accounts.
-## Training seed data
-The demo seed creates ten qualified instructors and five skills each for cars and scooters. Stable account emails and skill codes prevent duplicates. Existing profiles and passwords remain untouched. SQLite uses an integer user key for automatic IDs while PostgreSQL keeps BIGINT.
+See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. Never point the demo at the shared database.

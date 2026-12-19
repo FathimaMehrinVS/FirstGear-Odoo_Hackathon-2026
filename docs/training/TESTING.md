@@ -1,68 +1,59 @@
-# Verification record | 19 December 2026
+# Integration verification • 19 December 2026
 
-| Check | Observed result | What it establishes |
-| --- | --- | --- |
-| Full backend pytest run | 21 passed, 1 warning, 20.90 seconds | Application rules tested with isolated fixtures. Starlette TestClient warns about the HTTP client dependency |
-| PostgreSQL dialect | Three GiST exclusions compiled | Generated definition only. No concurrent PostgreSQL writes tested |
-| Supabase | Psycopg selected, SELECT 1 returned 1, GET /health returned 200 | The configured connection worked. No database writes or migrations |
-| Schema visibility | No matches for ten expected public tables | These tables were absent or inaccessible to this connection |
-| Frontend | Strict TypeScript exited 0 before and after mobile fix | Isolated check of all M2 TS and TSX files. No shared app build or browser test |
-| Booking key check | 1,000 distinct 32-character hexadecimal keys without randomUUID | The helper ran using getRandomValues in Node. This is not a phone test |
+## Reproduce from the repository root
 
-The visibility query checked users, instructors, instructor_absences, lessons, skills, lesson_skill_ratings, learners, enrollments, courses and vehicles. A successful health check does not guarantee these tables are migrated.
-
-## Repeat automated checks
-
-Use the installed environment from [setup](README.md). In a fresh PowerShell window from backend, override settings for this test process so a real database is not required.
+Use an installed backend virtual environment and frontend dependencies. The first block uses a dummy database setting. The tests supply their own SQLite fixtures.
 
 ```powershell
-$env:DATABASE_URL = 'postgresql://localhost/unused'
-$env:JWT_SECRET = [guid]::NewGuid().ToString('N')
-.\.venv\Scripts\python.exe -m pytest -q --tb=short
+Push-Location backend
+$env:APP_ENV='test'
+$env:DATABASE_URL='postgresql://localhost/unused'
+$env:JWT_SECRET=[guid]::NewGuid().ToString('N')
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+Push-Location frontend
+npm.cmd run build
+Pop-Location
 ```
 
-Close that window before the live check. test_runtime.py covers the health response, request ID and missing route. test_auth.py exercises four roles, invalid passwords, protected access and deactivation. test_instructors.py checks roster privacy, registration and shift edges. test_scheduling.py covers conflicts, adjacent lessons, duplicate requests, extra charges via a mock, cancellation boundaries, stale updates, privacy, skill trends, instructor replacements and chat isolation.
+## Local PostgreSQL preview
 
-The in-memory SQLite fixtures supply simplified external tables. They do not reproduce PostgreSQL row locks or exclusion enforcement. The tests do not prove that invoices are updated or that all HTTP routes work together.
+These instructions reuse the **temporary fixtures on this computer only**. They require the ignored auditdir pointer, local PostgreSQL 18 data directory and private URL file. If missing, stop. A fresh checkout needs M3's completed migration and demo runner. Never fall back to a shared URL. From the root in terminal one, after stopping any previous preview API, run
 
-For frontend checks the isolated project used React 19, React DOM 19, matching type packages, React Router DOM 7, TanStack React Query 5, Vite 6 and TypeScript 5. Copy frontend/src into an isolated workspace with those dependencies and this tsconfig.json, then run `pnpm exec tsc`.
-
-```json
-{
-  "compilerOptions": {
-    "target":"ES2022", "module":"ESNext", "moduleResolution":"Bundler",
-    "jsx":"react-jsx", "types":["vite/client"], "strict":true,
-    "skipLibCheck":true, "noEmit":true
-  },
-  "include":["src/shared/auth","src/modules/training"]
-}
+```powershell
+Set-Location backend
+$dir=Get-Content .venv/auditdir -ErrorAction Stop
+$env:DATABASE_URL=Get-Content "$dir/url" -ErrorAction Stop
+if ($env:DATABASE_URL -notmatch '^postgresql://fg:[a-f0-9]+@127\.0\.0\.1:55483/postgres$') { throw 'Wrong database' }
+$pg='C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe'
+& $pg status -D "$dir/db"
+if ($LASTEXITCODE -eq 3) { & $pg start -D "$dir/db" -l "$dir/log" -o "-p 55483 -h 127.0.0.1" }
+if ($LASTEXITCODE) { throw 'Check private cluster' }
+$env:APP_ENV='test'
+$env:JWT_SECRET=[guid]::NewGuid().ToString('N')
+$env:CORS_ORIGINS='http://127.0.0.1:5182'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8022 --no-access-log
 ```
 
-## Manual acceptance after integration
+In terminal two from the root run
 
-1. In a fresh terminal start the API and request /health. Verify 200. Use /docs with seeded test accounts and confirm /v1/auth/me returns the expected linked IDs. Check a learner receives 403 on the staff roster.
-2. Use a dedicated test database after M3 migration. Inspect the constraints using [the read-only query](INTEGRATION.md). Book a lesson, replay its key, and confirm the ID and charge count stay unchanged.
-3. From separate sessions submit simultaneous overlapping bookings sharing only a car, then only an instructor, then only a learner. Use distinct keys. Expect one success and one matching 409 per pair. Verify adjacent lessons succeed.
-4. Test cancellation 179, 180 and 181 minutes before start. Only the first uses credit. Rebook the released slot. Test moving with an old version. Verify an extra booking and early cancellation update the actual M1 invoice in the same transaction.
-5. Register an absence with a substitute and another without. Verify reassignment or a visible attention flag. Complete a started lesson as its instructor and confirm progress and privacy using two learners.
-6. Once M1 mounts the routes, verify all four roles in a browser and on a phone. Check the booking form, confirmation prompts, logout, feedback and next lesson. Test M3 fleet unavailability and reports.
+```powershell
+Set-Location frontend
+$env:VITE_USE_MOCKS='false'
+$env:VITE_API_BASE_URL='http://127.0.0.1:8022/v1'
+npm.cmd run dev -- --host 127.0.0.1 --port 5182 --strictPort
+```
 
-Steps requiring shared tables, real billing, fleet services, simultaneous PostgreSQL clients or the shared UI are pending. Never use shared production records for these scenarios.
-## Visual preview walkthrough
+Open http://127.0.0.1:5182/login and http://127.0.0.1:8022/docs. Sign in again after restarting because the signing key changes. Existing fixtures use fixed calendar dates. To repeat concurrency checks after stopping the API in terminal one, keep the guarded test environment, set $env:FIRSTGEAR_DEMO_PASSWORD=[guid]::NewGuid().ToString('N') and run `.\.venv\Scripts\python.exe -m tests.training_postgres`. Requires btree_gist and permission to create a new schema. Each run leaves a separate schema inside the disposable cluster.
 
-Use the role buttons, or enter the disposable example shown on the login page. Never enter real credentials. Demo changes are local to the preview session.
+## Evidence and limits
 
-1. Select Staff, choose tomorrow and enter enrollment 1. Pick a time, instructor and vehicle. Booking uses an inline form. Use Move or Cancel on a future lesson. Move is disabled inside three hours.
-2. As Owner open Instructor tools to register the additional fixture profile or mark an instructor absent tomorrow. This panel is temporary and uses the existing API. Staff can view and record absences.
-3. As Instructor use My day to score a started lesson and leave feedback. Before 06:00 India time today's lessons have not started.
-4. As Learner inspect progress, history and next lesson. Expand Training help and ask about lessons left. Restart the local demo API to reset data.
+- SQLite covers enquiry with pickup, unenrolled trial, instructor completion, conversion, invoice, partial payment, retry, overpayment, scoped picker, extra reversal, refresher and failed billing rollback. Scheduling checks include three shifts, unavailable resources, overlaps, stale moves, repeat cancellation, 179/180/181-minute boundaries, substitute or manual attention, progress trends and assistant isolation. These are API and service checks with fixtures.
+- PostgreSQL 18 model schema passed races with separate sessions for instructor, learner and vehicle. Each yielded one 200, one 409 and one booking. Three direct overlapping inserts failed and adjacent slots succeeded. Alembic alone cannot reproduce this yet. Configured Supabase timed out and health returned 503. No shared writes.
+- Running both modules' master seeds and front-office history twice left four courses, ten instructor accounts and profiles, ten skills, four learners, two enquiries, three enrollments and invoices each, one payment, 40 questions and zero vehicles or lessons. Four role accounts, twelve cars, six scooters and three lessons were added separately for the private preview.
+- TypeScript and Vite passed with 1,720 modules. HTTP returned 200 for the shell, health, docs, schema, all four logins, profile and lesson reads. Instructor, vehicle and invoice lists returned 200 for staff and owner and 403 for instructor and learner. Development defaults to mocks. Override explicitly as above.
+- Earlier SQLite browser evidence covered staff booking. Current browser access unavailable. Retest logout, refresh, forbidden navigation, loading and error states, trial and conversion, payment, roster, booking, move, cancel, My Day, completion, learner progress and assistant at desktop and phone widths. Check network calls against /v1. No physical mobile sign-off.
+- Bandit flagged bearer token type B105 (public constant). B608 cleared after fixed profile queries. Initial pip-audit path invocation failed. A pinned inventory of 43 installed packages passed pip-audit with no known findings. npm audit reported one high and one moderate finding involving react-router and react-router-dom. Review redirects, path matching and SSR advisories with M1. No SSR observed. No forced upgrades.
+## Final suite
 
-Browser checks on 2026-12-19 confirmed login rendering, role shortcuts, availability and countdown, roster, instructor rating controls, learner scores and an assistant response. The isolated Vite build and strict TypeScript passed. Write actions were not all exercised in the browser.
-## Merged application verification
-
-After merging M1, 22 tests passed with one warning and npm.cmd run build passed. test_training_integration.py uses the real CRM, enrollment and billing services, an isolated vehicle fixture and a local nextval substitute. It covers trial booking, unauthorized instructor rejection, completion, conversion, a course lesson, an extra lesson, retry and invoice reversal. The previous preview walkthrough describes the pre-merge standalone shell only.
-## Integrated browser check
-
-23 tests passed, one warning. The merged React 18 frontend passed TypeScript and Vite build. In API mode with local SQLite fixtures, staff sign-in opened the M1 overview. Schedule displayed a named enrollment. Booking a free slot changed the remaining count from 14 to 13, increased booked sessions from 4 to 5 and displayed the new lesson. This check did not use shared Supabase or verify concurrent writes.
-2026-12-19 • 23 tests passed with one warning, including owner visibility, disappearance after registration and staff denial. TypeScript and Vite production build passed.
-2026-12-19 • 24 tests passed with one warning. SQLite checked missing password rejection, bcrypt verification, repeat execution, preservation of edited names and caller rollback. No shared database writes. Instructor panel commit d011549.
+58 passed, zero failed, zero skipped. One Starlette TestClient httpx deprecation warning. The first teaching-hours regression failed before 55289e7 and passed after UTC normalization. No end-to-end licensing, compensation, fleet replacement, notification or shared database sign-off.

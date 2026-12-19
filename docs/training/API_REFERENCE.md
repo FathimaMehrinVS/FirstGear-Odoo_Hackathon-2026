@@ -53,7 +53,7 @@ A cancellation before the lesson starts and less than three hours out consumes c
 | GET /v1/skills?vehicle_type=car | All | — | `[{"id":1,"name":"Parking","code":"P","vehicle_type":"car","sort_order":0}]` |
 | POST /v1/lessons/12/complete | I | `{"ratings":{"1":4},"remarks":"Check mirrors"}` | Lesson with status completed |
 | POST /v1/lessons/12/no-show | I | — | Lesson with status no_show |
-| GET /v1/learners/2/progress | All | — | `[{"skill_id":1,"name":"Parking","rating":4,"trend":1,"remarks":"Check mirrors","date":"2035-01-02T01:30:00Z"}]` |
+| GET /v1/learners/2/progress | O S, assigned I, self L | — | `[{"skill_id":1,"name":"Parking","rating":4,"trend":1,"remarks":"Check mirrors","date":"2035-01-02T01:30:00Z"}]` |
 | GET /v1/assistant/status | All | — | `{"mode":"rules","ai_enabled":false}` |
 | POST /v1/assistant/chat | All | `{"message":"Cancellation rules"}` | `{"answer":"Cancelling less than three hours before the start uses a lesson.","source":"Training rules","suggestions":["Cancellation rules"],"actions":[]}` |
 
@@ -87,3 +87,9 @@ GET /v1/scheduling/enrollments accepts staff, owners and learners. Example respo
 Owner GET /v1/instructors/unassigned returns an array of available accounts with id and full_name. Registration and absence payloads use the existing instructor endpoints.
 ## Training seed data
 No HTTP seed endpoint. Use the roster and skills endpoints after the coordinated seed run.
+
+## Integrated access and failure handling
+
+All protected requests reload the account. Missing, disabled or deleted accounts get 401. A deleted learner profile or missing/inactive instructor profile prevents protected access with 403. Progress requests outside the learner or instructor scope return 404. An instructor needs at least one lesson for that learner, including historical assignments. Progress is a latest-score summary with a change value, not a chronological feed.
+
+Booking and moves recheck M3 availability within the transaction. A missing lesson table can cause 503 SCHEDULING_UNAVAILABLE from fleet. Refresh the grid after conflicts. At exactly three hours cancellation is early. The same three-hour minimum on moves is an implementation assumption pending original specification review. The public health query tests connectivity only. Production disables the interactive docs and OpenAPI schema.
