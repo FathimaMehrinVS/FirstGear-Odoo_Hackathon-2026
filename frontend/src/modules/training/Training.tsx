@@ -1,10 +1,11 @@
 import { AccountMenu } from '@/shared/auth/account-menu'
-import { CalendarDays, CarFront, Clock3, Gauge, UserRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, Gauge, Sparkles, UserRound } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
-import { useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
+import './learner-training.css'
 
 type Lesson = { lesson_type?:string; id:number; enrollment_id:number | null; starts_at:string; version:number; learner_id:number; instructor_id:number; vehicle_id:number; status:string; needs_attention:boolean }
 type Slot = { starts_at:string; instructor_ids:number[]; vehicle_ids:number[] }
@@ -15,16 +16,74 @@ const zone = "Asia/Kolkata"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: zone })
 const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zone, dateStyle:"medium",timeStyle:"short" })
 
-export function ProgressTab({learnerId}:{learnerId:number}) {
+function dateOnly(value:string) {
+  const [year,month,day] = value.split("-").map(Number)
+  return new Date(year,month-1,day)
+}
+function dateKey(value:Date) {
+  return [value.getFullYear(),String(value.getMonth()+1).padStart(2,"0"),String(value.getDate()).padStart(2,"0")].join("-")
+}
+
+function LearnerDatePicker({value,disabled,onChange}:{value:string;disabled?:boolean;onChange:(value:string)=>void}) {
+  const id = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const selectedRef = useRef<HTMLButtonElement>(null)
+  const [open,setOpen] = useState(false)
+  const [month,setMonth] = useState(()=>{const date=dateOnly(value);return new Date(date.getFullYear(),date.getMonth(),1)})
+  useEffect(()=>{const date=dateOnly(value);setMonth(new Date(date.getFullYear(),date.getMonth(),1))},[value])
+  useEffect(()=>{
+    if (!open) return
+    const closeOutside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false)}
+    const closeEscape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false)}
+    document.addEventListener("pointerdown",closeOutside)
+    document.addEventListener("keydown",closeEscape)
+    requestAnimationFrame(()=>selectedRef.current?.focus())
+    return()=>{document.removeEventListener("pointerdown",closeOutside);document.removeEventListener("keydown",closeEscape)}
+  },[open])
+  const firstDay = new Date(month.getFullYear(),month.getMonth(),1).getDay()
+  const daysInMonth = new Date(month.getFullYear(),month.getMonth()+1,0).getDate()
+  const cellCount = Math.ceil((firstDay+daysInMonth)/7)*7
+  const todayKey = today()
+  const currentMonth = dateOnly(todayKey)
+  const canGoBack = month.getFullYear()>currentMonth.getFullYear() || (month.getFullYear()===currentMonth.getFullYear() && month.getMonth()>currentMonth.getMonth())
+  const monthName = new Intl.DateTimeFormat("en-IN",{month:"long",year:"numeric"}).format(month)
+  const formattedDate = new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(dateOnly(value))
+  return <div className="learner-date-field" ref={root}>
+    <span id={id+"-label"} className="learner-date-label">Date</span>
+    <button id={id} type="button" className="learner-date-trigger" aria-labelledby={id+"-label"} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={()=>setOpen(v=>!v)}>
+      <span><CalendarDays aria-hidden="true"/>{formattedDate}</span><ChevronDown aria-hidden="true"/>
+    </button>
+    {open && <div className="learner-date-popover" role="dialog" aria-label="Choose lesson date" onKeyDown={event=>{if(event.key==="Escape")setOpen(false)}}>
+      <div className="learner-calendar-heading"><button type="button" aria-label="Previous month" disabled={!canGoBack} onClick={()=>setMonth(date=>new Date(date.getFullYear(),date.getMonth()-1,1))}><ChevronLeft/></button><strong>{monthName}</strong><button type="button" aria-label="Next month" onClick={()=>setMonth(date=>new Date(date.getFullYear(),date.getMonth()+1,1))}><ChevronRight/></button></div>
+      <div className="learner-calendar-grid learner-calendar-weekdays" aria-hidden="true">{"Sun Mon Tue Wed Thu Fri Sat".split(" ").map(day=><span key={day}>{day}</span>)}</div>
+      <div className="learner-calendar-grid">{Array.from({length:cellCount},(_,index)=>{
+        const day=index-firstDay+1
+        const cellDate=new Date(month.getFullYear(),month.getMonth(),day)
+        const key=dateKey(cellDate)
+        const inMonth=cellDate.getMonth()===month.getMonth()
+        const isSelected=key===value
+        const isToday=key===todayKey
+        const focusKey=value>=todayKey?value:todayKey
+        return <button key={key} ref={key===focusKey?selectedRef:undefined} type="button" className={`learner-calendar-day${!inMonth?" is-outside":""}${isToday?" is-today":""}`} aria-current={isToday?"date":undefined} aria-pressed={isSelected} aria-label={new Intl.DateTimeFormat("en-IN",{dateStyle:"full"}).format(cellDate)} disabled={key<todayKey} onClick={()=>{onChange(key);setOpen(false)}}>{cellDate.getDate()}</button>
+      })}</div>
+      <button className="learner-calendar-today" type="button" onClick={()=>{onChange(todayKey);setOpen(false)}}>Today</button>
+    </div>}
+  </div>
+}
+
+export function ProgressTab({learnerId,preview=false}:{learnerId:number;preview?:boolean}) {
   const {api} = useAuth()
-  const q = useQuery({ queryKey:["progress",learnerId], queryFn:()=>api<Progress[]>("/learners/"+learnerId+"/progress") })
-  return <section><h2>Skill progress</h2>
-    {q.error?.message || (q.isPending ? "Loading…" : !q.data?.length && "No ratings yet")}
-    {q.data?.map(p=><div className="skill-score" key={p.skill_id}>
-      <div><strong>{p.name}</strong><span>{p.trend !== null && ("Change "+(p.trend>0?"+":"")+p.trend+" · ")}{p.rating}/5</span></div>
-      <div className="rating-track" aria-hidden="true">{[1,2,3,4,5].map(n=><i key={n} className={n<=p.rating?"lit":""}/>)}</div>
-      {p.remarks && <p>{p.remarks}</p>}
-    </div>)}
+  const q = useQuery({ queryKey:["progress",learnerId], queryFn:()=>preview ? Promise.resolve<Progress[]>([
+    {skill_id:1,name:"Vehicle control",rating:4,trend:1,remarks:"Smooth starts and stops."},
+    {skill_id:2,name:"Road awareness",rating:3,trend:1,remarks:"Getting more confident at junctions."},
+    {skill_id:3,name:"Manoeuvres",rating:3,trend:null,remarks:null},
+    {skill_id:4,name:"Safety checks",rating:5,trend:1,remarks:"A strong pre-drive routine."},
+  ]) : api<Progress[]>("/learners/"+learnerId+"/progress") })
+  return <section className="learner-panel learner-progress-panel"><div className="learner-panel-heading"><div><span className="learner-kicker">YOUR SKILLS, LEVELING UP</span><h2>Progress that feels good.</h2></div><span className="learner-heading-icon"><Gauge /></span></div>
+    {q.error?.message && <p role="alert">{q.error.message}</p>}
+    {q.isPending && <p className="learner-muted">Loading your progress…</p>}
+    {!q.isPending && !q.error && !q.data?.length && <div className="learner-empty"><Sparkles /><p>Your first lesson will kick things off. Skill ratings show up here after your instructor adds feedback.</p></div>}
+    <div className="learner-skill-grid">{q.data?.map(p=><article className="learner-skill-card" key={p.skill_id}><div className="learner-skill-title"><strong>{p.name}</strong><span>{p.rating}<small> / 5</small></span></div><div className="learner-skill-track" role="progressbar" aria-label={p.name + " skill rating"} aria-valuenow={p.rating} aria-valuemin={0} aria-valuemax={5}><span style={{width:(p.rating*20) + "%"}} /></div><div className="learner-skill-note">{p.remarks || (p.trend !== null ? "Recent change " + (p.trend > 0 ? "+" : "") + p.trend : "Keep showing up. You are building the habit.")}</div></article>)}</div>
   </section>
 }
 
@@ -41,29 +100,34 @@ function bookingKey() {
   ).join("")
 }
 
-export function Training() {
+export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
   const { user, api } = useAuth()
   const cache = useQueryClient()
-  const instructor = user?.role === "instructor"
-  const learner = user?.role === "learner"
+  const currentUser = previewLearner ? {id:0,full_name:"Demo Learner",role:"learner" as const,learner_id:1,instructor_id:null} : user
+  const instructor = currentUser?.role === "instructor"
+  const learner = previewLearner || currentUser?.role === "learner"
   const [day,setDay] = useState(today)
   const [picked,setEid] = useState("")
   const options = useQuery({
-    queryKey:["booking-options",user?.id],
-    enabled:!!user && !instructor,
+    queryKey:["booking-options",currentUser?.id],
+    enabled:(!!currentUser || previewLearner) && !instructor,
     staleTime:0,
-    queryFn:()=>api<EnrollmentOption[]>("/scheduling/enrollments"),
+    queryFn:()=>previewLearner ? Promise.resolve<EnrollmentOption[]>([{id:901,learner:"Demo Learner",course:"Car Learner"}]) : api<EnrollmentOption[]>("/scheduling/enrollments"),
   })
   const eid = picked || (learner && options.data?.length === 1 ? String(options.data[0].id) : "")
   const [moving,setMoving] = useState<Lesson|null>(null)
   const [selected,setSelected] = useState("")
   const [key,setKey] = useState(bookingKey)
   const lessons = useQuery({queryKey:[instructor?"my-day":"lessons",learner?"mine":day],
-    queryFn:()=>api<Lesson[]>(instructor?"/instructors/me/today":learner?"/lessons":"/lessons?date="+day)})
+    queryFn:()=>previewLearner ? Promise.resolve<Lesson[]>([
+      {id:901,enrollment_id:901,starts_at:new Date(Date.now()+86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"scheduled",needs_attention:false},
+      {id:902,enrollment_id:901,starts_at:new Date(Date.now()+4*86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"scheduled",needs_attention:false},
+      {id:899,enrollment_id:901,starts_at:new Date(Date.now()-3*86400000).toISOString(),version:1,learner_id:1,instructor_id:3,vehicle_id:2,status:"completed",needs_attention:false},
+    ]) : api<Lesson[]>(instructor?"/instructors/me/today":learner?"/lessons":"/lessons?date="+day)})
   const slots = useQuery({queryKey:["availability",eid,day],enabled:!!eid,
-    queryFn:()=>api<Slot[]>("/availability?enrollment_id="+eid+"&date="+day)})
+    queryFn:()=>previewLearner ? Promise.resolve<Slot[]>([]) : api<Slot[]>("/availability?enrollment_id="+eid+"&date="+day)})
   const balance = useQuery({queryKey:["balance",Number(eid)],enabled:!!eid,
-    queryFn:()=>api<Balance>("/enrollments/"+eid+"/lesson-balance")})
+    queryFn:()=>previewLearner ? Promise.resolve<Balance>({remaining:6,booked:2,consumed:4}) : api<Balance>("/enrollments/"+eid+"/lesson-balance")})
   const chosen = slots.data?.find(s=>s.starts_at===selected)
   const skills = useQuery({queryKey:["skills"],enabled:instructor,queryFn:()=>api<{id:number;name:string;vehicle_type:string}[]>("/skills")})
   const action = useMutation({
@@ -83,24 +147,28 @@ export function Training() {
     ["Completed", lessons.data.filter(l=>l.status==="completed").length],
     ["Need attention", lessons.data.filter(l=>l.needs_attention && l.status==="scheduled").length]
   ]
-  return <div className="fg-training">
-    {personal && <div className="training-bar"><FirstGearBrand/><AccountMenu/></div>}
+  return <div className={"fg-training" + (learner ? " learner-training" : "")}>
+    {personal && <div className="training-bar"><FirstGearBrand/>{previewLearner ? <span className="learner-preview-badge">Preview mode · sample data</span> : <AccountMenu/>}</div>}
     <header className="drive-hero">
       <div className="eyebrow"><Gauge size={16}/> {instructor?"Instructor":learner?"Learner":"Training operations"}</div>
       <h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1>
-      <p>{user?.full_name} · India time</p>
+      <p>{currentUser?.full_name} · India time</p>
       {personal && <div className="next-drive"><Clock3 size={17}/><span>{instructor?"Next today":"Next lesson"}</span>
         <strong>{lessons.isPending?"Loading…":lessons.isError?"Unavailable":next?time(next.starts_at):"None scheduled"}</strong></div>}
     </header>
+    {learner && <>
+      <section className="learner-hero-card"><div className="learner-hero-copy"><span className="learner-kicker"><i /> READY FOR THE ROAD AHEAD</span><h2>{next ? "Your next drive is on the calendar." : "Your next chapter starts here."}</h2><p>{next ? "Next lesson · " + time(next.starts_at) : "Pick a time that works for you and book your next lesson."}</p><a className="learner-hero-cta" href="#book-lesson">Plan your next lesson <ArrowRight size={17} /></a></div><div className="learner-hero-visual" aria-hidden="true"><span className="learner-hero-orbit" /><span className="learner-hero-platform" /><CarFront /></div><div className="learner-hero-glint" aria-hidden="true" /></section>
+      <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong>{balance.data ? balance.data.remaining : "—"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>BOOKED</small><strong>{balance.data ? balance.data.booked : "—"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{balance.data ? balance.data.consumed : "—"}</strong></div></article></section>
+    </>}
     {!learner && counts && <div className="drive-numbers">{counts.map(([label,value])=>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>}
     {!personal && <InstructorPanel day={day}/>}
-    {!instructor && <section className="booking-panel">
-      <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>
+    {!instructor && <section className={"booking-panel" + (learner ? " learner-panel learner-booking-panel" : "")} id={learner ? "book-lesson" : undefined}>
+      {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date, then pick from times, instructors, and vehicles available for your course.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
       <div className="actions">
-      <label>Date<input type="date" required value={day} onChange={e=>{setDay(e.target.value);setSelected("")}}/></label>
+      <LearnerDatePicker value={day} disabled={previewLearner} onChange={value=>{setDay(value);setSelected("")}} />
       <label>{learner?"Course":"Learner and course"}
-        <select disabled={!!moving || !options.data?.length} value={eid} onChange={e=>{
+        <select disabled={previewLearner || !!moving || !options.data?.length} value={eid} onChange={e=>{
           setEid(e.target.value); setSelected(""); setKey(bookingKey())
         }}>
           <option value="">{options.isPending?"Loading courses…":options.data?.length?"Select enrollment":"No active enrollments"}</option>
@@ -110,12 +178,7 @@ export function Training() {
         </select>
       </label>
       {moving && <button onClick={()=>setMoving(null)}>Stop moving</button>}</div>
-      {balance.data && <div className="drive-numbers credits" aria-label="Course credit balance">
-        <div><strong>{balance.data.remaining}</strong><span>Left to book</span></div>
-        <div><strong>{balance.data.booked}</strong><span>Booked</span></div>
-        <div><strong>{balance.data.consumed}</strong><span>Used</span></div>
-      </div>}
-      {eid && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
+      {eid && !previewLearner && <form className={chosen ? "learner-slot-selected" : "learner-slot-pending"} onChange={()=>setKey(bookingKey())} onSubmit={e=>{
         e.preventDefault()
         if (!chosen) return
         const data = new FormData(e.currentTarget)
@@ -125,9 +188,10 @@ export function Training() {
           action.mutate({path:"/lessons",body:{...body,enrollment_id:Number(eid)}})
       }}>
         <label>Available time<select required value={selected} onChange={e=>setSelected(e.target.value)}>
-          <option value="">{slots.isFetching?"Checking…":slots.data?.length?"Pick a time":"No slots"}</option>
+          <option value="">{slots.isFetching?"Checking…":slots.data?.length?"Pick a time":"No times on this date"}</option>
           {slots.data?.map(s=><option key={s.starts_at} value={s.starts_at}>{time(s.starts_at)}</option>)}
         </select></label>
+        {!slots.isFetching && slots.data?.length===0 && <p className="learner-slot-empty">No open lesson times for this date. Choose another day to check availability.</p>}
         {chosen && <>
           <label>Instructor<select name="teacher">{chosen.instructor_ids.map(i=><option key={i} value={i}>Instructor {i}</option>)}</select></label>
           <label>Vehicle<select name="car">{chosen.vehicle_ids.map(i=><option key={i} value={i}>Vehicle {i}</option>)}</select></label>
@@ -136,7 +200,7 @@ export function Training() {
     </section>}
     {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
     {action.isSuccess && <p role="status">Changes saved</p>}
-    <div className="agenda-heading">
+    <div className={"agenda-heading" + (learner ? " learner-agenda-heading" : "")}>
       <h2>{instructor?"Today’s lessons":learner?"My lessons":"Daily schedule"}</h2>
       <div role="group" aria-label="Filter lessons">
         {(["all","scheduled","history"] as const).map(f=>
@@ -148,7 +212,7 @@ export function Training() {
     {visible?.map(l=>{
       const path="/lessons/"+l.id
       const left=Date.parse(l.starts_at)-Date.now()
-      return <article className="drive-lesson" key={l.id}>
+      return <article className={"drive-lesson" + (learner ? " learner-drive-lesson learner-lesson-card" : "")} key={l.id}>
         <div className="lesson-heading"><time dateTime={l.starts_at}>{time(l.starts_at)}</time>
           <span className={"lesson-state "+l.status}>{l.status.replace(/_/g," ")}</span></div>
         <div className="drive-meta">
@@ -158,7 +222,7 @@ export function Training() {
           <span>{l.lesson_type==="test_day"?"Driving test":l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</span>
         </div>
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
-        {l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
+        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)
@@ -175,6 +239,6 @@ export function Training() {
           </div>)}
       </article>
     })}
-    {learner && user?.learner_id && <ProgressTab learnerId={user.learner_id}/>}
+    {learner && currentUser?.learner_id && <ProgressTab learnerId={currentUser.learner_id} preview={previewLearner}/>}
   </div>
 }

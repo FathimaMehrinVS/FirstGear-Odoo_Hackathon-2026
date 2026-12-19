@@ -1,14 +1,16 @@
 from decimal import Decimal
+from datetime import date, time
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.core.db import get_db
 from app.core.deps import require_roles
 from app.core.errors import require
 from app.modules.auth.models import User
+from . import service
 from .models import Instructor
 
 router = APIRouter(prefix="/instructors", tags=["Instructors"])
@@ -22,6 +24,46 @@ class Profile(BaseModel):
     hourly_rate: Decimal = Field(ge=0, max_digits=8, decimal_places=2)
     can_teach_car: bool = True
     can_teach_scooter: bool = True
+
+
+class TimeRange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    start: time
+    end: time
+
+
+class WeeklyDay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    weekday: int = Field(ge=0, le=6, description="Monday=0 through Sunday=6")
+    windows: list[TimeRange] = Field(default_factory=list, max_length=8)
+    breaks: list[TimeRange] = Field(default_factory=list, max_length=8)
+
+
+class DateOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    date: date
+    closed: bool = False
+    windows: list[TimeRange] = Field(default_factory=list, max_length=8)
+    breaks: list[TimeRange] = Field(default_factory=list, max_length=8)
+
+
+class AvailabilityUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int = Field(ge=0)
+    weekly: list[WeeklyDay] = Field(default_factory=list, max_length=7)
+    overrides: list[DateOverride] = Field(default_factory=list, max_length=365)
+
+
+@router.get("/me/availability")
+def my_availability(actor=Depends(require_roles("instructor")), db=Depends(get_db)):
+    return service.get_windows(db, actor)
+
+
+@router.put("/me/availability")
+def update_my_availability(body: AvailabilityUpdate,
+                           actor=Depends(require_roles("instructor")), db=Depends(get_db)):
+    values = body.model_dump(mode="json")
+    return service.set_windows(db, actor, values["weekly"], values["overrides"], body.version)
 
 
 @router.post("", status_code=201)

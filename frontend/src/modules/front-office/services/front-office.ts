@@ -183,7 +183,9 @@ export async function getParentView(token: string): Promise<import('../types').P
 }
 
 export async function bookTrial(id: number, trialAt: string, pickupAddress: string, dateOfBirth?: string): Promise<Enquiry> {
-  await apiClient.post(`/enquiries/${id}/trial`, { starts_at: trialAt, pickup_address: pickupAddress, date_of_birth: dateOfBirth || null });
+  await apiClient.post(`/enquiries/${id}/trial`,
+    { starts_at: trialAt, pickup_address: pickupAddress, date_of_birth: dateOfBirth || null },
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   const page = await listEnquiries();
   const scheduled = page.items.find((item) => item.id === id);
   if (!scheduled) throw new Error('Trial was booked, but the enquiry could not be reloaded.');

@@ -11,6 +11,11 @@ class GameStart(BaseModel):
     level: GameLevel = "city"
 
 
+class GameBriefingOut(BaseModel):
+    mode: Literal["groq", "rules"]
+    coach_message: str = Field(min_length=1, max_length=240)
+
+
 class GameQuestionOut(BaseModel):
     id: int
     question: str

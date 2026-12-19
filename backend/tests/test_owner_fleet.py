@@ -10,14 +10,14 @@ def test_fleet_recovery(client, db, make_vehicle, make_instructor, make_enrollme
     staff = auth_headers("staff")
     a, b = make_vehicle(), make_vehicle()
     enr, teacher = make_enrollment(), make_instructor()
-    start = (datetime.now(timezone.utc)+timedelta(days=2)).replace(hour=4, minute=0, second=0)
+    start = (datetime.now(timezone.utc)+timedelta(days=2)).replace(hour=4, minute=0, second=0, microsecond=0)
     lesson = factory(Lesson, learner_id=enr.learner_id, enrollment_id=enr.id, instructor_id=teacher.id,
                      vehicle_id=a.id, starts_at=start, ends_at=start+timedelta(minutes=45), lesson_type="course")
     db.commit()
     for vehicle in (a, a, b):
         result = client.patch(f"/v1/vehicles/{vehicle.id}/status", headers=staff, json={"status":"breakdown"})
         assert result.status_code == 200
-        assert lesson.vehicle_id == b.id
+        assert lesson.vehicle_id == b.id, (result.json(), lesson.needs_attention)
         assert lesson.needs_attention == (vehicle == b)
     assert len(db.scalars(select(VehicleEvent)).all()) == 2
 
