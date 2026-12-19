@@ -26,22 +26,22 @@ export function EnquiriesPage() {
   const query = useQuery({ queryKey: ['enquiries', search], queryFn: () => listEnquiries(search) });
   const createMutation = useMutation({
     mutationFn: createEnquiry,
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
     onError: report,
   });
   const trialMutation = useMutation({
     mutationFn: ({ id, trialAt, pickupAddress, dateOfBirth }: { id: number; trialAt: string; pickupAddress: string; dateOfBirth?: string }) => bookTrial(id, trialAt, pickupAddress, dateOfBirth),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
     onError: report,
   });
   const convertMutation = useMutation({
     mutationFn: convertEnquiry,
-    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
+    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
     onError: report,
   });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Enquiry['status'] }) => updateEnquiryStatus(id, status),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); },
     onError: report,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter((item) => statusFilter === 'all' || item.status === statusFilter), [query.data, statusFilter]);

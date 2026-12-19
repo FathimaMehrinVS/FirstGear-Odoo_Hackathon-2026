@@ -1,6 +1,6 @@
 import { apiClient, withMocks } from '@/shared/api/api-client';
 import type { Page } from '@/shared/types/common';
-import type { Enquiry, Invoice, Learner, PaymentMethod } from '../types';
+import type { Enquiry, FrontOfficeSummary, Invoice, Learner, LearnerHistoryItem, PaymentMethod } from '../types';
 import { demoEnquiries, demoInvoices, demoLearners } from '../mocks/front-office';
 
 type CourseApi = { id: number; code: string; name: string; price: string; lesson_count: number | null };
@@ -17,6 +17,49 @@ type InvoiceApi = {
 };
 
 const amount = (value: string | number | undefined) => Number(value ?? 0);
+
+export async function getFrontOfficeSummary(): Promise<FrontOfficeSummary> {
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{
+      enquiries_this_month: number;
+      trials_this_week: number;
+      outstanding_total: string;
+      learners_with_dues: number;
+      collected_this_month: string;
+      recent_enquiries: { id: number; full_name: string; phone: string; course: string | null; source: string; status: Enquiry['status']; created_at: string; trial_at: string | null }[];
+    }>('/front-office/summary');
+    return {
+      enquiriesThisMonth: data.enquiries_this_month,
+      trialsThisWeek: data.trials_this_week,
+      outstandingTotal: amount(data.outstanding_total),
+      learnersWithDues: data.learners_with_dues,
+      collectedThisMonth: amount(data.collected_this_month),
+      recentEnquiries: data.recent_enquiries.map((row) => ({
+        id: row.id, fullName: row.full_name, phone: row.phone, course: row.course ?? 'Course to be selected',
+        source: sourceFromApi[row.source] ?? 'Phone call', status: row.status, createdAt: row.created_at,
+        trialAt: row.trial_at ?? undefined,
+      })),
+    };
+  }
+  const openInvoices = invoices.filter((invoice) => invoice.status !== 'void' && invoice.total > invoice.paid);
+  const recent = [...enquiries].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
+  return {
+    enquiriesThisMonth: enquiries.filter((item) => item.status === 'new' || item.status === 'contacted').length,
+    trialsThisWeek: enquiries.filter((item) => item.status === 'trial_scheduled').length,
+    outstandingTotal: openInvoices.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+    learnersWithDues: new Set(openInvoices.filter((invoice) => invoice.total > invoice.paid).map((invoice) => invoice.learnerId)).size,
+    collectedThisMonth: invoices.reduce((sum, invoice) => sum + invoice.paid, 0),
+    recentEnquiries: recent,
+  };
+}
+
+export async function getLearnerHistory(id: number): Promise<LearnerHistoryItem[]> {
+  if (!withMocks()) {
+    const { data } = await apiClient.get<{ items: { kind: string; title: string; detail: string | null; occurred_at: string }[] }>(`/learners/${id}/history`);
+    return data.items.map((item) => ({ ...item, occurredAt: item.occurred_at }));
+  }
+  return [];
+}
 
 function mapApiLearner(row: LearnerApi): Learner {
   return {

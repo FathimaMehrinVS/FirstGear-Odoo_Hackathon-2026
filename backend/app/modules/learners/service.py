@@ -74,6 +74,21 @@ def get_learner_history(db: Session, learner_id: int, actor=None) -> dict:
         items.append({"kind": "invoice", "title": f"Invoice {invoice.invoice_no}", "detail": f"Total {invoice.total_amount:.2f}", "occurred_at": invoice.created_at})
         for payment in invoice.payments:
             items.append({"kind": "payment", "title": "Payment recorded", "detail": f"{payment.amount:.2f} by {payment.method}", "occurred_at": payment.paid_at})
+    try:
+        from app.modules.scheduling.models import Lesson
+        lessons = db.scalars(select(Lesson).where(Lesson.learner_id == learner_id).order_by(Lesson.starts_at.desc())).all()
+        for lesson in lessons:
+            if lesson.lesson_type == "trial":
+                title = f"Trial lesson {lesson.status.replace('_', ' ')}"
+            else:
+                title = f"{lesson.lesson_type.replace('_', ' ').title()} lesson {lesson.status.replace('_', ' ')}"
+            items.append({
+                "kind": "lesson", "title": title,
+                "detail": lesson.instructor_remarks,
+                "occurred_at": lesson.starts_at,
+            })
+    except ImportError:
+        pass
     items.sort(key=lambda item: item["occurred_at"], reverse=True)
     return {"learner_id": learner_id, "items": items}
 

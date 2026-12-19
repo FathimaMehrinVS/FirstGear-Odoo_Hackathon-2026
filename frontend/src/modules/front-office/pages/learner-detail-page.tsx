@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, Clock3, CreditCard, FileText, UserRound } from 'lucide-react';
-import { getLearner, listInvoices } from '../services/front-office';
-import type { Invoice } from '../types';
+import { ArrowLeft, Clock3, CreditCard, FileText, UserRound } from 'lucide-react';
+import { getLearner, getLearnerHistory, listInvoices } from '../services/front-office';
+import type { Invoice, LearnerHistoryItem } from '../types';
 import { DataTable, type DataColumn } from '@/shared/components/data-table';
 import { ErrorCard } from '@/shared/components/error-card';
 import { Money } from '@/shared/components/money';
 import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { formatDateTime } from '@/shared/lib/format';
+import { LessonsTab, ProgressTab } from '@/modules/training/Training';
 
 type DetailTab = 'Overview' | 'Billing' | 'Timeline' | 'Lessons' | 'Progress' | 'Licence';
 const tabs: DetailTab[] = ['Overview', 'Billing', 'Timeline', 'Lessons', 'Progress', 'Licence'];
@@ -20,6 +21,7 @@ export function LearnerDetailPage() {
   const [activeTab, setActiveTab] = useState<DetailTab>('Overview');
   const learnerQuery = useQuery({ queryKey: ['learner', learnerId], queryFn: () => getLearner(learnerId), enabled: Number.isFinite(learnerId) });
   const invoiceQuery = useQuery({ queryKey: ['invoices'], queryFn: listInvoices, enabled: activeTab === 'Billing' });
+  const historyQuery = useQuery({ queryKey: ['learner-history', learnerId], queryFn: () => getLearnerHistory(learnerId), enabled: Number.isFinite(learnerId) && activeTab === 'Timeline' });
   const learner = learnerQuery.data;
   const invoices = (invoiceQuery.data?.items ?? []).filter((invoice) => invoice.learnerId === learnerId);
 
@@ -43,8 +45,9 @@ export function LearnerDetailPage() {
       <div className="tabs-row" role="tablist" aria-label="Learner detail sections">{tabs.map((tab) => <button className={`tab-button${activeTab === tab ? ' active' : ''}`} key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>)}</div>
       {activeTab === 'Overview' && <div className="overview-grid"><article className="detail-subpanel"><div className="subpanel-heading"><UserRound /><h3>Contact details</h3></div><p>{learner.fullName}</p><p>{learner.phone}</p><p>{learner.email}</p></article><article className="detail-subpanel"><div className="subpanel-heading"><Clock3 /><h3>Course snapshot</h3></div><p>{learner.course}</p><p>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined ? `${learner.lessonsCompleted} lessons completed of ${learner.lessonsTotal}` : 'Course progress not available'}</p><p>Enrolment status: <StatusBadge status={learner.status} /></p></article></div>}
       {activeTab === 'Billing' && (invoiceQuery.isError ? <ErrorCard message="Invoice history could not be loaded." onRetry={() => void invoiceQuery.refetch()} /> : invoiceQuery.isLoading ? <div className="loading-row">Loading invoices…</div> : <DataTable columns={invoiceColumns} rows={invoices} rowKey={(row) => row.id} emptyTitle="No invoices yet" emptyDescription="Invoices for this learner will appear here." />)}
-      {activeTab === 'Timeline' && <div className="timeline-list">{[{ title: 'Learner record created', detail: 'Profile and course record are available to staff.', date: '2026-12-16T05:00:00Z' }, { title: 'Course progress updated', detail: learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined ? `${learner.lessonsCompleted} of ${learner.lessonsTotal} lessons completed.` : 'Course progress is not available.', date: '2026-12-18T09:30:00Z' }, { title: 'Payment balance reviewed', detail: learner.balanceDue === undefined ? 'Balance is not available.' : learner.balanceDue ? `${learner.balanceDue.toLocaleString('en-IN')} rupees remain due.` : 'No outstanding balance.', date: '2026-12-18T10:00:00Z' }].map((item) => <div className="timeline-entry" key={item.title}><span className="timeline-dot" /><div><strong>{item.title}</strong><p>{item.detail} · {formatDateTime(item.date)}</p></div></div>)}</div>}
-      {(activeTab === 'Lessons' || activeTab === 'Progress') && <div className="integration-placeholder"><CalendarDays /><strong>{activeTab} tab is reserved for Training Operations.</strong><p>Member 2’s module will provide its tab component here. This shell keeps the learner record ready for that integration.</p></div>}
+      {activeTab === 'Timeline' && (historyQuery.isError ? <ErrorCard title="Timeline unavailable" message="Learner activity could not be loaded." onRetry={() => void historyQuery.refetch()} /> : historyQuery.isLoading ? <div className="loading-row">Loading learner activity…</div> : historyQuery.data?.length ? <div className="timeline-list">{historyQuery.data.map((item: LearnerHistoryItem, index) => <div className="timeline-entry" key={`${item.kind}-${item.occurredAt}-${index}`}><span className="timeline-dot" /><div><strong>{item.title}</strong><p>{item.detail ? `${item.detail} · ` : ''}{formatDateTime(item.occurredAt)}</p></div></div>)}</div> : <div className="integration-placeholder"><Clock3 /><strong>No activity recorded yet.</strong><p>Enquiries, lessons, invoices and payments will appear here as the learner journey progresses.</p></div>)}
+      {activeTab === 'Lessons' && <div className="fg-training"><LessonsTab learnerId={learnerId} /></div>}
+      {activeTab === 'Progress' && <div className="fg-training"><ProgressTab learnerId={learnerId} /></div>}
       {activeTab === 'Licence' && <div className="integration-placeholder"><FileText /><strong>Licence tab is reserved for Compliance.</strong><p>Member 3’s licence component will plug into this learner record.</p></div>}
     </section>
     <div className="demo-note"><CreditCard /> Learner details are preview data until connected to the live API.</div>

@@ -51,3 +51,23 @@ export type ParentSummary = {
   invoices: Invoice[];
   recentProgress: { title: string; note: string; date: string }[];
 };
+
+export type LearnerHistoryItem = {
+  kind: string;
+  title: string;
+  detail?: string | null;
+  occurredAt: string;
+};
+
+export type FrontOfficeSummary = {
+  enquiriesThisMonth: number;
+  trialsThisWeek: number;
+  outstandingTotal: number;
+  learnersWithDues: number;
+  collectedThisMonth: number;
+  recentEnquiries: (Pick<Enquiry, 'id' | 'fullName' | 'phone' | 'status' | 'createdAt'> & {
+    course: string;
+    source: Enquiry['source'];
+    trialAt?: string;
+  })[];
+};
