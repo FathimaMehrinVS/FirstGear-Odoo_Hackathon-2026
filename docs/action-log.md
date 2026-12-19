@@ -13,3 +13,14 @@
 9. Created these logs and checked the local changes. No commit or push.
 
 Live PostgreSQL verification and the application schema remain pending. Lessons reference learners and enrollments from M1 and vehicles from M3.
+
+## Step 1b – Vehicle model for M2 scheduling
+
+1. Checked the branch, M2 scheduling queries, lesson foreign key, shared timestamps and test setup.
+2. Added the Vehicle model and revision 0002. Scheduling reads id, vehicle_type, status and deleted_at. Cars and scooters default to active. Maintenance, breakdown, retirement and soft deletion exclude vehicles from booking. M2 calculates availability for each time slot.
+3. Added unique registration numbers. The ORM removes whitespace and hyphens and converts letters to uppercase so formatting differences do not create duplicate vehicles.
+4. Tested the migration in memory and inspected the PostgreSQL upgrade SQL offline. The first run passed 27 tests and exposed a SQLite fixture issue when copying PostgreSQL constraints.
+5. Switched the test to M2's original table definitions with temporary learner and enrollment references. Verified migration rollback, invalid values, vehicle filtering, overlapping lessons, rescheduling and adjacent slots. All 28 tests passed with the existing Starlette warning.
+6. Updated both logs and checked Git status. No M2 files changed. No staging, commit or push.
+
+The vehicle model now resolves the lesson vehicle reference. Live PostgreSQL testing and the full lesson migration with M1's tables remain pending.
