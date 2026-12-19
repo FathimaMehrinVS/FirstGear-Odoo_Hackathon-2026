@@ -92,7 +92,8 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 1. Fetched the latest `origin/main` without changing the worktree. It contained 27 incoming commits; local `main` had one local commit.
 2. Created recovery branch `backup/main-before-safe-pull` at the pre-sync local `main` commit.
 3. Prepared a no-commit merge of `origin/main` into `main`. Resolved the seed runner conflict by retaining the incoming package-based imports and guarded role-seeding implementation, which also fixes module execution imports.
-4. Finalized the staged integration as a human-readable merge commit after the user asked to resolve the non-fast-forward push rejection. Kept the local enquiry-security commit and all fetched `origin/main` changes. The push outcome is recorded after remote verification.
+4. Finalized the staged integration as merge commit `1900541` after the user asked to resolve the non-fast-forward push rejection. Kept the local enquiry-security commit and all 27 fetched `origin/main` commits.
+5. Pushed `main` successfully to `origin` and verified that local `HEAD` matches `origin/main` with a clean worktree. No tests were run during this Git synchronization.
 
 ## Step 2c – Five local commits
 
