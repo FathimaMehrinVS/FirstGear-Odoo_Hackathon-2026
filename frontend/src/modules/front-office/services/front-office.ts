@@ -136,9 +136,9 @@ export async function getParentView(token: string) {
   };
 }
 
-export async function bookTrial(id: number, trialAt: string, pickupAddress: string): Promise<Enquiry> {
+export async function bookTrial(id: number, trialAt: string, pickupAddress: string, dateOfBirth?: string): Promise<Enquiry> {
   if (!withMocks()) {
-    await apiClient.post(`/enquiries/${id}/trial`, { starts_at: trialAt, pickup_address: pickupAddress });
+    await apiClient.post(`/enquiries/${id}/trial`, { starts_at: trialAt, pickup_address: pickupAddress, date_of_birth: dateOfBirth || null });
     const page = await listEnquiries();
     const scheduled = page.items.find((item) => item.id === id);
     if (!scheduled) throw new Error('Trial was booked, but the enquiry could not be reloaded.');

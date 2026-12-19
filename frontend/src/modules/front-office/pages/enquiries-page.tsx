@@ -30,7 +30,7 @@ export function EnquiriesPage() {
     onError: report,
   });
   const trialMutation = useMutation({
-    mutationFn: ({ id, trialAt, pickupAddress }: { id: number; trialAt: string; pickupAddress: string }) => bookTrial(id, trialAt, pickupAddress),
+    mutationFn: ({ id, trialAt, pickupAddress, dateOfBirth }: { id: number; trialAt: string; pickupAddress: string; dateOfBirth?: string }) => bookTrial(id, trialAt, pickupAddress, dateOfBirth),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
     onError: report,
   });
@@ -50,7 +50,7 @@ export function EnquiriesPage() {
     event.preventDefault();
     if (!trialEnquiry) return;
     const form = new FormData(event.currentTarget);
-    await trialMutation.mutateAsync({ id: trialEnquiry.id, trialAt: new Date(String(form.get('trialAt'))).toISOString(), pickupAddress: String(form.get('pickupAddress')).trim() });
+    await trialMutation.mutateAsync({ id: trialEnquiry.id, trialAt: new Date(String(form.get('trialAt'))).toISOString(), pickupAddress: String(form.get('pickupAddress')).trim(), dateOfBirth: String(form.get('dateOfBirth') || '') || undefined });
   }
 
   async function submitEnquiry(event: FormEvent<HTMLFormElement>) {
@@ -90,7 +90,7 @@ export function EnquiriesPage() {
           <label className="form-field full">Enquiry source<select className="form-control" name="source" required>{sources.map((source) => <option key={source}>{source}</option>)}</select></label>
         </div>
       </FormDialog>
-      {trialEnquiry && <FormDialog open onOpenChange={(open) => { if (!open) setTrialEnquiry(null); }} title="Schedule a trial lesson" description={`${trialEnquiry.fullName} · ${trialEnquiry.course}`} submitLabel="Book trial" submitting={trialMutation.isPending} onSubmit={(event) => void submitTrial(event)}><div className="form-grid"><label className="form-field full">Trial date and time<input className="form-control" name="trialAt" type="datetime-local" required min={new Date().toISOString().slice(0,16)} /></label><label className="form-field full">Pickup address<input className="form-control" name="pickupAddress" placeholder="Street, area, Pune" required /></label><p className="field-hint full">The trial will be scheduled through the Training API when mock mode is disabled.</p></div></FormDialog>}
+      {trialEnquiry && <FormDialog open onOpenChange={(open) => { if (!open) setTrialEnquiry(null); }} title="Schedule a trial lesson" description={`${trialEnquiry.fullName} · ${trialEnquiry.course}`} submitLabel="Book trial" submitting={trialMutation.isPending} onSubmit={(event) => void submitTrial(event)}><div className="form-grid"><label className="form-field full">Trial date and time<input className="form-control" name="trialAt" type="datetime-local" required min={new Date().toISOString().slice(0,16)} /></label><label className="form-field">Date of birth<input className="form-control" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0,10)} required={trialEnquiry.course.toLowerCase().includes('car')} /></label><label className="form-field">Pickup address<input className="form-control" name="pickupAddress" placeholder="Street, area, Pune" /></label><p className="field-hint full">Date of birth is needed to check the minimum age for a car course.</p></div></FormDialog>}
     </div>
   );
 }
