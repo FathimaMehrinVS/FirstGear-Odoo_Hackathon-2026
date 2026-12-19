@@ -86,3 +86,21 @@ def test_replay_and_extra(db, monkeypatch):
     s.book_lesson(db, actor, slot(45), "second")
     assert s.book_lesson(db, actor, slot(90), "third").lesson_type == "extra"
     charge.assert_called_once()
+@pytest.mark.parametrize("minutes,remaining", [(179, 1), (180, 2), (181, 2)])
+def test_cancel(db, minutes, remaining):
+    row = s.book_lesson(db, actor, slot(), "first")
+    s.cancel_lesson(db, actor, row.id, None, start - timedelta(minutes=minutes))
+    assert s.balance(db, s.enrollment(db, actor, 1))["remaining"] == remaining
+    assert s.book_lesson(db, actor, slot(), "replacement").id != row.id
+
+
+def test_move_and_privacy(db):
+    from app.modules.scheduling.router import Move
+    row = s.book_lesson(db, actor, slot(), "first")
+    move = Move(**slot(15).model_dump(), version=1)
+    assert s.reschedule_lesson(db, actor, row.id, move).version == 2
+    with pytest.raises(AppError) as exc:
+        s.reschedule_lesson(db, actor, row.id, move)
+    assert exc.value.code == "STALE_VERSION"
+    assert not s.lessons(db, User(id=21, role="learner"))
+    assert len(s.lessons(db, User(id=20, role="learner"))) == 1

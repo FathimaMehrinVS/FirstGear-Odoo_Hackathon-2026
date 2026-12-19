@@ -140,3 +140,51 @@ def view(row):
         "id", "enrollment_id", "learner_id", "instructor_id", "vehicle_id",
         "lesson_type", "status", "version", "needs_attention")},
         "starts_at": utc(row.starts_at), "ends_at": utc(row.ends_at)}
+def scheduled(db, actor, lid):
+    row = db.scalar(select(Lesson).where(Lesson.id == lid).with_for_update())
+    if not row:
+        raise NotFound()
+    enr = enrollment(db, actor, row.enrollment_id, lock=True)
+    require(row.status == "scheduled", "INVALID_TRANSITION", "Lesson already closed", 409)
+    return row, enr
+
+
+def cancel_lesson(db, actor, lid, reason, now=None):
+    row, enr = scheduled(db, actor, lid)
+    now = now or datetime.now(UTC)
+    require(utc(row.starts_at) > now, "INVALID_TRANSITION", "Lesson already started", 409)
+    late = utc(row.starts_at) - now < timedelta(hours=3)
+    row.status = "late_cancelled" if late else "cancelled"
+    row.cancelled_at, row.cancel_reason = now, reason
+    row.version += 1
+    if not late and row.lesson_type in ("extra", "refresher"):
+        billing("void_lesson_charge", db, enr, row)
+    return row
+
+
+def reschedule_lesson(db, actor, lid, req):
+    row, enr = scheduled(db, actor, lid)
+    require(row.version == req.version, "STALE_VERSION", "Refresh before moving", 409)
+    require(utc(row.starts_at) - datetime.now(UTC) >= timedelta(hours=3),
+            "INVALID_TRANSITION", "Too late to move this lesson", 409)
+    row.starts_at, row.ends_at = validate(db, enr, req, row.id)
+    row.vehicle_id, row.instructor_id = req.vehicle_id, req.instructor_id
+    row.needs_attention = False
+    row.version += 1
+    return row
+
+
+def lessons(db, actor, day=None, instructor_id=None, vehicle_id=None, learner_id=None):
+    query = select(Lesson)
+    if actor.role == "learner":
+        query = query.where(Lesson.learner_id == text("(SELECT id FROM learners WHERE user_id=:uid)")).params(uid=actor.id)
+    if actor.role == "instructor":
+        query = query.where(Lesson.instructor_id.in_(select(Instructor.id).where(Instructor.user_id == actor.id)))
+    for column, value in ((Lesson.instructor_id, instructor_id), (Lesson.vehicle_id, vehicle_id),
+                          (Lesson.learner_id, learner_id)):
+        if value is not None:
+            query = query.where(column == value)
+    if day:
+        start = datetime(day.year, day.month, day.day, tzinfo=LOCAL)
+        query = query.where(Lesson.starts_at >= utc(start), Lesson.starts_at < utc(start + timedelta(days=1)))
+    return [view(row) for row in db.scalars(query.order_by(Lesson.starts_at))]
