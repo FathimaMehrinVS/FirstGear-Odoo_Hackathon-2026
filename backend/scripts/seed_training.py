@@ -4,6 +4,7 @@ import os
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import hash_password
 from app.modules.auth.models import User
 from app.modules.instructors.models import Instructor
@@ -29,6 +30,8 @@ SKILLS = {
 
 def seed_master(db: Session) -> None:
     """Insert missing profiles and skills without resetting existing demo data."""
+    if settings.app_env.strip().lower() in {"production", "prod"}:
+        raise RuntimeError("Demo training seeds are disabled in production")
     for number, (name, gender, shift, vehicle) in enumerate(TEACHERS, 1):
         email = f"instructor{number:02d}@firstgear.test"
         user = db.scalar(select(User).where(User.email == email))

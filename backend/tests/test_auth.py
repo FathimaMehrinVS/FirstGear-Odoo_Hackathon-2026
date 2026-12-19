@@ -33,8 +33,8 @@ def test_login_and_permissions(role, password_hash):
                     password_hash=password_hash)
         db.add(user)
         if role in ("learner", "instructor"):
-            db.execute(text(f"CREATE TABLE {role}s (id INTEGER, user_id INTEGER)"))
-            db.execute(text(f"INSERT INTO {role}s VALUES (42, 1)"))
+            db.execute(text(f"CREATE TABLE {role}s (id INTEGER, user_id INTEGER, deleted_at TEXT, is_active BOOLEAN)"))
+            db.execute(text(f"INSERT INTO {role}s VALUES (42, 1, NULL, TRUE)"))
         db.commit()
         client = TestClient(app)
         payload = {"email": user.email, "password": "wrong"}
@@ -49,6 +49,10 @@ def test_login_and_permissions(role, password_hash):
         if role in ("learner", "instructor"):
             assert profile[role + "_id"] == 42
         assert client.get("/owner").status_code == (200 if role == "owner" else 403)
+        if role in ("learner", "instructor"):
+            db.execute(text(f"UPDATE {role}s SET deleted_at = CURRENT_TIMESTAMP"))
+            db.commit()
+            assert client.get("/v1/auth/me").status_code == 403
         user.is_active = False
         db.commit()
         assert client.get("/v1/auth/me").status_code == 401

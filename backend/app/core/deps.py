@@ -16,8 +16,13 @@ def get_current_user(credentials=Depends(bearer), db=Depends(get_db)):
     require(user and user.is_active and not user.deleted_at, "UNAUTHORIZED", "Sign in required", 401)
     user.learner_id = None
     user.instructor_id = None
-    if user.role in ("learner", "instructor"):
-        profile_id = db.scalar(text(f"SELECT id FROM {user.role}s WHERE user_id = :uid"), {"uid": user.id})
+    queries = {
+        "learner": "SELECT id FROM learners WHERE user_id=:uid AND deleted_at IS NULL",
+        "instructor": "SELECT id FROM instructors WHERE user_id=:uid AND deleted_at IS NULL AND is_active",
+    }
+    if user.role in queries:
+        profile_id = db.scalar(text(queries[user.role]), {"uid": user.id})
+        require(profile_id is not None, "FORBIDDEN", "Active profile required", 403)
         setattr(user, user.role + "_id", profile_id)
     return user
 

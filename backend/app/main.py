@@ -13,7 +13,8 @@ from app.core.logging import log_request
 
 
 def create_app():
-    app = FastAPI(title="FirstGear")
+    production = settings.app_env.strip().lower() in {"production", "prod"}
+    app = FastAPI(title="FirstGear", openapi_url=None if production else "/openapi.json")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],

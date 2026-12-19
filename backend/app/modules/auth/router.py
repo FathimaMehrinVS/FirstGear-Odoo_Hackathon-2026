@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
@@ -26,13 +26,6 @@ def login(body: Login, db=Depends(get_db)):
 
 
 @router.get("/me")
-def me(user=Depends(get_current_user), db=Depends(get_db)):
-    profile = dict(id=user.id, full_name=user.full_name, email=user.email, role=user.role,
-                   learner_id=None, instructor_id=None)
-    queries = {
-        "learner": "SELECT id FROM learners WHERE user_id = :uid",
-        "instructor": "SELECT id FROM instructors WHERE user_id = :uid",
-    }
-    if user.role in queries:
-        profile[user.role + "_id"] = db.scalar(text(queries[user.role]), {"uid": user.id})
-    return profile
+def me(user=Depends(get_current_user)):
+    return dict(id=user.id, full_name=user.full_name, email=user.email, role=user.role,
+                learner_id=user.learner_id, instructor_id=user.instructor_id)
