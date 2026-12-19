@@ -111,3 +111,6 @@ After removing an unused PageHeader import, npm run build passed TypeScript and 
 ## 2026-12-19 — use live APIs and open enquiry shortcuts directly
 
 Removed the preview bypass from App, login, Road Rush and the front-office service. A failed request now stays visible instead of using sample records. Dashboard enquiry actions pass state to open the form. Course choices come from GET /v1/courses. TypeScript passed after removing an unused score binding. Parent sharing still needs privacy and availability fixes.
+## 2026-12-19 — protect financial data and manage expiring links
+
+Learner routes, schemas and service limit GET /v1/parent/{token} to read-only progress, next lesson and licence stage. The previous response exposed invoices and failed the privacy test. GET /v1/parent-sharing checks the school setting. Staff and owners can POST or DELETE /v1/learners/{id}/parent-link. Creation replaces the prior grant. Learner detail shows a countdown for the newly issued link. Raw URLs are not saved in the learner record. Enable PARENT_LINKS_ENABLED=true in the server environment only for schools allowing sharing. Five owner auth tests passed on SQLite including replacement, expiration, revocation and privacy. TypeScript passed.

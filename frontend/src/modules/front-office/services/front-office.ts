@@ -53,8 +53,8 @@ export async function listDues(): Promise<Page<LearnerDue>> {
   return { total: first.total, items: rows.map((row) => ({ learnerId: row.learner_id, fullName: row.full_name, phone: row.phone, due: amount(row.due), oldestInvoiceDate: row.oldest_invoice_date })) };
 }
 
-export async function createParentLink(id: number): Promise<{ path: string }> {
-  const { data } = await apiClient.post<{ path: string }>(`/learners/${id}/parent-link`);
+export async function createParentLink(id: number): Promise<{ path: string; expires_at: string }> {
+  const { data } = await apiClient.post<{ path: string; expires_at: string }>(`/learners/${id}/parent-link`);
   return data;
 }
 
@@ -165,22 +165,17 @@ export async function getParentView(token: string): Promise<import('../types').P
   const { data } = await apiClient.get<{
     learner: { full_name: string; course: string | null; next_lesson: string | null };
     balance: { total: number; consumed: number; booked: number; remaining: number };
-    due: string;
+    licence?: { stage?: string };
     progress: { skill: string; rating: number; lesson_date: string | null; remarks: string | null }[];
-    invoices: { id: number; invoice_no: string; issue_date: string; total_amount: string; amount_paid: string; status: string }[];
   }>(`/parent/${token}`);
   const learner: Learner = {
     id: 0, fullName: data.learner.full_name, phone: '', email: '', course: data.learner.course ?? 'Course details unavailable', status: 'active',
-    lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total, balanceDue: amount(data.due),
+    lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total,
     nextLesson: data.learner.next_lesson ?? undefined,
   };
   return {
     learner,
-    invoices: data.invoices.map((invoice) => ({
-      id: invoice.id, number: invoice.invoice_no, learnerId: learner.id, learnerName: learner.fullName,
-      issuedAt: invoice.issue_date, courseFee: 0, cgst: 0, sgst: 0, governmentFee: 0,
-      total: amount(invoice.total_amount), paid: amount(invoice.amount_paid), status: invoice.status as Invoice['status'],
-    })),
+    licenceStage: data.licence?.stage,
     recentProgress: data.progress.map((item) => ({ title: item.skill, note: [item.remarks, `Instructor rating: ${item.rating}/5`].filter(Boolean).join(' · '), date: item.lesson_date ?? '' })),
   };
 }

@@ -122,11 +122,6 @@ def get_parent_view(db: Session, token: str) -> dict:
         licence = get_licence_summary(db, learner.id)
     except (ImportError, AttributeError):
         pass
-    due = db.scalar(select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0)).where(
-        Invoice.learner_id == learner.id, Invoice.status != "void"
-    )) or 0
-    invoices = db.scalars(select(Invoice).where(Invoice.learner_id == learner.id)
-                          .order_by(Invoice.issue_date.desc(), Invoice.id.desc())).all()
     next_lesson = None
     try:
         from app.modules.scheduling.models import Lesson
@@ -141,12 +136,14 @@ def get_parent_view(db: Session, token: str) -> dict:
     progress = [dict(skill=row["name"], rating=row["rating"], lesson_date=row["date"].astimezone(LOCAL).date())
                 for row in get_progress(db, SimpleNamespace(role="parent"), learner.id)]
     return {"learner": {"full_name": learner.full_name, "course": course, "next_lesson": next_lesson},
-            "balance": balance, "progress": progress, "licence": licence, "due": str(due), "invoices": invoices}
+            "balance": balance, "progress": progress, "licence": licence}
 
 
 def get_parent_link(db: Session, learner_id: int) -> dict:
     from app.modules.auth.grants import issue
     get_learner(db, learner_id)
+    from app.modules.auth.models import AccessGrant
     token = issue(db, f"parent:{learner_id}")
+    expiry = db.scalar(select(AccessGrant.expires_at).where(AccessGrant.subject == f"parent:{learner_id}"))
     db.commit()
-    return {"learner_id": learner_id, "token": token, "path": f"/p/{token}"}
+    return {"learner_id": learner_id, "token": token, "path": f"/p/{token}", "expires_at": expiry}

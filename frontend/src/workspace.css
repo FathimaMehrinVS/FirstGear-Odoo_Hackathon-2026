@@ -135,3 +135,7 @@
     .app-shell .stat-grid {grid-template-columns:1fr}
   }
 }
+
+.sharing-panel {padding:24px;margin-bottom:20px}
+.sharing-panel p {color:var(--muted);line-height:1.6}
+.sharing-panel .header-actions {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}

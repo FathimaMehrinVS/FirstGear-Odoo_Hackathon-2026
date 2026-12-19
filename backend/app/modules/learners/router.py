@@ -31,6 +31,11 @@ def get_history(learner_id: int, db: Session = Depends(get_db), actor=Depends(re
     return service.get_learner_history(db, learner_id, actor)
 
 
+@router.get("/parent-sharing")
+def sharing_status(actor=Depends(require_roles("owner", "staff"))):
+    return {"enabled": settings.parent_links_enabled}
+
+
 @router.post("/learners/{learner_id}/parent-link", response_model=ParentLinkOut)
 def post_parent_link(learner_id: int, response: Response, db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
     if not settings.parent_links_enabled:

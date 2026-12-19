@@ -1,3 +1,5 @@
+import { apiClient } from '@/shared/api/api-client';
+import { useEffect } from 'react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -19,11 +21,9 @@ export function LearnerDetailPage() {
   const { id = '' } = useParams();
   const learnerId = Number(id);
   const [activeTab, setActiveTab] = useState<DetailTab>('Overview');
-  const [parentLinkCopied, setParentLinkCopied] = useState(false);
   const learnerQuery = useQuery({ queryKey: ['learner', learnerId], queryFn: () => getLearner(learnerId), enabled: Number.isFinite(learnerId) });
   const invoiceQuery = useQuery({ queryKey: ['invoices'], queryFn: listInvoices, enabled: activeTab === 'Billing' });
   const historyQuery = useQuery({ queryKey: ['learner-history', learnerId], queryFn: () => getLearnerHistory(learnerId), enabled: Number.isFinite(learnerId) && activeTab === 'Timeline' });
-  const parentLinkMutation = useMutation({ mutationFn: () => createParentLink(learnerId) });
   const learner = learnerQuery.data;
   const invoices = (invoiceQuery.data?.items ?? []).filter((invoice) => invoice.learnerId === learnerId);
 
@@ -38,19 +38,10 @@ export function LearnerDetailPage() {
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
   ];
 
-  async function copyParentLink(path: string) {
-    try {
-      await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
-      setParentLinkCopied(true);
-    } catch {
-      window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Clipboard access is unavailable. Open the parent view and copy its address.' } }));
-    }
-  }
-
   return <div>
     <div className="back-row"><Link className="back-link" to="/learners"><ArrowLeft /> Learners</Link></div>
-    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /><button className="secondary-button" type="button" disabled={parentLinkMutation.isPending} onClick={() => { setParentLinkCopied(false); parentLinkMutation.mutate(); }}>{parentLinkMutation.isPending ? 'Creating link…' : 'Create parent link'}</button>{parentLinkMutation.data && <><Link className="text-link" target="_blank" rel="noreferrer" to={parentLinkMutation.data.path}>Open parent view →</Link><button className="secondary-button" type="button" onClick={() => void copyParentLink(parentLinkMutation.data!.path)}>{parentLinkCopied ? 'Copied' : 'Copy link'}</button></>}</div>} />
-    {parentLinkMutation.isError && <ErrorCard message="Parent link could not be created." onRetry={() => parentLinkMutation.mutate()} />}
+    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /></div>} />
+    <ParentSharing key={learnerId} learnerId={learnerId} />
     <section className="panel detail-hero"><span className="detail-avatar">{learner.fullName.split(' ').map((part) => part[0]).slice(0,2).join('')}</span><div><h2>{learner.fullName}</h2><p>{learner.phone} · {learner.email}</p></div></section>
     <section className="detail-metrics metric-gap"><div className="detail-metric"><span>Course progress</span><strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined ? `${learner.lessonsCompleted} / ${learner.lessonsTotal} lessons` : 'Not available'}</strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined && <div className="progress-track progress-spaced"><span style={{ width: `${learner.lessonsTotal ? Math.min(100, Math.round(learner.lessonsCompleted / learner.lessonsTotal * 100)) : 0}%` }} /></div>}</div><div className="detail-metric"><span>Balance due</span><strong>{learner.balanceDue === undefined ? 'Not available' : <Money amount={learner.balanceDue} />}</strong><small className="table-secondary">Across open invoices</small></div><div className="detail-metric"><span>Next lesson</span><strong>{learner.nextLesson ? formatDateTime(learner.nextLesson) : 'Not available'}</strong></div></section>
     <section className="panel detail-panel">
@@ -63,4 +54,55 @@ export function LearnerDetailPage() {
       {activeTab === 'Licence' && <div className="integration-placeholder"><FileText /><strong>Licence tab is reserved for Compliance.</strong><p>Member 3’s licence component will plug into this learner record.</p></div>}
     </section>
   </div>;
+}
+
+function ParentSharing({ learnerId }: { learnerId: number }) {
+  const status = useQuery({ queryKey: ['parent-sharing'], queryFn: async () =>
+    (await apiClient.get<{enabled:boolean}>('/parent-sharing')).data });
+  const [parentLinkCopied, setParentLinkCopied] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const create = useMutation({ mutationFn: () => createParentLink(learnerId),
+    onSuccess: () => { setNow(Date.now()); setParentLinkCopied(false); revoke.reset(); } });
+  const revoke = useMutation({ mutationFn: () => apiClient.delete('/learners/'+learnerId+'/parent-link'),
+    onSuccess: () => create.reset() });
+  useEffect(() => {
+    if (!create.data) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [create.data]);
+  const seconds = Math.max(0, Math.ceil((Date.parse(create.data?.expires_at ?? '') - now)/1000));
+  const busy = create.isPending || revoke.isPending;
+  async function copyParentLink(path: string) {
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
+      setParentLinkCopied(true);
+    } catch {
+      window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Clipboard access is unavailable. Open the parent view and copy its address.' } }));
+    }
+  }
+
+
+  return <section className="panel sharing-panel">
+    <h2>Parent access</h2>
+    {status.isError ? <ErrorCard message="Unable to check sharing settings." onRetry={()=>void status.refetch()}/> :
+      status.isPending ? <p>Checking access…</p> : !status.data.enabled ?
+      <p>Parent sharing is disabled by the school.</p> : <>
+      <p>Read-only progress and licence status. Creating a link replaces the previous link and expires in 24 hours.</p>
+      <div className="header-actions">
+        <button className="primary-button" disabled={busy} onClick={()=>{
+          if (confirm('Replace any existing parent link for this learner?')) create.mutate();
+        }}>Create parent link</button>
+        <button className="secondary-button" disabled={busy} onClick={()=>{
+          if (confirm('Revoke parent access for this learner?')) revoke.mutate();
+        }}>Revoke access</button>
+      </div>
+      {create.data && (seconds > 0 ? <div className="header-actions">
+        <Link className="text-link" target="_blank" rel="noreferrer" to={create.data.path}>Open parent view →</Link>
+        <button className="secondary-button" onClick={()=>void copyParentLink(create.data!.path)}>{parentLinkCopied?'Copied':'Copy link'}</button>
+        <span>Expires in {Math.floor(seconds/3600)}h {Math.floor(seconds/60)%60}m {seconds%60}s</span>
+      </div> : <p>Link expired</p>)}
+      {revoke.isSuccess && !create.isPending && <p role="status">Parent access revoked.</p>}
+      {(create.isError || revoke.isError) && <p role="alert">Unable to update access. Check your connection and retry.</p>}
+    </>}
+  </section>;
 }

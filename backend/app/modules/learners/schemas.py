@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -41,6 +40,7 @@ class ParentLinkOut(BaseModel):
     learner_id: int
     token: str
     path: str
+    expires_at: datetime
 
 
 class LearnerOut(BaseModel):
@@ -91,20 +91,8 @@ class ParentProgressOut(BaseModel):
     remarks: str | None = None
 
 
-class ParentInvoiceOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-    invoice_no: str
-    issue_date: date
-    total_amount: Decimal
-    amount_paid: Decimal
-    status: str
-
-
 class ParentViewOut(BaseModel):
     learner: ParentLearnerOut
     balance: dict[str, int | str] = Field(default_factory=dict)
     progress: list[ParentProgressOut] = Field(default_factory=list)
     licence: dict[str, str | None] | None = None
-    due: str | None = None
-    invoices: list[ParentInvoiceOut] = Field(default_factory=list)
