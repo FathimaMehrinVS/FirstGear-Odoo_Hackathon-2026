@@ -26,6 +26,13 @@ export function LessonsTab({learnerId}:{learnerId:number}) {
   return <section><h2>Lesson history</h2>{q.error?.message || (q.isPending ? "Loading…" : !q.data?.length && "No lessons")}
     {q.data?.map(l=><p key={l.id}>{time(l.starts_at)} · {l.status}</p>)}</section>
 }
+// Phone browsers on a local network may not expose randomUUID.
+function bookingKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, "0")
+  ).join("")
+}
+
 export function Training() {
   const { user, logout, api } = useAuth()
   const cache = useQueryClient()
@@ -35,7 +42,7 @@ export function Training() {
   const [eid,setEid] = useState("")
   const [moving,setMoving] = useState<Lesson|null>(null)
   const [selected,setSelected] = useState("")
-  const [key,setKey] = useState(()=>crypto.randomUUID())
+  const [key,setKey] = useState(bookingKey)
   const lessons = useQuery({queryKey:[instructor?"my-day":"lessons",learner?"mine":day],
     queryFn:()=>api<Lesson[]>(instructor?"/instructors/me/today":learner?"/lessons":"/lessons?date="+day)})
   const slots = useQuery({queryKey:["availability",eid,day],enabled:!!eid,
@@ -48,7 +55,7 @@ export function Training() {
     mutationFn:({path,body,method="POST"}:{path:string;body?:unknown;method?:string})=>
       api(path,{method,body:JSON.stringify(body),headers:path==="/lessons"?{"Idempotency-Key":key}:{}}),
     onSuccess:async()=>{
-      setMoving(null);setSelected("");setKey(crypto.randomUUID())
+      setMoving(null);setSelected("");setKey(bookingKey())
       await Promise.all(["lessons","availability","balance","learner","my-day","progress"].map(k=>cache.invalidateQueries({queryKey:[k]})))
     }
   })
@@ -64,7 +71,7 @@ export function Training() {
       <label>Enrollment number<input type="number" min="1" disabled={!!moving} value={eid} onChange={e=>{setEid(e.target.value);setSelected("")}}/></label>
       {moving && <button onClick={()=>setMoving(null)}>Stop moving</button>}</div>
       {balance.data && <p>{balance.data.remaining} left · {balance.data.booked} booked · {balance.data.consumed} used</p>}
-      {eid && <form onChange={()=>setKey(crypto.randomUUID())} onSubmit={e=>{
+      {eid && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
         e.preventDefault()
         if (!chosen) return
         const data = new FormData(e.currentTarget)
