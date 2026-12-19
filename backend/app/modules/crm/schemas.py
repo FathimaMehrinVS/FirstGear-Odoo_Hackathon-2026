@@ -53,11 +53,7 @@ class EnquiryUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, min_length=10, max_length=15)
     source: Source | None = None
-    course_id: int | None = None
-    has_learner_licence: bool | None = None
     preferred_time: str | None = Field(default=None, max_length=40)
-    pickup_address: str | None = None
-    wants_trial: bool | None = None
     follow_up_on: date | None = None
     lost_reason: str | None = Field(default=None, max_length=200)
     notes: str | None = None
@@ -130,8 +126,8 @@ class ConvertOut(BaseModel):
     enrollment_id: int
     invoice_id: int
     licence_application_id: int | None = None
+    activation_state: str
     balance: dict[str, int]
-    parent_token: str | None = None
 
 
 class FrontOfficeRecentEnquiryOut(BaseModel):
