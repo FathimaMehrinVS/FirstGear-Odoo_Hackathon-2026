@@ -494,6 +494,9 @@ def main():
         dry_report(proposal)
         if not (args.apply or args.apply_supabase): return
         if args.apply:
+            configured_target = make_url(settings.database_url)
+            if configured_target.get_backend_name() != "sqlite" and configured_target.host not in {"localhost", "127.0.0.1", "::1"}:
+                raise RuntimeError("--apply is restricted to local databases; remote database writes are blocked")
             _assert_local_target(db)
         if args.apply_supabase:
             configured_target = make_url(settings.database_url)

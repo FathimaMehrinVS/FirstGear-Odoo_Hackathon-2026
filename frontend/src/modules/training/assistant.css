@@ -1,16 +1,19 @@
 .gear-assistant {
-  position:fixed;right:clamp(14px,2vw,32px);bottom:max(22px,env(safe-area-inset-bottom));z-index:12;
+  position:fixed;right:clamp(14px,2vw,32px);bottom:max(22px,env(safe-area-inset-bottom));z-index:1000;pointer-events:none;
   font:14px/1.5 "DM Sans",sans-serif;color:#faf5ef;--lift:98px;
 }
 .mobile-shell .gear-assistant {bottom:calc(94px + env(safe-area-inset-bottom));--lift:176px}
-.gear-assistant button {display:inline-flex;align-items:center;justify-content:center;border:none;color:inherit;background:transparent;font:inherit;cursor:pointer}
+.gear-assistant button {pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;border:none;color:inherit;background:transparent;font:inherit;cursor:pointer}
 .gear-assistant button:disabled {opacity:.5;cursor:default}
 .gear-assistant .gear-launch,.gear-assistant form button {
   border-radius:50%;background:linear-gradient(130deg,#ffb55e,#ff6c20);color:#28150b;width:56px;height:56px;
   box-shadow:0 8px 30px #ff712635,0 2px 12px #0005,inset 0 1px #fff7;
 }
-.gear-assistant .gear-launch:hover {filter:brightness(1.12)}
+.gear-assistant .gear-launch:hover {filter:brightness(1.12);transform:translateY(-2px)}
+.gear-assistant .gear-launch:focus-visible {outline:3px solid #fff;outline-offset:4px}
+.gear-assistant .gear-retry {color:#ffb376;padding:9px 14px}
 .gear-assistant section {
+  pointer-events:auto;
   position:absolute;right:0;bottom:68px;width:min(384px,calc(100vw - 32px));height:min(550px,calc(100dvh - var(--lift) - env(safe-area-inset-bottom)));
   display:flex;flex-direction:column;overflow:auto;background:radial-gradient(ellipse at top left,#512d1d,transparent 42%),#19181d;
   border:1px solid #ffffff26;border-radius:24px;box-shadow:0 24px 72px #0009;

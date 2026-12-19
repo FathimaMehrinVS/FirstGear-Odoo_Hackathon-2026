@@ -18,6 +18,7 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
 
   const { pathname } = useLocation();
   const page = navItems.find(item => pathname.startsWith(item.path))?.label;
+  const showAssistant = ['/overview', '/enquiries', '/schedule', '/billing'].includes(pathname);
   const date = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date());
 
   return (
@@ -62,7 +63,7 @@ export function StaffLayout({ children, additionalNav = [] }: StaffLayoutProps) 
         <div className="page-content">{children}</div>
         <ToastViewport />
       </main>
-      <AssistantWidget />
+      {showAssistant && <AssistantWidget />}
     </div>
   );
 }

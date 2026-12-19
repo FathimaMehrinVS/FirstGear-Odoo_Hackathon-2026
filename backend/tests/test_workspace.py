@@ -41,6 +41,21 @@ def test_assistant_authorized_topics(client, db, auth_headers, monkeypatch):
     for role in ("owner", "staff", "learner", "instructor"):
         headers = auth_headers(role)
         db.commit()
+        status = client.get("/v1/assistant/status", headers=headers)
+        assert status.status_code == 200
+        suggestions = status.json()["suggestions"]
+        if role == "learner":
+            assert "My upcoming classes" in suggestions
+            assert "My outstanding fees" in suggestions
+            assert "Lessons needing attention" not in suggestions
+            assert "School outstanding dues" not in suggestions
+        elif role == "instructor":
+            assert "My assigned classes today" in suggestions
+            assert "School outstanding dues" not in suggestions
+        else:
+            assert "Today’s school schedule" in suggestions
+            assert "Lessons needing attention" in suggestions
+            assert "My upcoming classes" not in suggestions
         def ask(question):
             response = client.post("/v1/assistant/chat", headers=headers, json={"message": question})
             assert response.status_code == 200

@@ -64,7 +64,7 @@ To try the updated API, use a fresh disposable local database with APP_ENV=test,
 
 ## Live workspace and optional Groq assistant
 
-Open http://localhost:5173/login. The frontend uses FastAPI only. The assistant button is in the lower right of signed-in workspaces. Its session history stays in the open workspace. Each question stands alone. The local mode supports the suggested topics even when Groq is disabled.
+Open http://localhost:5173/login. The frontend uses FastAPI only. The assistant appears on office overview, enquiry, schedule and billing pages, and in learner and instructor training workspaces. It is hidden from sign-in, parent views, learner and invoice detail pages, and Road Rush. Its suggestions and introduction change by role. Learner schedule answers use only that learner's own lessons; instructor answers use assigned lessons; office answers use school-wide data. Session history stays in the open workspace. The local mode supports the suggested topics even when Groq is disabled.
 
 Use the ignored backend/.env file. Leave the key blank until ready.
 

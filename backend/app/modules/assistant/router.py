@@ -26,25 +26,33 @@ def status(actor=access):
 
 
 def topics(role):
-    choices = {"cancel": "Cancellation rules", "today": "Today’s lessons",
-               "next": "Next scheduled lesson", "unread": "Unread notifications"}
+    choices = {"cancel": "Cancellation rules", "unread": "Unread notifications"}
     if role == "learner":
-        choices.update(left="Lessons left to book", weak="Weakest skill",
+        choices.update(today="My classes today", upcoming="My upcoming classes",
+                       next="My next class", left="Lessons left to book", weak="Weakest skill",
                        fees="My outstanding fees", licence="My licence status")
+    elif role == "instructor":
+        choices.update(today="My assigned classes today", next="My next lesson")
     if role in ("owner", "staff"):
-        choices.update(attention="Lessons needing attention", dues="School outstanding dues",
+        choices.update(today="Today’s school schedule", next="Next school lesson",
+                       attention="Lessons needing attention", dues="School outstanding dues",
                        leads="Enquiries this month", trials="Trials this week")
     return choices
 
 
 def local_topic(message, allowed):
-    terms = {"cancel": ("cancel",), "today": ("today",), "next": ("next", "upcoming"),
+    terms = {"cancel": ("cancel",), "today": ("today",), "next": ("next",),
              "left": ("left", "remaining", "credits"), "weak": ("weak", "skill", "practice"),
              "attention": ("attention", "substitute"), "unread": ("notification", "unread"),
              "fees": ("fee", "due", "owe"), "licence": ("licence", "license"),
-             "dues": ("dues", "outstanding"), "leads": ("enquir", "lead"), "trials": ("trial",)}
-    return next((key for key, words in terms.items() if key in allowed and
-                 any(word in message.casefold() for word in words)), "unknown")
+             "dues": ("dues", "outstanding"), "leads": ("enquir", "lead"), "trials": ("trial",),
+             "upcoming": ("upcoming", "classes", "lessons", "lesson")}
+    normalized = message.casefold()
+    topic = next((key for key, words in terms.items() if key in allowed and
+                  any(word in normalized for word in words)), None)
+    if topic is None and "next" in allowed and "upcoming" in normalized:
+        return "next"
+    return topic or "unknown"
 
 
 @router.post("/chat")
@@ -62,19 +70,39 @@ def chat(body: Question, actor=access, db=Depends(get_db)):
     def reply(answer, source="Training rules"):
         return dict(answer=answer, source=source, mode=mode, suggestions=list(allowed.values()), actions=[])
 
+    def scheduled_answer(rows, heading, empty):
+        now = datetime.now(service.UTC)
+        upcoming = [row for row in rows if row["status"] == "scheduled" and service.utc(row["starts_at"]) > now]
+        if not upcoming:
+            return reply(empty, "Schedule")
+        lines = []
+        for row in upcoming[:5]:
+            when = service.utc(row["starts_at"]).astimezone(service.LOCAL)
+            lesson = "Trial lesson" if row["lesson_type"] == "trial" else "Driving lesson"
+            lines.append(f"{when:%a %d %b at %H:%M} · {lesson}")
+        return reply(heading + ": " + "; ".join(lines), "Schedule")
+
     if topic not in allowed:
         return reply("I can only answer questions in your workspace. Try a suggestion below.", "Help")
     if topic == "today":
-        rows = service.lessons(db, actor, datetime.now(service.LOCAL).date())
+        today = datetime.now(service.LOCAL).date()
+        rows = service.lessons(db, actor, today)
+        if actor.role in ("learner", "instructor"):
+            subject = "Your remaining classes today" if actor.role == "learner" else "Your assigned lessons today"
+            return scheduled_answer(rows, subject, "You have no more lessons scheduled today.")
         count = sum(row["status"] == "scheduled" for row in rows)
         return reply(f"Today’s schedule has {count} scheduled lessons and {len(rows)} total entries.", "Schedule")
+    if topic == "upcoming" and actor.role == "learner":
+        return scheduled_answer(service.lessons(db, actor), "Your upcoming classes",
+                                "You have no upcoming lessons booked.")
     if topic == "next":
         now = datetime.now(service.UTC)
         for row in service.lessons(db, actor):
             if row["status"] == "scheduled" and service.utc(row["starts_at"]) > now:
                 when = service.utc(row["starts_at"]).astimezone(service.LOCAL)
-                return reply(f"The next lesson starts {when:%d %b %Y at %H:%M %Z}.", "Schedule")
-        return reply("No upcoming lessons.", "Schedule")
+                subject = "Your next class" if actor.role == "learner" else "Your next lesson" if actor.role == "instructor" else "The next school lesson"
+                return reply(f"{subject} starts {when:%d %b %Y at %H:%M %Z}.", "Schedule")
+        return reply("No upcoming lessons.", "Schedule") if actor.role in ("learner", "instructor") else reply("There are no upcoming school lessons.", "Schedule")
     if topic == "unread":
         from app.modules.notifications.models import Notification
         count = db.scalar(select(func.count(Notification.id)).where(

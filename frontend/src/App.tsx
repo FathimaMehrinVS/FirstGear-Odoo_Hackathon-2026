@@ -29,8 +29,8 @@ export default function App() {
     <Route path="/login" element={<LoginPage />} />
     <Route path="/p/:token" element={<ParentViewPage />} />
     <Route path="/m/road-rush" element={<RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
-    <Route path="/m/home" element={<RequireRole roles={['learner']}><MobileLayout navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
-    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/home" element={<RequireRole roles={['learner']}><MobileLayout showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="*" element={<StaffRoutes />} />
   </Routes>;
 }

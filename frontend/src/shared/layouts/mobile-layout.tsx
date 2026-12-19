@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '@/shared/types/common';
 
-type MobileLayoutProps = { children: ReactNode; navItems: NavItem[] };
+type MobileLayoutProps = { children: ReactNode; navItems: NavItem[]; showAssistant?: boolean };
 
-export function MobileLayout({ children, navItems }: MobileLayoutProps) {
+export function MobileLayout({ children, navItems, showAssistant = false }: MobileLayoutProps) {
   return (
     <div className="mobile-shell">
       <main className="mobile-content">{children}</main>
@@ -16,7 +16,7 @@ export function MobileLayout({ children, navItems }: MobileLayoutProps) {
           </NavLink>
         ))}
       </nav>
-      <AssistantWidget />
+      {showAssistant && <AssistantWidget />}
     </div>
   );
 }
