@@ -30,7 +30,7 @@ export function FrontOfficeHome() {
           <h1>{greeting}, <span>{name}</span></h1>
           <p className="page-subtitle">Enquiries, lessons and payments at a glance.</p>
           <div className="welcome-actions">
-            <Link className="primary-button" to="/enquiries"><Plus /> Add enquiry</Link>
+            <Link className="primary-button" to="/enquiries" state={{ create: true }}><Plus /> Add enquiry</Link>
             <Link className="secondary-button" to="/schedule"><CalendarDays size={16}/> Schedule</Link>
           </div>
         </div>
@@ -59,7 +59,7 @@ export function FrontOfficeHome() {
 
         <aside className="panel action-panel">
           <div className="panel-heading"><div><h2>Quick actions</h2><p>Common front office tasks</p></div></div>
-          <Link className="action-link" to="/enquiries"><span className="action-icon action-orange"><UserRoundPlus /></span><span><strong>Record an enquiry</strong><small>Add a new learner lead</small></span><span aria-hidden="true">→</span></Link>
+          <Link className="action-link" to="/enquiries" state={{ create: true }}><span className="action-icon action-orange"><UserRoundPlus /></span><span><strong>Record an enquiry</strong><small>Add a new learner lead</small></span><span aria-hidden="true">→</span></Link>
           <Link className="action-link" to="/learners"><span className="action-icon action-blue"><UsersRound /></span><span><strong>Find a learner</strong><small>View learner records</small></span><span aria-hidden="true">→</span></Link>
           <Link className="action-link" to="/billing"><span className="action-icon action-green"><CreditCard /></span><span><strong>Review payments</strong><small>Invoices and outstanding dues</small></span><span aria-hidden="true">→</span></Link>
           <Link className="action-link" to="/schedule"><span className="action-icon action-orange"><CarFront /></span><span><strong>Open schedule</strong><small>Lessons and instructor bookings</small></span><span aria-hidden="true">→</span></Link>

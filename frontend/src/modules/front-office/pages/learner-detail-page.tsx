@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Clock3, CreditCard, FileText, UserRound } from 'lucide-react';
+import { ArrowLeft, Clock3, FileText, UserRound } from 'lucide-react';
 import { createParentLink, getLearner, getLearnerHistory, listInvoices } from '../services/front-office';
 import type { Invoice, LearnerHistoryItem } from '../types';
 import { DataTable, type DataColumn } from '@/shared/components/data-table';
@@ -62,6 +62,5 @@ export function LearnerDetailPage() {
       {activeTab === 'Progress' && <div className="fg-training"><ProgressTab learnerId={learnerId} /></div>}
       {activeTab === 'Licence' && <div className="integration-placeholder"><FileText /><strong>Licence tab is reserved for Compliance.</strong><p>Member 3’s licence component will plug into this learner record.</p></div>}
     </section>
-    <div className="demo-note"><CreditCard /> Learner details are preview data until connected to the live API.</div>
   </div>;
 }

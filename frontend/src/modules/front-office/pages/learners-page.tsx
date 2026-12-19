@@ -32,6 +32,5 @@ export function LearnersPage() {
       <div className="panel-toolbar"><div className="toolbar-left"><label className="search-field search-field-wide"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" aria-label="Search learners" /></label></div><span className="table-secondary">{query.data?.total ?? 0} learner records</span></div>
       {query.isError ? <ErrorCard message="Learners could not be loaded." onRetry={() => void query.refetch()} /> : query.isLoading ? <div className="loading-row">Loading learner records…</div> : rows.length ? <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} /> : <EmptyState title="No learners found" description="Try a different name or phone number." compact />}
     </section>
-    <div className="demo-note">Mock learner records are for the UI walkthrough. Changes will use the API when mock mode is turned off.</div>
   </div>;
 }
