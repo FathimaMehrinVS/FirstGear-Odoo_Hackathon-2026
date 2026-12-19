@@ -42,3 +42,9 @@ export type Invoice = {
 };
 
 export type PaymentMethod = 'UPI' | 'Cash' | 'Card';
+
+export type ParentSummary = {
+  learner: Learner;
+  invoices: Invoice[];
+  recentProgress: { title: string; note: string; date: string }[];
+};

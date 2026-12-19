@@ -70,3 +70,17 @@ export async function recordPayment(id: number, amount: number, method: PaymentM
 
 export function listMockLearners() { return learners; }
 export function listMockInvoices() { return invoices; }
+
+export async function getParentView(token: string) {
+  if (!withMocks()) return (await apiClient.get<import('../types').ParentSummary>(`/parent/${token}`)).data;
+  if (token !== 'demo-parent') throw new Error('This parent link is invalid or has expired.');
+  const learner = learners[0];
+  return {
+    learner,
+    invoices: invoices.filter((invoice) => invoice.learnerId === learner.id),
+    recentProgress: [
+      { title: 'Hill start practice', note: 'Good clutch control. Keep working on a steady start on an incline.', date: '2026-12-18T09:30:00Z' },
+      { title: 'Road positioning', note: 'Maintained safe lane position through the junction.', date: '2026-12-17T08:00:00Z' },
+    ],
+  };
+}

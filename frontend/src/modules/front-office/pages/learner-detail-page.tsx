@@ -36,7 +36,7 @@ export function LearnerDetailPage() {
 
   return <div>
     <div className="back-row"><Link className="back-link" to="/learners"><ArrowLeft /> Learners</Link></div>
-    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<StatusBadge status={learner.status} />} />
+    <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /><Link className="secondary-button" to="/p/demo-parent">Parent preview</Link></div>} />
     <section className="panel detail-hero"><span className="detail-avatar">{learner.fullName.split(' ').map((part) => part[0]).slice(0,2).join('')}</span><div><h2>{learner.fullName}</h2><p>{learner.phone} · {learner.email}</p></div></section>
     <section className="detail-metrics metric-gap"><div className="detail-metric"><span>Course progress</span><strong>{learner.lessonsCompleted} / {learner.lessonsTotal} lessons</strong><div className="progress-track progress-spaced"><span style={{ width: `${Math.min(100, Math.round(learner.lessonsCompleted / learner.lessonsTotal * 100))}%` }} /></div></div><div className="detail-metric"><span>Balance due</span><strong><Money amount={learner.balanceDue} /></strong><small className="table-secondary">Across open invoices</small></div><div className="detail-metric"><span>Next lesson</span><strong>{learner.nextLesson ? formatDateTime(learner.nextLesson) : 'No lesson booked'}</strong></div></section>
     <section className="panel detail-panel">

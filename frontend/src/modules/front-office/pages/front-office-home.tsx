@@ -63,6 +63,7 @@ export function FrontOfficeHome() {
           <Link className="action-link" to="/enquiries"><span className="action-icon action-orange"><UserRoundPlus /></span><span><strong>Record an enquiry</strong><small>Add a new learner lead</small></span><OpenIcon /></Link>
           <Link className="action-link" to="/learners"><span className="action-icon action-blue"><UsersRound /></span><span><strong>Find a learner</strong><small>View learner records</small></span><OpenIcon /></Link>
           <Link className="action-link" to="/billing"><span className="action-icon action-green"><BadgeIndianRupee /></span><span><strong>Review payments</strong><small>Invoices and outstanding dues</small></span><OpenIcon /></Link>
+          <Link className="action-link" to="/m/road-rush"><span className="action-icon action-orange"><Gamepad2 /></span><span><strong>Open Road Rush</strong><small>Preview the learner practice game</small></span><OpenIcon /></Link>
           <div className="action-tip"><span className="tip-dot" /><span>New enquiries are easiest to follow up when a next action is recorded.</span></div>
         </aside>
       </section>
