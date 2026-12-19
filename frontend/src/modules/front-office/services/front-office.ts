@@ -84,3 +84,41 @@ export async function getParentView(token: string) {
     ],
   };
 }
+
+export async function bookTrial(id: number, trialAt: string, pickupAddress: string): Promise<Enquiry> {
+  if (!withMocks()) return (await apiClient.post<Enquiry>(`/enquiries/${id}/trial`, { trial_at: trialAt, pickup_address: pickupAddress })).data;
+  const item = enquiries.find((enquiry) => enquiry.id === id);
+  if (!item) throw new Error('Enquiry not found.');
+  if (item.status === 'lost' || item.status === 'converted') throw new Error('This enquiry cannot be scheduled for a trial.');
+  enquiries = enquiries.map((enquiry) => enquiry.id === id ? { ...enquiry, status: 'trial_scheduled', trialAt, followUpAt: trialAt, pickupAddress } : enquiry);
+  return enquiries.find((enquiry) => enquiry.id === id)!;
+}
+
+export async function convertEnquiry(id: number): Promise<Learner> {
+  if (!withMocks()) return (await apiClient.post<Learner>(`/enquiries/${id}/convert`)).data;
+  const item = enquiries.find((enquiry) => enquiry.id === id);
+  if (!item) throw new Error('Enquiry not found.');
+  if (item.status === 'lost') throw new Error('A lost enquiry cannot be converted.');
+  if (item.convertedLearnerId) {
+    const existing = learners.find((learner) => learner.id === item.convertedLearnerId);
+    if (existing) return existing;
+  }
+  if (item.status !== 'trial_done') throw new Error('Mark the trial as complete before converting this enquiry.');
+  const prices: Record<string, { fee: number; governmentFee: number; lessons: number }> = {
+    'Car learner course': { fee: 10500, governmentFee: 1000, lessons: 20 },
+    'Two-wheeler course': { fee: 7000, governmentFee: 500, lessons: 15 },
+    'Refresher course': { fee: 4500, governmentFee: 0, lessons: 8 },
+  };
+  const pricing = prices[item.course] ?? prices['Car learner course'];
+  const cgst = Math.round(pricing.fee * 0.09 * 100) / 100;
+  const sgst = Math.round((pricing.fee * 0.18 - cgst) * 100) / 100;
+  const total = pricing.fee + cgst + sgst + pricing.governmentFee;
+  const learnerId = Math.max(0, ...learners.map((learner) => learner.id)) + 1;
+  const learner: Learner = { id: learnerId, fullName: item.fullName, phone: item.phone, email: '', course: item.course, status: 'active', lessonsCompleted: 0, lessonsTotal: pricing.lessons, balanceDue: total };
+  const invoiceId = Math.max(0, ...invoices.map((invoice) => invoice.id)) + 1;
+  const invoice: Invoice = { id: invoiceId, number: `FG/2026-27/${String(invoiceId).padStart(6, '0')}`, learnerId, learnerName: item.fullName, issuedAt: new Date().toISOString(), dueAt: new Date(Date.now() + 7 * 86400000).toISOString(), courseFee: pricing.fee, cgst, sgst, governmentFee: pricing.governmentFee, total, paid: 0, status: 'unpaid' };
+  learners = [learner, ...learners];
+  invoices = [invoice, ...invoices];
+  enquiries = enquiries.map((enquiry) => enquiry.id === id ? { ...enquiry, status: 'converted', convertedLearnerId: learnerId } : enquiry);
+  return learner;
+}

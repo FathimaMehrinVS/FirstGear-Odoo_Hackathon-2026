@@ -69,3 +69,6 @@ button { color: inherit; }
 
 .header-actions { display:flex; align-items:center; gap:9px; }.header-actions .secondary-button { min-height:34px; }.header-actions .status-pill { margin-right:2px; }
 @media(max-width:760px){.header-actions{width:100%;justify-content:space-between}.header-actions .secondary-button{width:auto}.header-actions .status-pill{margin-right:auto}}
+
+.next-action-cell { display:grid; justify-items:start; gap:5px; }.next-action-cell .table-secondary { margin:0; }.table-action:disabled { opacity:.55; cursor:wait; }.field-hint.full { grid-column:1/-1; }.action-link:hover strong { color:#ffbd8e; }
+@media(max-width:760px){.next-action-cell{justify-items:start}.next-action-cell .table-secondary{white-space:nowrap}}

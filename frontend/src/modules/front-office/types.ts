@@ -10,6 +10,9 @@ export type Enquiry = {
   status: EnquiryStatus;
   createdAt: string;
   followUpAt?: string;
+  trialAt?: string;
+  pickupAddress?: string;
+  convertedLearnerId?: number;
 };
 
 export type Learner = {
