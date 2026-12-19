@@ -97,3 +97,6 @@ B06 B09. Both vehicle update routes now take broken or servicing vehicles offlin
 ## 2026-12-19 · feat(owner): connect licence attempts and operational reports
 
 B08 B10. New licensing handlers reuse CRM conversion, existing computed eligibility, training resource checks and test_day lessons. The attempt links back to enrollment via application so ordinary booking commands cannot alter it. Owner read models aggregate actual payments, dues, teaching and fleet events. Learner dashboard composes scoped training reads. Full suite 72 passed with one warning. A private PostgreSQL rehearsal included account activation, licence issue, resource booking and owner reporting. Payment and booking races passed. See API_REFERENCE for paths.
+## 2026-12-19 · feat(enrollment): persist idempotent trial conversion receipts
+
+C3 handoff for M1. activate_and_enroll verifies the completed trial, contact and identity, then provisions with the caller's transaction. A conversion_receipts row identifies the original invoice and enrollment after subsequent purchases. Existing CRM still uses the earlier calls until M1 connects this helper. Tests verified forced invoice failure rollback, replay and incomplete trial denial. 73 tests passed. Local Alembic 0006 check and all three PostgreSQL booking races passed.

@@ -86,3 +86,55 @@ def sign_enrollment(db: Session, enrollment_id: int, signed_name: str, actor=Non
     db.commit()
     db.refresh(enrollment)
     return enrollment
+
+
+def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, primary_instructor_id=None):
+    """C3. Caller owns the enquiry status change and the outer transaction."""
+    from app.core.errors import require
+    from app.modules.auth.models import User
+    from app.modules.billing.service import create_course_invoice
+    from app.modules.crm.models import Enquiry
+    from app.modules.enrollment.models import ConversionReceipt
+    from app.modules.licensing.service import create_application
+    from app.modules.scheduling.models import Lesson
+
+    require(actor.role in ("owner", "staff"), "FORBIDDEN", "Office access required", 403)
+    require(key and len(key) <= 64, "INVALID_KEY", "Provide a conversion key")
+    enquiry = db.get(Enquiry, enquiry_id, with_for_update=True)
+    require(enquiry and enquiry.learner_id == learner_id, "NOT_FOUND", "Prospect not found", 404)
+    receipt = db.get(ConversionReceipt, enquiry_id)
+    learner = db.scalar(select(Learner).where(Learner.id == learner_id,
+                        Learner.deleted_at.is_(None)).with_for_update())
+    require(learner, "NOT_FOUND", "Prospect not found", 404)
+    request_key = f"{actor.id}:{key}"
+    if receipt:
+        enrollment = get_enrollment(db, receipt.enrollment_id)
+        require(enrollment.course_id == course_id and enrollment.learner_id == learner_id,
+                "IDEMPOTENCY_CONFLICT", "Conversion already recorded", 409)
+    else:
+        require(not db.scalar(select(ConversionReceipt.enquiry_id).where(
+            ConversionReceipt.request_key == request_key)), "IDEMPOTENCY_CONFLICT", "Key already used", 409)
+        completed = db.scalar(select(Lesson.id).where(
+            Lesson.learner_id == learner_id, Lesson.lesson_type == "trial",
+            Lesson.idempotency_key == f"trial-enquiry-{enquiry_id}", Lesson.status == "completed"))
+        require(enquiry.status == "trial_done" and completed,
+                "INVALID_TRANSITION", "Complete the assigned trial before conversion", 409)
+        require(learner.email, "CONTACT_REQUIRED", "Confirm learner email before conversion")
+        learner.status = "active"
+        enrollment = enroll(db, learner_id, course_id, primary_instructor_id, commit=False)
+        invoice = create_course_invoice(db, learner, enrollment, commit=False)
+        receipt = ConversionReceipt(enquiry_id=enquiry_id, enrollment_id=enrollment.id,
+                                    invoice_id=invoice.id, request_key=request_key)
+        db.add(receipt)
+        db.flush()
+    user = db.get(User, learner.user_id)
+    require(user and not user.deleted_at and user.role == "learner"
+            and learner.email and user.email == learner.email.strip().lower()
+            and (user.is_active or user.password_hash == "!"),
+            "ACCOUNT_CONFLICT", "Verify the linked learner identity", 409)
+    course = db.get(Course, course_id)
+    application = create_application(db, enrollment) if course.includes_licence else None
+    return dict(learner_id=learner_id, enrollment_id=enrollment.id, invoice_id=receipt.invoice_id,
+                licence_application_id=application.id if application else None,
+                activation_state="active" if user.is_active else "pending",
+                balance=get_lesson_balance(db, enrollment.id).model_dump())

@@ -65,3 +65,36 @@ def test_refresher_snapshot_and_paid_guard(db, make_enrollment, factory, make_in
     service.record_payment(db, invoice.id, PaymentCreate(amount=1652, method="cash"), "invoice-key")
     with pytest.raises(AppError):
         service.void_lesson_charge(db, enr, lesson)
+
+
+def test_conversion_handoff(db, make_enrollment, make_learner, make_user, make_instructor, factory, monkeypatch):
+    from app.modules.crm.models import Enquiry
+    from app.modules.enrollment.service import activate_and_enroll
+    from app.modules.enrollment.models import ConversionReceipt
+
+    course_id = make_enrollment().course_id
+    user = make_user("staff")
+    prospect = make_learner(status="prospect", email="convert@example.test")
+    enquiry = factory(Enquiry, learner_id=prospect.id, full_name=prospect.full_name, phone=prospect.phone,
+                      source="call", course_id=course_id, status="trial_done")
+    args = db, user, enquiry.id, prospect.id, course_id, "convert-once"
+    with pytest.raises(AppError):
+        activate_and_enroll(*args)
+    now = datetime.now(timezone.utc)
+    factory(Lesson, instructor_id=make_instructor().id, learner_id=prospect.id, starts_at=now-timedelta(hours=1),
+            ends_at=now, status="completed", lesson_type="trial", idempotency_key=f"trial-enquiry-{enquiry.id}")
+    db.commit()
+    with monkeypatch.context() as patch:
+        def fail(*args, **kwargs):
+            raise RuntimeError("Invoice failure")
+        patch.setattr(service, "create_course_invoice", fail)
+        with pytest.raises(RuntimeError):
+            activate_and_enroll(*args)
+        db.rollback()
+        assert prospect.user_id is None and db.get(ConversionReceipt, enquiry.id) is None
+    result = activate_and_enroll(*args)
+    assert result["activation_state"] == "pending"
+    enquiry.status = "converted"
+    db.commit()
+    make_enrollment(prospect)
+    assert activate_and_enroll(*args) == result
