@@ -26,6 +26,8 @@ The ignored `backend/.venv/` directory contains local Python dependencies. Tempo
 
 ## Team references received from M2
 
+M2's `backend/scripts/seed_training.py` supplies demo instructors and skills for the shared seed runner. `backend/tests/test_training_seed.py` checks repeated seeding. `frontend/src/modules/training/InstructorPanel.tsx` manages instructors and absences on the schedule.
+
 | File | Purpose |
 | --- | --- |
 | `docs/M1-Front-Office-and-Revenue-checklist.md` | Lists M1's frontend, enrollment and billing work, including integration with M3 licensing and reporting. |

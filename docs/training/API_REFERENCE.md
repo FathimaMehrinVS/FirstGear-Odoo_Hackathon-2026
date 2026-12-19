@@ -83,3 +83,7 @@ Staff or owner POST /v1/enquiries/1/trial with {"starts_at":"2035-01-02T09:00:00
 ## Enrollment selection
 
 GET /v1/scheduling/enrollments accepts staff, owners and learners. Example response: [{"id":1,"learner":"Ravi","course":"Car Learner"}]. Only active enrollments for non-deleted learners are returned. Learner accounts are scoped by authenticated user ID. No phone numbers or financial records are returned.
+## Instructor management
+Owner GET /v1/instructors/unassigned returns an array of available accounts with id and full_name. Registration and absence payloads use the existing instructor endpoints.
+## Training seed data
+No HTTP seed endpoint. Use the roster and skills endpoints after the coordinated seed run.

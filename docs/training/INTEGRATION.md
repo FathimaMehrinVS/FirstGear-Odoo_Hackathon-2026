@@ -104,7 +104,11 @@ Use nav entries by role. /login is public, /schedule is for staff and owners, /m
 
 ## 6. Joint acceptance
 
-Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 owns the pending instructor and skill seed contributions. No migration or seed operation was performed for this handoff.
+Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 provides the training seed function below. No migration or seed operation was performed for this handoff.
 ## Integrated CRM and billing
 
 M1 calls scheduling.service.book_trial(db, actor, learner, course, starts_at, idempotency_key, pickup_address=None) with the key trial-enquiry-{id}. The unconverted trial has no enrollment. Completion loads the matching enquiry and course for validation. M1's conversion handles invoice creation. Licensing courses still need M3. The merged shell mounts the auth provider and schedule and mobile routes. The separate learner tabs still need M1 mounting.
+## Instructor management
+The panel is mounted in Training.tsx and invalidates roster, lesson and availability queries after changes. The account list excludes linked profiles. This supersedes the preview-only controls.
+## Training seed data
+M3 should call scripts.seed_training.seed_master(db) in the demo seed transaction before scheduling. Set FIRSTGEAR_DEMO_PASSWORD privately in the runner environment (12 or more characters, up to 72 UTF-8 bytes). Instructor emails run from instructor01@firstgear.test to instructor10@firstgear.test. The caller commits or rolls back. Never run against production.

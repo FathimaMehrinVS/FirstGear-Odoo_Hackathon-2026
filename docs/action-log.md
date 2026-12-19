@@ -71,3 +71,4 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 3. The first SQLite run passed 35 tests and found two setup errors. Updated the training integration fixture on M3 to supply the required vehicle registration and display name when using the full fleet schema.
 4. Reran the backend suite. All 37 tests passed with the existing Starlette warning. Checked for conflicts and untracked files.
 5. Targeted only origin/feature/m3-fleet-compliance for publication from the local codex/m3-fleet-compliance branch.
+6. Published e8476f9 and verified the remote. M2 had advanced to 6332da8 during testing. Fetched and merged the instructor panel and training seed changes without conflicts. All 38 backend tests passed with the same warning and the production frontend build passed again.

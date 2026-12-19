@@ -64,3 +64,5 @@ After merging M1, 22 tests passed with one warning and npm.cmd run build passed.
 ## Integrated browser check
 
 23 tests passed, one warning. The merged React 18 frontend passed TypeScript and Vite build. In API mode with local SQLite fixtures, staff sign-in opened the M1 overview. Schedule displayed a named enrollment. Booking a free slot changed the remaining count from 14 to 13, increased booked sessions from 4 to 5 and displayed the new lesson. This check did not use shared Supabase or verify concurrent writes.
+2026-12-19 • 23 tests passed with one warning, including owner visibility, disappearance after registration and staff denial. TypeScript and Vite production build passed.
+2026-12-19 • 24 tests passed with one warning. SQLite checked missing password rejection, bcrypt verification, repeat execution, preservation of edited names and caller rollback. No shared database writes. Instructor panel commit d011549.
