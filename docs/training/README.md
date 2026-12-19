@@ -57,7 +57,7 @@ See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. N
 [Open the testing and demo guide](DEMO.md). M3 43c880b is integrated in e395d6b. The shared schema and seed runner passed on a fresh private database. Shared Supabase remains unverified.
 ## Final integration backend · local main
 
-Use [M2 handover](INTEGRATION.md#final-integration-handover) for pending dependencies. Migration head 0006_conversion_receipts is required for the new workflows. The older 0004 preview process and demo database are separate. No shared upgrade has been run. The frontend remains M3's responsibility.
+Use [M2 handover](INTEGRATION.md#final-integration-handover) for pending dependencies. Migration head 0007_conversion_receipt_handoff is required for stable CRM conversion handoffs. The older 0004 preview process and demo database are separate. No shared upgrade has been run. The frontend remains M3's responsibility.
 
 To try the updated API, use a fresh disposable local database with APP_ENV=test, a private JWT_SECRET, DATABASE_URL and FIRSTGEAR_DEMO_PASSWORD. Set FIRSTGEAR_SEED_ROLES=1 only for an empty isolated firstgear_demo or firstgear_test database on 127.0.0.1. From backend with the virtual environment active, use python -m alembic upgrade head, python -m alembic check, python -m scripts.seed and python -m uvicorn app.main:app --host 127.0.0.1 --port 8024 --no-access-log. Keep parent links off. Use /docs on that server. Never seed, reset or upgrade the shared instance from these instructions.
 
