@@ -80,7 +80,7 @@
 
 ## 10:45–12:15 — A-1 Road Rush India (add-on)
 - [ ] Road Rush `POST /v1/game/sessions` starts a car or two-wheeler run without requiring quiz questions
-- [ ] `POST /v1/game/sessions/{id}/checkpoints`: speed at or below 30 km/h = +50; stop at or below 1.5 km/h = +100; missed checkpoint = −25 and one life; score ≥ 0; each checkpoint once per run
+- [ ] `POST /v1/game/sessions/{id}/checkpoints`: speed at or below 30 km/h = +50; stop at or below 1.5 km/h = +100; missed checkpoint = −25 and one life; score ≥ 0; speed checkpoint before STOP; both checkpoints before finish; each checkpoint once per run
 - [ ] `POST /v1/game/sessions/{id}/finish`
 - [ ] Game UI level 1 for car and two-wheeler (vehicle pick, question card, score, explanation)
 - [ ] If time: animated road + SVG sign components, levels 2–3, leaderboard, mistakes deck

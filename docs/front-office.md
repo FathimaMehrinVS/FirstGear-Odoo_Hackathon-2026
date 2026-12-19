@@ -33,7 +33,7 @@ Member 1 owns the learner lifecycle, enquiries, enrollment, billing, parent view
 - Invoices store their totals. GST uses `Decimal` and `ROUND_HALF_UP`; CGST is rounded first and SGST is the remainder so the split equals total GST. Government fees are separate, zero-GST pass-through lines.
 - Payment amount cannot exceed the invoice balance. `Idempotency-Key` prevents a retry from creating a second payment.
 - Parent links are unguessable, read-only tokens. Learner list/detail access is scoped for learner and instructor roles.
-- Road Rush assesses driving actions in the 3D route rather than requiring a separate quiz: the 30 km/h checkpoint awards 50 points when passed, the near-zero STOP checkpoint awards 100, and a missed checkpoint costs 25 points and one life. Scores cannot fall below zero, each checkpoint can be recorded once per session, and the backend calculates the result from the speed reported by the scene.
+- Road Rush assesses driving actions in the 3D route rather than requiring a separate quiz: the 30 km/h checkpoint awards 50 points when passed, the near-zero STOP checkpoint awards 100, and a missed checkpoint costs 25 points and one life. Scores cannot fall below zero, STOP must follow the speed checkpoint, both checkpoints are required to finish normally, and each checkpoint can be recorded once per session. The backend calculates scores from the speed reported by the scene; treat these as practice scores until the simulation becomes server-authoritative.
 
 ## Configuration and dependencies
 

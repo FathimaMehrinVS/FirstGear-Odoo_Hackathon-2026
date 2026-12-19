@@ -1,16 +1,21 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import type { ReactNode } from 'react';
 import { CalendarDays, Gamepad2 } from 'lucide-react';
 import { StaffLayout } from '@/shared/layouts/staff-layout';
 import { MobileLayout } from '@/shared/layouts/mobile-layout';
 import { frontOfficeRoutes } from '@/modules/front-office/routes';
-import { ParentViewPage } from '@/modules/front-office/pages/parent-view-page';
-import { RoadRushPage } from '@/modules/front-office/pages/road-rush-page';
-import { Training } from '@/modules/training/Training';
-import { LoginPage } from '@/shared/auth/login-page';
-import { LandingPage } from '@/modules/landing/landing-page';
 import { RequireRole } from '@/shared/auth/require-role';
 import '@/modules/training/training.css';
+
+const ParentViewPage = lazy(() => import('@/modules/front-office/pages/parent-view-page').then(module => ({ default: module.ParentViewPage })));
+const RoadRushPage = lazy(() => import('@/modules/front-office/pages/road-rush-page').then(module => ({ default: module.RoadRushPage })));
+const Training = lazy(() => import('@/modules/training/Training').then(module => ({ default: module.Training })));
+const LoginPage = lazy(() => import('@/shared/auth/login-page').then(module => ({ default: module.LoginPage })));
+const LandingPage = lazy(() => import('@/modules/landing/landing-page').then(module => ({ default: module.LandingPage })));
+
+function RouteLoading() {
+  return <main className="route-loading" role="status">Loading FirstGear…</main>;
+}
 
 function StaffAccess({ children }: { children: ReactNode }) {
   return <RequireRole roles={['owner', 'staff']}>{children}</RequireRole>;
@@ -25,7 +30,7 @@ function StaffRoutes() {
 }
 export default function App() {
   const localPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === '1'
-  return <Routes>
+  return <Suspense fallback={<RouteLoading />}><Routes>
     <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/p/:token" element={<ParentViewPage />} />
@@ -33,5 +38,5 @@ export default function App() {
     <Route path="/m/home" element={localPreview ? <MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush?preview=1', icon: Gamepad2 }]}><Training previewLearner /></MobileLayout> : <RequireRole roles={['learner']}><MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="*" element={<StaffRoutes />} />
-  </Routes>;
+  </Routes></Suspense>;
 }

@@ -1,6 +1,6 @@
 # Live Supabase workflow demo
 
-The test dataset is now in Supabase. The local API and Vite frontend have been started and checked.
+The test dataset is now in Supabase. The local API and Vite frontend have been started and checked. During local development, Vite proxies `/v1` to the API on port 8000, so login works even when Vite selects a port other than 5173.
 
 - App login: [http://localhost:5173/login](http://localhost:5173/login)
 - API health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)

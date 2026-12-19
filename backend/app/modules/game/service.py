@@ -85,6 +85,11 @@ def record_checkpoint(db: Session, actor, session_id: int, checkpoint_code: str,
         GameCheckpointEvent.checkpoint_code == checkpoint_code,
     )):
         raise _error(409, "CHECKPOINT_ALREADY_RECORDED", "This checkpoint has already been recorded.")
+    if checkpoint_code == "stop" and not db.scalar(select(GameCheckpointEvent.id).where(
+        GameCheckpointEvent.session_id == session_id,
+        GameCheckpointEvent.checkpoint_code == "speed",
+    )):
+        raise _error(409, "INVALID_CHECKPOINT_ORDER", "Reach the speed checkpoint before the STOP checkpoint.")
 
     passed = speed_kmh <= (SPEED_CHECKPOINT_LIMIT_KMH if checkpoint_code == "speed" else STOP_CHECKPOINT_LIMIT_KMH)
     points = (SPEED_CHECKPOINT_POINTS if checkpoint_code == "speed" else STOP_CHECKPOINT_POINTS) if passed else -MISSED_CHECKPOINT_PENALTY
@@ -128,6 +133,11 @@ def finish_session(db: Session, actor, session_id: int) -> dict:
     if session is None or session.learner_id != learner_id:
         raise _error(404, "NOT_FOUND", "Game session was not found.")
     if session.status == "playing":
+        checkpoint_count = db.scalar(select(func.count(GameCheckpointEvent.id)).where(
+            GameCheckpointEvent.session_id == session.id,
+        )) or 0
+        if checkpoint_count < 2:
+            raise _error(409, "CHECKPOINTS_INCOMPLETE", "Complete both Road Rush checkpoints before finishing.")
         session.status = "finished"
         session.ended_at = datetime.now(timezone.utc)
     quiz_rows = db.execute(select(PracticeQuestion.category, func.sum(case((GameAnswer.is_correct.is_(True), 1), else_=0)), func.count(GameAnswer.id)).join(GameAnswer, GameAnswer.question_id == PracticeQuestion.id).where(GameAnswer.session_id == session.id).group_by(PracticeQuestion.category)).all()

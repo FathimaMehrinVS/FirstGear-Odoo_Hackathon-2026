@@ -407,17 +407,23 @@
   }
   .learner-training {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.22fr) minmax(300px, .9fr);
     align-items: start;
-    row-gap: 0;
+    column-gap: clamp(18px, 2vw, 30px);
   }
-  .learner-training > * { grid-column: 1; }
-  .learner-training > .drive-hero { margin-bottom: 2px; }
-  .learner-training > .learner-hero-card { min-height: 270px; margin: 16px 0 15px; }
-  .learner-training > .learner-stats { margin: 0 0 18px; }
-  .learner-training > section.learner-booking-panel { margin: 0 0 14px; }
-  .learner-training .learner-agenda-heading { margin: 20px 0 12px; }
-  .learner-training > .agenda-empty { margin: 0 0 12px; }
+  .learner-training > .training-bar,
+  .learner-training > .drive-hero,
+  .learner-training > .learner-hero-card,
+  .learner-training > .learner-stats,
+  .learner-training > .learner-progress-panel,
+  .learner-training > details,
+  .learner-training > [role="alert"],
+  .learner-training > [role="status"] { grid-column: 1 / -1; }
+  .learner-training > .learner-booking-panel { grid-column: 1; }
+  .learner-training > .agenda-heading,
+  .learner-training > .agenda-empty,
+  .learner-training > .learner-lesson-card { grid-column: 2; }
+  .learner-training > .learner-lesson-card { align-self: start; }
 }
 
 @media(max-width:1099px) and (min-width:761px) {
