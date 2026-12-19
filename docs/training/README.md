@@ -15,3 +15,15 @@ flowchart LR
 A session tracks a unit of work. A service commits once after all related writes succeed. On an exception the shared dependency rolls back so a partial change cannot survive.
 ## Instructor roster
 A user signs in once and has one instructor profile. The roster joins active accounts with profiles without returning pay. The shift helper converts both ends to school time and checks the whole lesson fits.
+## Booking and availability
+The grid loads resources once per day. Booking locks the enrollment and instructor, checks live conflicts again and flushes before billing. Equal end and start times are safe. A repeated key with the same actor and slot returns the original lesson.
+
+```mermaid
+flowchart LR
+ A[Enrollment lock] --> B{Replay?}
+ B -->|Yes| C[Existing lesson]
+ B -->|No| D[Check availability]
+ D --> E[Insert lesson]
+ E --> F[Charge if extra]
+ F --> G[Commit together]
+```

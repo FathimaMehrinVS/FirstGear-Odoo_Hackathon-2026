@@ -1,0 +1,142 @@
+from datetime import datetime, timedelta, timezone
+from importlib import import_module
+
+from sqlalchemy import select, text
+
+from app.core.errors import AppError, Conflict, NotFound, require
+from app.modules.auth.models import User
+from app.modules.instructors.models import Instructor, InstructorAbsence
+from app.modules.instructors.service import LOCAL, on_shift
+from .models import Lesson
+
+UTC = timezone.utc
+MINUTE = timedelta(minutes=1)
+
+
+def utc(value):
+    return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def enrollment(db, actor, eid, lock=False):
+    sql = """SELECT e.*, c.lesson_minutes, c.vehicle_type, c.is_per_lesson,
+             l.user_id, l.prefers_female_instructor
+             FROM enrollments e JOIN courses c ON c.id=e.course_id
+             JOIN learners l ON l.id=e.learner_id WHERE e.id=:eid"""
+    if lock and db.bind.dialect.name == "postgresql":
+        sql += " FOR UPDATE OF e"
+    row = db.execute(text(sql), {"eid": eid}).first()
+    if not row or (actor.role == "learner" and actor.id != row.user_id):
+        raise NotFound()
+    require(row.status == "active", "INVALID_TRANSITION", "Inactive enrollment", 409)
+    return row
+
+
+def resources(db, start, end, exclude=None):
+    instructors = db.scalars(select(Instructor).join(User).where(
+        User.is_active, User.deleted_at.is_(None), User.role == "instructor",
+        Instructor.is_active, Instructor.deleted_at.is_(None))).all()
+    vehicles = db.execute(text("SELECT id, vehicle_type, status FROM vehicles WHERE deleted_at IS NULL")).all()
+    absent = db.scalars(select(InstructorAbsence).where(
+        InstructorAbsence.starts_at < end, InstructorAbsence.ends_at > start)).all()
+    busy = db.scalars(select(Lesson).where(
+        Lesson.status.in_(["scheduled", "completed"]), Lesson.id != exclude,
+        Lesson.starts_at < end, Lesson.ends_at > start)).all()
+    return instructors, vehicles, absent, busy
+
+
+def overlaps(row, start, end):
+    return utc(row.starts_at) < end and utc(row.ends_at) > start
+
+
+def choices(pool, enr, start, end):
+    instructors, vehicles, absent, busy = pool
+    clashes = [r for r in busy if overlaps(r, start, end)]
+    blocked = {r.instructor_id for r in clashes}
+    blocked.update(a.instructor_id for a in absent if overlaps(a, start, end))
+    teachers = [i for i in instructors if i.id not in blocked and on_shift(i.shift, start, end)
+                and getattr(i, "can_teach_" + enr.vehicle_type)]
+    teachers.sort(key=lambda i: (bool(enr.prefers_female_instructor) and i.gender != "female", i.id))
+    taken = {r.vehicle_id for r in clashes}
+    cars = sorted(v.id for v in vehicles if v.status == "active" and v.vehicle_type == enr.vehicle_type
+                  and v.id not in taken)
+    return [i.id for i in teachers], cars, any(r.learner_id == enr.learner_id for r in clashes)
+
+
+def get_availability(db, actor, eid, day):
+    enr = enrollment(db, actor, eid)
+    start = datetime(day.year, day.month, day.day, 6, tzinfo=LOCAL)
+    close = start.replace(hour=20)
+    pool = resources(db, utc(start), utc(close))
+    slots = []
+    while start + MINUTE * enr.lesson_minutes <= close:
+        end = start + MINUTE * enr.lesson_minutes
+        if start > datetime.now(UTC):
+            teachers, cars, busy = choices(pool, enr, start, end)
+            if teachers and cars and not busy:
+                slots.append(dict(starts_at=start, instructor_ids=teachers, vehicle_ids=cars))
+        start += 15 * MINUTE
+    return slots
+
+
+def validate(db, enr, req, exclude=None):
+    start = utc(req.starts_at)
+    end = start + MINUTE * enr.lesson_minutes
+    require(start > datetime.now(UTC) and on_shift("both", start, end)
+            and not (start.minute % 15 or start.second or start.microsecond),
+            "OUTSIDE_HOURS", "Choose a future 15-minute slot between 06:00 and 20:00")
+    db.scalar(select(Instructor).where(Instructor.id == req.instructor_id).with_for_update())
+    pool = resources(db, start, end, exclude)
+    teacher = next((i for i in pool[0] if i.id == req.instructor_id), None)
+    require(teacher and getattr(teacher, "can_teach_" + enr.vehicle_type),
+            "INVALID_INSTRUCTOR", "Instructor unavailable or unqualified")
+    require(on_shift(teacher.shift, start, end), "OUTSIDE_SHIFT", "Outside instructor shift")
+    vehicle = next((v for v in pool[1] if v.id == req.vehicle_id), None)
+    require(vehicle and vehicle.status == "active", "VEHICLE_UNAVAILABLE", "Vehicle unavailable", 409)
+    require(vehicle.vehicle_type == enr.vehicle_type, "VEHICLE_TYPE_MISMATCH", "Wrong vehicle type")
+    teachers, cars, busy = choices(pool, enr, start, end)
+    require(req.instructor_id in teachers, "INSTRUCTOR_BUSY", "Instructor busy", 409)
+    require(req.vehicle_id in cars, "VEHICLE_BUSY", "Vehicle busy", 409)
+    require(not busy, "LEARNER_BUSY", "Learner busy", 409)
+    return start, end
+def balance(db, enr):
+    states = db.scalars(select(Lesson.status).where(
+        Lesson.enrollment_id == enr.id, Lesson.lesson_type == "course")).all()
+    consumed = sum(s in ("completed", "late_cancelled", "no_show") for s in states)
+    booked = states.count("scheduled")
+    return dict(consumed=consumed, booked=booked, remaining=max(0, (enr.lessons_total or 0) - consumed - booked))
+
+
+def billing(action, db, enr, lesson):
+    try:
+        module = import_module("app.modules.billing.service")
+    except ModuleNotFoundError:
+        raise AppError(503, "BILLING_UNAVAILABLE", "Billing integration required") from None
+    getattr(module, action)(db, enr, lesson)
+
+
+def book_lesson(db, actor, req, idempotency_key, lesson_type=None):
+    enr = enrollment(db, actor, req.enrollment_id, lock=True)
+    existing = db.scalar(select(Lesson).where(Lesson.idempotency_key == idempotency_key))
+    if existing:
+        if (existing.created_by, existing.enrollment_id, existing.instructor_id, existing.vehicle_id,
+            utc(existing.starts_at)) == (actor.id, enr.id, req.instructor_id, req.vehicle_id, utc(req.starts_at)):
+            return existing
+        raise Conflict("IDEMPOTENCY_CONFLICT", "Key already used")
+    start, end = validate(db, enr, req)
+    kind = lesson_type or ("refresher" if enr.is_per_lesson else
+                           "course" if balance(db, enr)["remaining"] else "extra")
+    row = Lesson(enrollment_id=enr.id, learner_id=enr.learner_id, instructor_id=req.instructor_id,
+                 vehicle_id=req.vehicle_id, starts_at=start, ends_at=end, lesson_type=kind,
+                 created_by=actor.id, idempotency_key=idempotency_key)
+    db.add(row)
+    db.flush()
+    if kind in ("extra", "refresher"):
+        billing("add_lesson_charge", db, enr, row)
+    return row
+
+
+def view(row):
+    return {**{field: getattr(row, field) for field in (
+        "id", "enrollment_id", "learner_id", "instructor_id", "vehicle_id",
+        "lesson_type", "status", "version", "needs_attention")},
+        "starts_at": utc(row.starts_at), "ends_at": utc(row.ends_at)}

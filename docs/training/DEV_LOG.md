@@ -9,3 +9,17 @@ backend/app/core/config.py now resolves both settings files relative to its own 
 A user signs in once and has one instructor profile. The roster joins active accounts with profiles without returning pay. The shift helper converts both ends to school time and checks the whole lesson fits.
 
 Changed backend/app/modules/instructors backend/tests/test_instructors.py and all five training notes. M3 should import instructors.models. instructors.user_id is unique and instructor_absences links multiple time intervals to one profile. Absence processing is pending. 7 passed including roster permissions and exact shift edges. No new failures. Previous config commit 0181f0a. See API_REFERENCE for examples. Git subject — feat(instructors): register qualified instructors and enforce shift windows
+## 2026-12-19 • Booking and availability
+The grid loads resources once per day. Booking locks the enrollment and instructor, checks live conflicts again and flushes before billing. Equal end and start times are safe. A repeated key with the same actor and slot returns the original lesson.
+
+```mermaid
+flowchart LR
+ A[Enrollment lock] --> B{Replay?}
+ B -->|Yes| C[Existing lesson]
+ B -->|No| D[Check availability]
+ D --> E[Insert lesson]
+ E --> F[Charge if extra]
+ F --> G[Commit together]
+```
+
+Changed backend/app/modules/scheduling backend/tests/test_scheduling.py and all five training notes. M3 must enable btree_gist and migrate lessons with ex_instructor_overlap, ex_vehicle_overlap and ex_learner_overlap on half-open intervals. Reads vehicles directly pending fleet service. M1 provides enrollments, courses, learners and billing.service.add_lesson_charge(db, enrollment_row, lesson) without committing. Missing module returns 503 for paid bookings. Trial bookings without enrollment are pending. 14 passed. SQLite verifies clashes, replay, shift limits and adjacent lessons. Billing mocked. PostgreSQL DDL compiled only. Previous roster commit f054150. See API_REFERENCE for examples. Git subject — feat(scheduling): validate availability and reserve lessons with replay protection
