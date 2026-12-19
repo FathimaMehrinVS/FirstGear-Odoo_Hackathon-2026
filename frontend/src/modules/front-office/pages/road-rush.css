@@ -689,3 +689,18 @@
   .road-rush-page .rr-stepper>b { width: 20px; }
   .road-rush-page .rr-rule-grid>div { padding: 16px; }
 }
+
+.road-rush-page .rr-run-review { margin: 24px 0; padding: clamp(18px,3vw,28px); border: 1px solid #ffb47735; border-radius: 18px; background: #18151bc9; text-align: left; }
+.rr-run-review h2 { margin: 0; font-size: 20px; color: #fff3e8; }
+.rr-run-review p { color: #d0c4be; font-size: 13px; line-height: 1.65; }
+.rr-run-review small { color: #b0a3a0; font-size: 11px; }
+.rr-review-checks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+.rr-review-checks article { padding: 16px; border: 1px solid #ffffff19; border-radius: 14px; background: #ffffff05; }
+.rr-review-checks article>div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.rr-review-checks strong { font-size: 13px; color: #fff3e8; }
+.rr-review-checks span { font-size: 11px; }
+.rr-review-checks .is-safe { color: #93ddb7; }
+.rr-review-checks .needs-practice { color: #ffb477; }
+.rr-review-checks p { margin-bottom: 0; }
+.road-rush-error .primary-button { display: flex; margin-top: 12px; }
+@media(max-width:600px) { .rr-review-checks { grid-template-columns: 1fr; } }
