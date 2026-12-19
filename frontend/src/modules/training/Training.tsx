@@ -163,6 +163,8 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
     {!learner && counts && <div className="drive-numbers">{counts.map(([label,value])=>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>}
     {!personal && <InstructorPanel day={day}/>}
+    {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
+    {action.isSuccess && <p role="status">Changes saved</p>}
     {!instructor && <section className={"booking-panel" + (learner ? " learner-panel learner-booking-panel" : "")} id={learner ? "book-lesson" : undefined}>
       {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date, then pick from times, instructors, and vehicles available for your course.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
       <div className="actions">
@@ -198,8 +200,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
           <button disabled={action.isPending||!balance.data}>{moving?"Confirm move":"Book lesson"}</button></>}
       </form>}
     </section>}
-    {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
-    {action.isSuccess && <p role="status">Changes saved</p>}
+    <div className={learner ? "learner-agenda-panel" : undefined}>
     <div className={"agenda-heading" + (learner ? " learner-agenda-heading" : "")}>
       <h2>{instructor?"Today’s lessons":learner?"My lessons":"Daily schedule"}</h2>
       <div role="group" aria-label="Filter lessons">
@@ -239,6 +240,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
           </div>)}
       </article>
     })}
+    </div>
     {learner && currentUser?.learner_id && <ProgressTab learnerId={currentUser.learner_id} preview={previewLearner}/>}
   </div>
 }

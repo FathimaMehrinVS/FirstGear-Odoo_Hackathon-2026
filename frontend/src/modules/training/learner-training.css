@@ -428,10 +428,7 @@
   .learner-training > [role="alert"],
   .learner-training > [role="status"] { grid-column: 1 / -1; }
   .learner-training > .learner-booking-panel { grid-column: 1; }
-  .learner-training > .agenda-heading,
-  .learner-training > .agenda-empty,
-  .learner-training > .learner-lesson-card { grid-column: 2; }
-  .learner-training > .learner-lesson-card { align-self: start; }
+  .learner-training > .learner-agenda-panel { grid-column: 2; margin-top: 20px; }
 }
 
 @media(max-width:899px) and (min-width:761px) {
@@ -591,3 +588,15 @@
   font-size: 10px;
 }
 .learner-training button.learner-calendar-today:hover { border-color: #ffad7066; background: #ff8c2c14; box-shadow: none; transform: none; }
+
+/* Keep the agenda together so its heading cannot stretch to the booking form's height. */
+.learner-training .learner-agenda-panel { min-width: 0; }
+.learner-training .learner-agenda-panel .agenda-heading {
+  margin: 0 0 18px;
+  min-height: 40px;
+  gap: 12px;
+}
+.learner-training .learner-agenda-panel .learner-lesson-card {
+  margin: 0 0 14px !important;
+}
+.learner-training .learner-agenda-panel .agenda-empty { margin: 0; }
