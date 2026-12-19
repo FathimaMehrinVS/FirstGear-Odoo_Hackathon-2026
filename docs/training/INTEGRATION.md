@@ -11,3 +11,5 @@ M3 must enable btree_gist and migrate lessons with ex_instructor_overlap, ex_veh
 M1 billing.service.void_lesson_charge(db, enrollment_row, lesson) is needed for early paid cancellations. Lists limit learners and instructors to their own lessons.
 ## Progress
 M3 should migrate skills and lesson_skill_ratings with a unique lesson and skill pair. Requires a populated skill catalog. Only enrolled lessons supported.
+## Absences
+M3 can call scheduling.service.most_used_vehicle_id(db, enrollment_id) and get_lesson_stats(db, start, end) for completed hours. Vehicle-free lessons need manual attention.

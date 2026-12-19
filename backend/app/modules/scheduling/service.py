@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from importlib import import_module
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.core.errors import AppError, Conflict, NotFound, require
 from app.modules.auth.models import User
@@ -222,3 +222,49 @@ def get_progress(db, actor, learner_id):
                                  trend=rating - previous if previous else None,
                                  remarks=lesson.instructor_remarks, date=utc(lesson.starts_at))
     return list(history.values())
+def add_absence(db, instructor_id, start, end, reason=None):
+    start, end = utc(start), utc(end)
+    require(end > start, "VALIDATION_ERROR", "End must follow start")
+    if not db.scalar(select(Instructor).where(Instructor.id == instructor_id).with_for_update()):
+        raise NotFound()
+    db.add(InstructorAbsence(instructor_id=instructor_id, starts_at=start, ends_at=end, reason=reason))
+    db.flush()
+    affected = db.scalars(select(Lesson).where(
+        Lesson.instructor_id == instructor_id, Lesson.status == "scheduled",
+        Lesson.starts_at < end, Lesson.ends_at > start, Lesson.ends_at > datetime.now(UTC)
+    ).order_by(Lesson.starts_at).with_for_update()).all()
+    moved, flagged = [], []
+    for row in affected:
+        a, b = utc(row.starts_at), utc(row.ends_at)
+        info = db.execute(text("""SELECT l.id AS learner_id, l.prefers_female_instructor,
+            v.vehicle_type FROM learners l JOIN vehicles v ON v.id=:vid WHERE l.id=:lid"""),
+            {"vid": row.vehicle_id, "lid": row.learner_id}).first()
+        candidates = choices(resources(db, a, b, row.id), info, a, b)[0] if info else []
+        row.needs_attention = True
+        for candidate in candidates:
+            locked = db.scalar(select(Instructor).where(Instructor.id == candidate)
+                               .with_for_update(skip_locked=True))
+            if locked and candidate in choices(resources(db, a, b, row.id), info, a, b)[0]:
+                row.instructor_id = candidate
+                row.needs_attention = False
+                break
+        row.version += 1
+        db.flush()
+        (flagged if row.needs_attention else moved).append(row.id)
+    return {"reassigned": moved, "needs_attention": flagged}
+
+
+def most_used_vehicle_id(db, enrollment_id):
+    return db.scalar(select(Lesson.vehicle_id).where(
+        Lesson.enrollment_id == enrollment_id, Lesson.status == "completed",
+        Lesson.vehicle_id.is_not(None)).group_by(Lesson.vehicle_id)
+        .order_by(func.count().desc(), Lesson.vehicle_id).limit(1))
+
+
+def get_lesson_stats(db, start, end):
+    rows = db.scalars(select(Lesson).where(Lesson.starts_at >= start, Lesson.starts_at < end))
+    hours = {}
+    for row in rows:
+        if row.status == "completed":
+            hours[row.instructor_id] = hours.get(row.instructor_id, 0) + (row.ends_at - row.starts_at).total_seconds() / 3600
+    return {"instructor_hours": hours}

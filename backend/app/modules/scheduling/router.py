@@ -108,3 +108,15 @@ def no_show(lid: int, actor=teacher, db=Depends(get_db)):
 @router.get("/learners/{learner_id}/progress")
 def progress(learner_id: int, actor=reader, db=Depends(get_db)):
     return service.get_progress(db, actor, learner_id)
+class Absence(BaseModel):
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    reason: str | None = Field(None, max_length=200)
+
+
+@router.post("/instructors/{instructor_id}/absences")
+def absent(instructor_id: int, body: Absence, actor=Depends(require_roles("owner", "staff")),
+           db=Depends(get_db)):
+    result = service.add_absence(db, instructor_id, **body.model_dump())
+    db.commit()
+    return result

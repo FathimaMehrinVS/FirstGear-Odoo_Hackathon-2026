@@ -121,3 +121,12 @@ def test_progress(db):
     assert (result["rating"], result["trend"]) == (2, 1)
     with pytest.raises(AppError):
         s.get_progress(db, User(role="learner", id=21), 1)
+def test_absence(db):
+    row = s.book_lesson(db, actor, slot(), "first")
+    s.book_lesson(db, actor, slot(45), "next")
+    end = start + timedelta(minutes=45)
+    assert s.add_absence(db, 1, start, end)["reassigned"] == [row.id]
+    assert row.instructor_id == 2
+    assert s.add_absence(db, 2, start, end)["needs_attention"] == [row.id]
+    assert row.needs_attention
+    assert not any(item["starts_at"] == start for item in s.get_availability(db, actor, 2, start.date()))
