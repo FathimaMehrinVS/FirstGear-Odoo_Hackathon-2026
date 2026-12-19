@@ -6,19 +6,21 @@ from app.core.config import settings
 from app.core.errors import NotFound
 from app.core.deps import require_roles
 from app.modules.learners import service
-from app.modules.learners.schemas import LearnerHistoryOut, LearnerOut, LearnerPage, LearnerUpdate, ParentLinkOut, ParentViewOut
+from app.modules.learners.schemas import LearnerHistoryOut, LearnerOut, LearnerRecord, LearnerPage, LearnerUpdate, ParentLinkOut, ParentViewOut
 
 router = APIRouter(tags=["learners", "parent view"])
 
 
 @router.get("/learners", response_model=LearnerPage)
 def get_learners(search: str | None = None, status_filter: str | None = Query(default=None, alias="status"), offset: int = Query(default=0, ge=0), limit: int = Query(default=50, ge=1, le=100), db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff", "instructor"))):
-    return service.search_learners(db, search, status_filter, offset, limit, _actor)
+    page = service.search_learners(db, search, status_filter, offset, limit, _actor)
+    page["items"] = service.records(db, page["items"], _actor)
+    return page
 
 
-@router.get("/learners/{learner_id}", response_model=LearnerOut)
+@router.get("/learners/{learner_id}", response_model=LearnerRecord)
 def get_learner(learner_id: int, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff", "instructor", "learner"))):
-    return service.get_learner(db, learner_id, actor)
+    return service.records(db, [service.get_learner(db, learner_id, actor)], actor)[0]
 
 
 @router.patch("/learners/{learner_id}", response_model=LearnerOut)

@@ -7,7 +7,7 @@ type EnquiryApi = {
   id: number; full_name: string; phone: string; source: string; course_id: number | null;
   status: Enquiry['status']; follow_up_on: string | null; learner_id: number | null; created_at: string;
 };
-type LearnerApi = { id: number; full_name: string; phone: string; email: string | null; status: string };
+type LearnerApi = { course?: string; lessons_total?: number; lessons_completed?: number; next_lesson?: string; balance_due?: string; id: number; full_name: string; phone: string; email: string | null; status: string };
 type InvoiceApi = {
   id: number; invoice_no: string; learner_id: number; issue_date: string; taxable_amount: string;
   cgst_amount: string; sgst_amount: string; govt_fee_amount: string; total_amount: string;
@@ -61,7 +61,9 @@ export async function createParentLink(id: number): Promise<{ path: string; expi
 function mapApiLearner(row: LearnerApi): Learner {
   return {
     id: row.id, fullName: row.full_name, phone: row.phone, email: row.email ?? '',
-    course: 'Course details unavailable', status: row.status === 'completed' ? 'completed' : row.status === 'prospect' ? 'prospect' : 'active',
+    course: row.course ?? 'No current course', lessonsCompleted: row.lessons_completed,
+    lessonsTotal: row.lessons_total, nextLesson: row.next_lesson ?? undefined,
+    balanceDue: row.balance_due == null ? undefined : amount(row.balance_due), status: row.status === 'completed' ? 'completed' : row.status === 'prospect' ? 'prospect' : 'active',
   };
 }
 
@@ -132,8 +134,8 @@ export async function updateEnquiryStatus(id: number, status: Enquiry['status'])
   return mapApiEnquiry(data);
 }
 
-export async function listLearners(search = ''): Promise<Page<Learner>> {
-  const { data } = await apiClient.get<{ items: LearnerApi[]; total: number }>('/learners', { params: { search } });
+export async function listLearners(search = '', offset = 0, limit = 50): Promise<Page<Learner>> {
+  const { data } = await apiClient.get<{ items: LearnerApi[]; total: number }>('/learners', { params: { search, offset, limit } });
   return { items: data.items.map(mapApiLearner), total: data.total };
 }
 

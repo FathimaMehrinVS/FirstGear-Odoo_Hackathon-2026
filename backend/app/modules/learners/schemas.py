@@ -61,8 +61,16 @@ class LearnerOut(BaseModel):
     created_at: datetime
 
 
+class LearnerRecord(LearnerOut):
+    course: str | None = None
+    lessons_total: int = 0
+    lessons_completed: int = 0
+    next_lesson: datetime | None = None
+    balance_due: str | None = None
+
+
 class LearnerPage(BaseModel):
-    items: list[LearnerOut]
+    items: list[LearnerRecord]
     total: int
 
 

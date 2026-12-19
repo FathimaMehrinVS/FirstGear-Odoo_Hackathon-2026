@@ -12,6 +12,49 @@ def _error(status: int, code: str, message: str, details: dict | None = None) ->
     return AppError(status, code, message, details)
 
 
+def records(db, learners, actor):
+    """Batch related data for a page without multiplying invoice and lesson rows."""
+    from app.modules.crm.models import Course
+    from app.modules.scheduling.models import Lesson
+    from .schemas import LearnerRecord
+
+    rows = {item.id: LearnerRecord.model_validate(item) for item in learners}
+    if not rows:
+        return []
+    ids = list(rows)
+    enrollment_rows = db.execute(
+        select(Enrollment.learner_id, Course.name, Enrollment.lessons_total)
+        .join(Course).where(Enrollment.learner_id.in_(ids), Enrollment.status != "cancelled")
+        .order_by(Enrollment.id.desc())
+    )
+    for lid, name, count in enrollment_rows:
+        record = rows[lid]
+        record.course = f"{record.course}, {name}" if record.course else name
+        record.lessons_total += count or 0
+    for lid, completed in db.execute(
+        select(Lesson.learner_id, func.count()).join(Enrollment, Enrollment.id == Lesson.enrollment_id)
+        .where(Lesson.learner_id.in_(ids), Lesson.status == "completed",
+               Lesson.lesson_type == "course", Enrollment.status != "cancelled")
+        .group_by(Lesson.learner_id)
+    ):
+        rows[lid].lessons_completed = completed
+    for lid, upcoming in db.execute(
+        select(Lesson.learner_id, func.min(Lesson.starts_at))
+        .where(Lesson.learner_id.in_(ids), Lesson.status == "scheduled", Lesson.starts_at > func.now())
+        .group_by(Lesson.learner_id)
+    ):
+        rows[lid].next_lesson = upcoming
+    if actor.role in ("owner", "staff", "learner"):
+        dues = dict(db.execute(
+            select(Invoice.learner_id, func.sum(Invoice.total_amount - Invoice.amount_paid))
+            .where(Invoice.learner_id.in_(ids), Invoice.status != "void")
+            .group_by(Invoice.learner_id)
+        ).all())
+        for lid, row in rows.items():
+            row.balance_due = str(dues.get(lid, 0))
+    return list(rows.values())
+
+
 def search_learners(db: Session, search: str | None = None, status: str | None = None, offset: int = 0, limit: int = 50, actor=None) -> dict:
     statement = select(Learner).where(Learner.deleted_at.is_(None))
     if status:
@@ -29,7 +72,7 @@ def search_learners(db: Session, search: str | None = None, status: str | None =
         term = f"%{search.strip()}%"
         statement = statement.where(or_(Learner.full_name.ilike(term), Learner.phone.ilike(term)))
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    items = list(db.scalars(statement.order_by(Learner.full_name).offset(offset).limit(limit)).all())
+    items = list(db.scalars(statement.order_by(Learner.full_name, Learner.id).offset(offset).limit(limit)).all())
     return {"items": items, "total": total}
 
 
