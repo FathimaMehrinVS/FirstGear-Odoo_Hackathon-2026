@@ -100,7 +100,7 @@ function AppRoutes() {
 </QueryClientProvider>
 ```
 
-Use nav entries by role. /login is public, /schedule is for staff and owners, /m/today for instructors and /m/home for learners. Mount LessonsTab and ProgressTab from `src/modules/training/Training.tsx` with numeric learnerId in M1's learner detail shell. The training page already includes AssistantWidget. Coordinate a future enrollment picker with M2. The current form requires a typed ID.
+Use nav entries by role. /login is public, /schedule is for staff and owners, /m/today for instructors and /m/home for learners. Mount LessonsTab and ProgressTab from `src/modules/training/Training.tsx` with numeric learnerId in M1's learner detail shell. The training page already includes AssistantWidget. The M2 picker queries active M1 enrollments and hides other learners from learner accounts.
 
 ## 6. Joint acceptance
 

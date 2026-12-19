@@ -49,3 +49,6 @@ An absent frontend/package.json prevented npm startup. A temporary React and Vit
 Merged origin/feature/m1-front-office at 5827970 into the M2 branch in d2abe2e. M1 added a trial booking path with no enrollment. The previous scheduled lesson lookup required enrollment even for trial outcomes, blocking instructors. Scheduling now locks the linked enquiry and checks the CRM booking key before closing a trial. Training.tsx exposes the controls to instructors. The completion transaction advances only a scheduled enquiry to trial_done. Recording a no-show does not mark a prospect ready for conversion.
 
 Added backend/tests/test_training_integration.py. Creating unrelated game tables initially failed on SQLite JSONB. Limiting the fixture to the tables under test kept production models unchanged. All 22 tests and the combined frontend build passed.
+## 2026-12-19 • Active enrollment picker
+
+Following bfe2547, scheduling/router.py and service.py now join M1's learners, courses and enrollments. Training.tsx displays names instead of requiring users to know numeric IDs. The server applies ownership filters before returning rows. test_training_integration.py exercises staff visibility, learner isolation and completed enrollments. All 23 tests and the combined frontend build passed.

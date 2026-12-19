@@ -14,6 +14,11 @@ router = APIRouter(tags=["Training"])
 booker = Depends(require_roles("owner", "staff", "learner"))
 
 
+@router.get("/scheduling/enrollments")
+def booking_options(actor=booker, db=Depends(get_db)):
+    return service.booking_options(db, actor)
+
+
 @router.get("/availability")
 def availability(enrollment_id: int, date: date, actor=booker, db=Depends(get_db)):
     return service.get_availability(db, actor, enrollment_id, date)

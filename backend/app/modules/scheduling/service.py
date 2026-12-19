@@ -17,6 +17,24 @@ def utc(value):
     return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
 
 
+def booking_options(db, actor):
+    from app.modules.crm.models import Course
+    from app.modules.enrollment.models import Enrollment
+    from app.modules.learners.models import Learner
+
+    query = (
+        select(Enrollment.id, Learner.full_name.label("learner"), Course.name.label("course"))
+        .select_from(Enrollment)
+        .join(Learner, Learner.id == Enrollment.learner_id)
+        .join(Course, Course.id == Enrollment.course_id)
+        .where(Enrollment.status == "active", Learner.deleted_at.is_(None))
+        .order_by(Learner.full_name, Course.name, Enrollment.id)
+    )
+    if actor.role == "learner":
+        query = query.where(Learner.user_id == actor.id)
+    return db.execute(query).mappings().all()
+
+
 def enrollment(db, actor, eid, lock=False):
     sql = """SELECT e.*, c.lesson_minutes, c.vehicle_type, c.is_per_lesson,
              l.user_id, l.prefers_female_instructor

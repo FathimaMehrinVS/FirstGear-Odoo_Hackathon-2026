@@ -61,3 +61,13 @@ npm.cmd run dev
 ```
 
 Open http://localhost:5173/login. The checked-in development configuration enables front-office mocks by default. The previous standalone M2 preview predates M1's imports and database models. Use the merged application for integration.
+## Combined local demo
+
+The schedule now lists active learners and courses. A learner with one active course gets it automatically. On this development PC a temporary helper runs the merged application against a disposable local database. The helper lives outside Git and requires the installed dependencies. When the demo is stopped, launch it from PowerShell:
+
+```powershell
+Set-Location (Join-Path $env:TEMP 'firstgear-m2-check-0181f0a')
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\combined.ps1
+```
+
+Open http://127.0.0.1:5177/login. This uses the combined API on port 8017. The vehicle rows and sequence are simulated. Use only demo accounts.

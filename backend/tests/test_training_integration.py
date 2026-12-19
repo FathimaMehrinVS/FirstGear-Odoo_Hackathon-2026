@@ -89,3 +89,21 @@ def test_trial_to_invoice(integrated):
     db.refresh(invoice)
     assert invoice.total_amount == original
     assert not db.scalar(select(InvoiceItem).where(InvoiceItem.lesson_id == extra.id))
+def test_picker_filters_active_enrollments_and_scopes_accounts(integrated):
+    from app.modules.enrollment.models import Enrollment
+    from app.modules.learners.models import Learner
+
+    db = integrated
+    for uid in (4, 5, 6):
+        db.add(User(id=uid, full_name="Learner", email=f"{uid}@example.org",
+                    role="learner", password_hash="-"))
+        db.add(Learner(id=uid, user_id=uid, full_name=f"Student {uid}",
+                       phone=f"900000000{uid}", status="active"))
+        db.add(Enrollment(id=uid, learner_id=uid, course_id=1, lessons_total=10,
+                          price_snapshot=1000, status="completed" if uid == 6 else "active"))
+    db.commit()
+    assert [o["id"] for o in training.booking_options(db, db.get(User, 1))] == [4, 5]
+    assert training.booking_options(db, db.get(User, 4)) == [
+        {"id": 4, "learner": "Student 4", "course": "Car"}
+    ]
+    assert not training.booking_options(db, db.get(User, 6))
