@@ -216,7 +216,15 @@
   gap: 13px;
   margin: 18px 0 32px;
 }
-.learner-stats article {
+.learner-training > section.learner-stats {
+  margin: 18px 0 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.learner-training .learner-stats > article {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -381,7 +389,7 @@
 .learner-training > details { border-color: #ffad6338; background: linear-gradient(135deg,#2a2229,#18151a); box-shadow: 0 5px 0 #0c0a0f,0 15px 30px #0005; }
 .learner-training > details summary { color: #ffc18b; font-size: 12px; }
 .learner-training > details form { align-items: end; }
-@media(min-width:1100px) {
+@media(min-width:900px) {
   .learner-training-shell .mobile-content { padding: 0 24px 0 112px; }
   .learner-training-shell.mobile-shell .bottom-nav {
     position: fixed;
@@ -407,7 +415,7 @@
   }
   .learner-training {
     display: grid;
-    grid-template-columns: minmax(0, 1.22fr) minmax(300px, .9fr);
+    grid-template-columns: minmax(0, 1.12fr) minmax(280px, .9fr);
     align-items: start;
     column-gap: clamp(18px, 2vw, 30px);
   }
@@ -426,7 +434,7 @@
   .learner-training > .learner-lesson-card { align-self: start; }
 }
 
-@media(max-width:1099px) and (min-width:761px) {
+@media(max-width:899px) and (min-width:761px) {
   .learner-training-shell .mobile-content { padding: 22px 26px 112px; }
   .learner-training-shell .mobile-content > .learner-training { padding: 28px 20px 116px; }
 }
@@ -452,8 +460,8 @@
   .learner-hero-orbit { width: 110%; height: 55%; }
   .learner-hero-platform { bottom: 13%; width: 91%; height: 30%; }
   .learner-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 13px 0 23px; }
-  .learner-stats article:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; }
-  .learner-stats article { align-items: flex-start; flex-direction: column; gap: 8px; padding: 11px 10px; border-radius: 13px; }
+  .learner-training .learner-stats > article:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  .learner-training .learner-stats > article { align-items: flex-start; flex-direction: column; gap: 8px; padding: 11px 10px; border-radius: 13px; }
   .learner-stat-icon { width: 34px; height: 34px; border-radius: 11px; }
   .learner-stat-icon svg { width: 17px; height: 17px; }
   .learner-stats small { font-size: 7px; letter-spacing: .8px; }
