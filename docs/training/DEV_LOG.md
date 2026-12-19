@@ -52,3 +52,7 @@ Added backend/tests/test_training_integration.py. Creating unrelated game tables
 ## 2026-12-19 • Active enrollment picker
 
 Following bfe2547, scheduling/router.py and service.py now join M1's learners, courses and enrollments. Training.tsx displays names instead of requiring users to know numeric IDs. The server applies ownership filters before returning rows. test_training_integration.py exercises staff visibility, learner isolation and completed enrollments. All 23 tests and the combined frontend build passed.
+## 2026-12-19 • Instructor management
+Open Instructors and absences on Schedule. Staff and owners see names, shifts and qualifications. Confirming a leave interval in India time shows the number reassigned and IDs needing attention. Owners can register profiles for existing active instructor accounts.
+
+Changed backend/app/modules/instructors/router.py backend/tests/test_instructors.py frontend/src/modules/training/InstructorPanel.tsx frontend/src/modules/training/Training.tsx frontend/src/modules/training/training.css and all five training notes. The panel is mounted in Training.tsx and invalidates roster, lesson and availability queries after changes. The account list excludes linked profiles. This supersedes the preview-only controls. 23 tests passed with one warning, including owner visibility, disappearance after registration and staff denial. TypeScript and Vite production build passed. See API_REFERENCE for examples. Git subject — feat(training): manage instructor profiles and absences from the schedule

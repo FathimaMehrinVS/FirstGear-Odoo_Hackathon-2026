@@ -108,3 +108,5 @@ Seed test accounts, profiles, active enrollments, skills and vehicles through th
 ## Integrated CRM and billing
 
 M1 calls scheduling.service.book_trial(db, actor, learner, course, starts_at, idempotency_key, pickup_address=None) with the key trial-enquiry-{id}. The unconverted trial has no enrollment. Completion loads the matching enquiry and course for validation. M1's conversion handles invoice creation. Licensing courses still need M3. The merged shell mounts the auth provider and schedule and mobile routes. The separate learner tabs still need M1 mounting.
+## Instructor management
+The panel is mounted in Training.tsx and invalidates roster, lesson and availability queries after changes. The account list excludes linked profiles. This supersedes the preview-only controls.

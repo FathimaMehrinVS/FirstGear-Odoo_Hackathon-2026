@@ -1,3 +1,4 @@
+import { InstructorPanel } from './InstructorPanel'
 import { AssistantWidget } from './AssistantWidget'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -71,6 +72,7 @@ export function Training() {
   return <main className="fg-training">
     <header><h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1><button onClick={logout}>Sign out</button></header>
     <p>{user?.full_name} · India time</p>
+    {!learner && !instructor && <InstructorPanel day={day}/>}
     {learner && <p>Next lesson · {next?time(next.starts_at):"None scheduled"}</p>}
     {!instructor && <section>
       <h2>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>
@@ -115,7 +117,7 @@ export function Training() {
       const left=Date.parse(l.starts_at)-Date.now()
       return <article key={l.id}><time>{time(l.starts_at)}</time> · {l.status}
         <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · {l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</p>
-        {l.needs_attention && <strong role="alert">Needs a substitute</strong>}
+        {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
         {l.status==="scheduled" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()

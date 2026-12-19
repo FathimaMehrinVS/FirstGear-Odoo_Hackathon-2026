@@ -71,3 +71,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\combined.ps1
 ```
 
 Open http://127.0.0.1:5177/login. This uses the combined API on port 8017. The vehicle rows and sequence are simulated. Use only demo accounts.
+## Instructor management
+Open Instructors and absences on Schedule. Staff and owners see names, shifts and qualifications. Confirming a leave interval in India time shows the number reassigned and IDs needing attention. Owners can register profiles for existing active instructor accounts.
