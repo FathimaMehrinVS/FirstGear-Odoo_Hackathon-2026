@@ -87,6 +87,13 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 3. Removed the staff "Mark done" action from the enquiry page. It now shows that a scheduled trial is awaiting the instructor outcome.
 4. Added CRM update tests for valid edits, forbidden transitions, lost reason validation and extra fields. Focused CRM and training integration tests passed (12). Frontend production build passed.
 
+## Safe main sync
+
+1. Fetched the latest `origin/main` without changing the worktree. It contained 27 incoming commits; local `main` had one local commit.
+2. Created recovery branch `backup/main-before-safe-pull` at the pre-sync local `main` commit.
+3. Prepared a no-commit merge of `origin/main` into `main`. Resolved the seed runner conflict by retaining the incoming package-based imports and guarded role-seeding implementation, which also fixes module execution imports.
+4. Finalized the staged integration as a human-readable merge commit after the user asked to resolve the non-fast-forward push rejection. Kept the local enquiry-security commit and all fetched `origin/main` changes. The push outcome is recorded after remote verification.
+
 ## Step 2c – Five local commits
 
 1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.

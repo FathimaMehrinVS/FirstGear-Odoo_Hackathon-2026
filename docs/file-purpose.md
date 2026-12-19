@@ -33,6 +33,7 @@ Paths are relative to the repository root.
 | `backend/tests/test_crm_updates.py` | Covers the allowed enquiry PATCH fields, lost reason requirement, and protected trial/completion/conversion transitions. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
+| `docs/action-log.md` | Includes the safe main sync record, its recovery branch, the resolved seed runner conflict and the pending uncommitted merge state. |
 
 The ignored `backend/.venv/` directory contains local Python dependencies. Temporary migration test files are removed after the check.
 

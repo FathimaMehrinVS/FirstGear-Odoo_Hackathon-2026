@@ -43,11 +43,11 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-access-log
 ```
 
-Skip environment creation if already installed. Open http://localhost:8000/health and http://localhost:8000/docs. The health route runs a single query. It does not migrate tables or create users. M3 must provide the schema and the team must supply test accounts before login. For frontend startup, use npm.cmd ci and npm.cmd run dev in frontend with VITE_USE_MOCKS=false. Set VITE_API_BASE_URL to http://localhost:8000/v1 and include the browser origin in CORS_ORIGINS (default http://localhost:5173).
+Skip environment creation if already installed. Open http://localhost:8000/health and http://localhost:8000/docs. The health route runs a single query. It does not migrate tables or create users. M3 must provide the schema and the team must supply test accounts before login. For frontend startup, use npm.cmd ci and npm.cmd run dev in frontend. Set VITE_API_BASE_URL to http://localhost:8000/v1 and include the browser origin in CORS_ORIGINS (default http://localhost:5173).
 
 ## Integrated scope on 19 December 2026
 
-M1 supplies the React shell, enquiry, enrollment and billing. M2 supplies login, instructor profiles and absences, the schedule, slot selection, moves, cancellation, ratings, progress and rule-based help. M3 supplies vehicle management, eligibility checks and the first three migrations. The scheduling screen selects an instructor and vehicle for an enrolled lesson. The learner purchases teaching time. The selected vehicle reserves a resource. Automatic selection for regular lessons is optional.
+M1 supplies the React shell, enquiry, enrollment and billing. M2 supplies login, instructor profiles and absences, the schedule, slot selection, moves, cancellation, ratings, progress and the floating assistant. M3 supplies vehicle management, eligibility checks and the first three migrations. The scheduling screen selects an instructor and vehicle for an enrolled lesson. The learner purchases teaching time. The selected vehicle reserves a resource. Automatic selection for regular lessons is optional.
 
 The four seeded packages match the supplied list. Two-Wheeler costs INR 3,500 for ten 30-minute lessons. Car Learner costs INR 7,500 for twenty 45-minute lessons. Car + Licence costs INR 10,500 for the same lessons plus licensing services. Refresher costs INR 700 per hour before tax. The licence service itself is missing. No mandatory 30-day course duration was found. The RTO wait belongs to test eligibility.
 
@@ -55,3 +55,25 @@ See [Testing](TESTING.md) for the integrated local preview, evidence and gaps. N
 ## Merged demo
 
 [Open the testing and demo guide](DEMO.md). M3 43c880b is integrated in e395d6b. The shared schema and seed runner passed on a fresh private database. Shared Supabase remains unverified.
+## Final integration backend · local main
+
+Use [M2 handover](INTEGRATION.md#final-integration-handover) for pending dependencies. Migration head 0006_conversion_receipts is required for the new workflows. The older 0004 preview process and demo database are separate. No shared upgrade has been run. The frontend remains M3's responsibility.
+
+To try the updated API, use a fresh disposable local database with APP_ENV=test, a private JWT_SECRET, DATABASE_URL and FIRSTGEAR_DEMO_PASSWORD. Set FIRSTGEAR_SEED_ROLES=1 only for an empty isolated firstgear_demo or firstgear_test database on 127.0.0.1. From backend with the virtual environment active, use python -m alembic upgrade head, python -m alembic check, python -m scripts.seed and python -m uvicorn app.main:app --host 127.0.0.1 --port 8024 --no-access-log. Keep parent links off. Use /docs on that server. Never seed, reset or upgrade the shared instance from these instructions.
+
+
+## Live workspace and optional Groq assistant
+
+Open http://localhost:5173/login. The frontend uses FastAPI only. The assistant button is in the lower right of signed-in workspaces. Its session history stays in the open workspace. Each question stands alone. The local mode supports the suggested topics even when Groq is disabled.
+
+Use the ignored backend/.env file. Leave the key blank until ready.
+
+```dotenv
+AI_ENABLED=false
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-20b
+```
+
+To enable Groq, fill in the key privately, switch AI_ENABLED to true and restart FastAPI. A process environment variable overrides the file. To use the file instead of an inherited Windows key, start the backend from a PowerShell session with Remove-Item Env:GROQ_API_KEY -ErrorAction SilentlyContinue first. This affects only that shell. Never put the key in a VITE variable. Check the mode shown on individual answers.
+
+Groq classifies the question into an allowed topic. The server checks the role and uses its own database queries to construct the answer. Questions may be sent to Groq when enabled. Avoid personal details. Database rows and connection credentials stay on the server. Unsupported requests cannot execute SQL or change data.

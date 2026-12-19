@@ -35,3 +35,12 @@ class Enrollment(Base):
 
     learner: Mapped["Learner"] = relationship(back_populates="enrollments")
     course: Mapped["Course"] = relationship()
+
+
+class ConversionReceipt(Base):
+    """Stable reference for a CRM conversion, even after later enrollment changes."""
+    __tablename__ = "conversion_receipts"
+    enquiry_id: Mapped[int] = mapped_column(ForeignKey("enquiries.id"), primary_key=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id"), unique=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), unique=True)
+    request_key: Mapped[str] = mapped_column(String(100), unique=True)

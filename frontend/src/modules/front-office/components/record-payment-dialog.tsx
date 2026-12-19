@@ -21,6 +21,7 @@ export function RecordPaymentDialog({ invoice, open, onOpenChange }: RecordPayme
         queryClient.invalidateQueries({ queryKey: ['invoice', invoice.id] }),
         queryClient.invalidateQueries({ queryKey: ['dues'] }),
         queryClient.invalidateQueries({ queryKey: ['learner', invoice.learnerId] }),
+        queryClient.invalidateQueries({ queryKey: ['front-office-summary'] }),
       ]);
       onOpenChange(false);
       setPaymentError('');

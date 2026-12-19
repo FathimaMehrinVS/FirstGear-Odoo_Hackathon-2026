@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -10,6 +12,49 @@ from app.modules.learners.models import Learner
 
 def _error(status: int, code: str, message: str, details: dict | None = None) -> AppError:
     return AppError(status, code, message, details)
+
+
+def records(db, learners, actor):
+    """Batch related data for a page without multiplying invoice and lesson rows."""
+    from app.modules.crm.models import Course
+    from app.modules.scheduling.models import Lesson
+    from .schemas import LearnerRecord
+
+    rows = {item.id: LearnerRecord.model_validate(item) for item in learners}
+    if not rows:
+        return []
+    ids = list(rows)
+    enrollment_rows = db.execute(
+        select(Enrollment.learner_id, Course.name, Enrollment.lessons_total)
+        .join(Course).where(Enrollment.learner_id.in_(ids), Enrollment.status != "cancelled")
+        .order_by(Enrollment.id.desc())
+    )
+    for lid, name, count in enrollment_rows:
+        record = rows[lid]
+        record.course = f"{record.course}, {name}" if record.course else name
+        record.lessons_total += count or 0
+    for lid, completed in db.execute(
+        select(Lesson.learner_id, func.count()).join(Enrollment, Enrollment.id == Lesson.enrollment_id)
+        .where(Lesson.learner_id.in_(ids), Lesson.status == "completed",
+               Lesson.lesson_type == "course", Enrollment.status != "cancelled")
+        .group_by(Lesson.learner_id)
+    ):
+        rows[lid].lessons_completed = completed
+    for lid, upcoming in db.execute(
+        select(Lesson.learner_id, func.min(Lesson.starts_at))
+        .where(Lesson.learner_id.in_(ids), Lesson.status == "scheduled", Lesson.starts_at > func.now())
+        .group_by(Lesson.learner_id)
+    ):
+        rows[lid].next_lesson = upcoming if upcoming.tzinfo else upcoming.replace(tzinfo=timezone.utc)
+    if actor.role in ("owner", "staff", "learner"):
+        dues = dict(db.execute(
+            select(Invoice.learner_id, func.sum(Invoice.total_amount - Invoice.amount_paid))
+            .where(Invoice.learner_id.in_(ids), Invoice.status != "void")
+            .group_by(Invoice.learner_id)
+        ).all())
+        for lid, row in rows.items():
+            row.balance_due = str(dues.get(lid, 0))
+    return list(rows.values())
 
 
 def search_learners(db: Session, search: str | None = None, status: str | None = None, offset: int = 0, limit: int = 50, actor=None) -> dict:
@@ -29,7 +74,7 @@ def search_learners(db: Session, search: str | None = None, status: str | None =
         term = f"%{search.strip()}%"
         statement = statement.where(or_(Learner.full_name.ilike(term), Learner.phone.ilike(term)))
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    items = list(db.scalars(statement.order_by(Learner.full_name).offset(offset).limit(limit)).all())
+    items = list(db.scalars(statement.order_by(Learner.full_name, Learner.id).offset(offset).limit(limit)).all())
     return {"items": items, "total": total}
 
 
@@ -69,31 +114,52 @@ def get_learner_history(db: Session, learner_id: int, actor=None) -> dict:
     enquiries = db.scalars(select(Enquiry).where(Enquiry.learner_id == learner_id).order_by(Enquiry.created_at)).all()
     for enquiry in enquiries:
         items.append({"kind": "enquiry", "title": f"Enquiry {enquiry.status.replace('_', ' ')}", "detail": enquiry.notes, "occurred_at": enquiry.updated_at})
+    if getattr(actor, "role", None) == "instructor":
+        return {"learner_id": learner_id, "items": items[:1]}
     invoices = db.scalars(select(Invoice).options(selectinload(Invoice.payments)).where(Invoice.learner_id == learner_id).order_by(Invoice.issue_date)).all()
     for invoice in invoices:
         items.append({"kind": "invoice", "title": f"Invoice {invoice.invoice_no}", "detail": f"Total {invoice.total_amount:.2f}", "occurred_at": invoice.created_at})
         for payment in invoice.payments:
             items.append({"kind": "payment", "title": "Payment recorded", "detail": f"{payment.amount:.2f} by {payment.method}", "occurred_at": payment.paid_at})
+    try:
+        from app.modules.scheduling.models import Lesson
+        lessons = db.scalars(select(Lesson).where(Lesson.learner_id == learner_id).order_by(Lesson.starts_at.desc())).all()
+        for lesson in lessons:
+            if lesson.lesson_type == "trial":
+                title = f"Trial lesson {lesson.status.replace('_', ' ')}"
+            else:
+                title = f"{lesson.lesson_type.replace('_', ' ').title()} lesson {lesson.status.replace('_', ' ')}"
+            items.append({
+                "kind": "lesson", "title": title,
+                "detail": lesson.instructor_remarks,
+                "occurred_at": lesson.starts_at,
+            })
+    except ImportError:
+        pass
     items.sort(key=lambda item: item["occurred_at"], reverse=True)
     return {"learner_id": learner_id, "items": items}
 
 
 def get_parent_view(db: Session, token: str) -> dict:
-    learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.parent_access_token == token, Learner.deleted_at.is_(None)))
+    from app.modules.auth.grants import resolve
+    from app.modules.scheduling.service import get_progress, LOCAL
+    from types import SimpleNamespace
+    if len(token) != 43:
+        raise _error(404, "NOT_FOUND", "Invalid link")
+    lid = resolve(db, token, "parent")
+    learner = db.scalar(select(Learner).options(selectinload(Learner.enrollments).selectinload(Enrollment.course)).where(Learner.id == lid, Learner.deleted_at.is_(None)))
     if learner is None:
         raise _error(404, "NOT_FOUND", "This parent link is invalid or has expired.")
-    due = db.scalar(select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0)).where(Invoice.learner_id == learner.id, Invoice.status != "void")) or 0
-    invoices = db.scalars(select(Invoice).where(Invoice.learner_id == learner.id).order_by(Invoice.issue_date.desc(), Invoice.id.desc())).all()
-    course = learner.enrollments[-1].course.name if learner.enrollments else None
-    balance = {"total": sum((enrollment.lessons_total or 0) for enrollment in learner.enrollments), "consumed": 0, "booked": 0, "remaining": 0}
+    summary = records(db, [learner], SimpleNamespace(role="parent"))[0]
+    course = summary.course
+    balance = {"total": summary.lessons_total, "completed": summary.lessons_completed,
+               "consumed": 0, "booked": 0}
+    from app.modules.scheduling.service import balance as credit_usage
     for enrollment in learner.enrollments:
-        try:
-            from app.modules.enrollment.service import get_lesson_balance
-            item = get_lesson_balance(db, enrollment.id)
-            balance["consumed"] += item.consumed
-            balance["booked"] += item.booked
-        except (ImportError, AttributeError):
-            pass
+        if enrollment.status != "cancelled":
+            usage = credit_usage(db, enrollment)
+            balance["consumed"] += usage["consumed"]
+            balance["booked"] += usage["booked"]
     balance["remaining"] = max(0, balance["total"] - balance["consumed"] - balance["booked"])
     licence = None
     try:
@@ -101,14 +167,20 @@ def get_parent_view(db: Session, token: str) -> dict:
         licence = get_licence_summary(db, learner.id)
     except (ImportError, AttributeError):
         pass
-    return {"learner": {"full_name": learner.full_name, "course": course}, "balance": balance, "progress": [], "licence": licence, "due": str(due), "invoices": invoices}
+    next_lesson = summary.next_lesson
+    progress = [dict(skill=row["name"], rating=row["rating"], lesson_date=row["date"].astimezone(LOCAL).date())
+                for row in get_progress(db, SimpleNamespace(role="parent"), learner.id)]
+    return {"learner": {"full_name": learner.full_name, "course": course, "next_lesson": next_lesson},
+            "balance": balance, "progress": progress, "licence": licence}
 
 
 def get_parent_link(db: Session, learner_id: int) -> dict:
-    import secrets
-    learner = get_learner(db, learner_id)
-    if learner.parent_access_token is None:
-        learner.parent_access_token = secrets.token_urlsafe(32)
-        db.commit()
-        db.refresh(learner)
-    return {"learner_id": learner.id, "token": learner.parent_access_token, "path": f"/p/{learner.parent_access_token}"}
+    from app.modules.auth.grants import issue
+    get_learner(db, learner_id)
+    from app.modules.auth.models import AccessGrant
+    token = issue(db, f"parent:{learner_id}")
+    expiry = db.scalar(select(AccessGrant.expires_at).where(AccessGrant.subject == f"parent:{learner_id}"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    db.commit()
+    return {"learner_id": learner_id, "token": token, "path": f"/p/{token}", "expires_at": expiry}

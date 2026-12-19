@@ -6,6 +6,7 @@ import App from './App';
 import { AuthProvider } from './shared/auth/auth-context';
 import './styles.css';
 import './theme.css';
+import './workspace.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },

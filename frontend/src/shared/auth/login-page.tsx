@@ -1,9 +1,9 @@
+import { RecoveryButton } from './account-menu';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
 import { home, useAuth } from './auth-context';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
-import { withMocks } from '@/shared/api/api-client';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -37,8 +37,8 @@ export function LoginPage() {
           {error && <p className="login-error" role="alert">{error}</p>}
           <button className="primary-button login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight /></button>
         </form>
+        <RecoveryButton/>
         <p className="login-support">Need access? Contact your school administrator.</p>
-        {withMocks() && <Link className="login-preview" to="/overview">Explore the demo workspace <ArrowRight /></Link>}
         <div className="login-trust"><ShieldCheck />One school. A connected team.</div>
       </section>
     </div>

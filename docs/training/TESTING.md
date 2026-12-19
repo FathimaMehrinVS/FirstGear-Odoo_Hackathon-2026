@@ -40,7 +40,6 @@ In terminal two from the root run
 
 ```powershell
 Set-Location frontend
-$env:VITE_USE_MOCKS='false'
 $env:VITE_API_BASE_URL='http://127.0.0.1:8023/v1'
 npm.cmd run dev -- --host 127.0.0.1 --port 5183 --strictPort
 ```
@@ -68,3 +67,15 @@ For this review only, ran the M2 training_postgres harness with its schema creat
 59 pytest cases passed with one Starlette TestClient warning, zero failures or skips. TypeScript and Vite built 1,720 modules. On another empty local PostgreSQL database the merged migration, Alembic check, two seed passes and migrated-table race checks above passed. The separate one-off FastAPI TestClient rehearsal created a car enquiry, booked a trial, received 409 for premature conversion and supplied the trial start as now to the assigned instructor completion service. Conversion then yielded 20 lessons. A repeated INR 250.25 payment left INR 8,599.75 due. Availability, booking, move, stale move rejection and cancellation returned the expected results. This rehearsal used a test staff token.
 
 A second migrated database hosts the demo. Fixture setup warned about a null lookup for an absent car enrollment and then created the fallback learner and enrollment. Live HTTP checks confirmed four logins, correct CORS, three lessons for the learner, one active enrollment, one instructor lesson today, learner invoice denial and assistant response. Supabase still timed out with 503. Browser checks remain manual. See [Demo](DEMO.md).
+## M2 final integration · 19 December 2026
+
+On local main, python -m pytest -q ran 73 tests with zero failures, zero skips and one Starlette TestClient deprecation warning. Added test_owner_auth.py, test_owner_finance.py, test_owner_seed.py, test_owner_fleet.py and test_owner_licensing.py. Coverage includes account scope, grant redemption, denial after disable, expiry, parent revocation, throttling, pricing, duplicate payment defense, course credits, conversion rollback, breakdown and inbox isolation, licensing dates, results, restricted reports and learner dashboard. The reset refusal guard was tested without invoking a reset. A destructive reset rollback was not exercised.
+
+Fresh private PostgreSQL firstgear_test reached 0005, seeded twice with 13 accounts, one linked learner and 18 vehicles, then reached 0006 with no pending Alembic differences. In a test shell configured for that dedicated database on 127.0.0.1 port 55483 only, python -m tests.owner_postgres adds two small fixture payments and checks same-invoice replay and cross-invoice conflict with separate sessions. Both passed. python -m tests.training_postgres also passed three resource races, direct overlaps and adjacency using separate schemas.
+
+One-off PostgreSQL checks exercised CRM trial completion with a simulated start time, actual conversion and payment, moving and cancelling, linking an email, invitation, activation, learner sign-in and dashboard, licence issue, test reservation, owner report denial and owner access. The new C3 helper also passed separate PostgreSQL receipt replay and rollback. No shared writes or browser verification. Last-credit and simultaneous breakdown-versus-booking races still need dedicated integration cases.
+
+
+## 2026-12-19 workspace regression
+
+81 backend tests passed with one warning using isolated SQLite. The TypeScript and Vite production build passed. Browser checks used temporary database accounts through real FastAPI routes. Staff and owner overviews loaded. Staff updated the account display name, marked a notification read, navigated Schedule → Front office → Add enquiry, opened a learner record, and created and revoked a parent link. A fresh link counted down from 24 hours. Instructor My Day and learner My Training opened with working profile menus. The assistant returned the staff unread count and learner package balance in local mode. One generic Groq classification was tested separately before disabling it. No browser test used shared Supabase accounts. PostgreSQL concurrency tests were not part of this run.

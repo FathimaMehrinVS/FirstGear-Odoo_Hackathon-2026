@@ -60,7 +60,7 @@ class InvoiceItem(Base):
     gst_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     gst_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="RESTRICT"))
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="RESTRICT"), unique=True)
 
     invoice: Mapped["Invoice"] = relationship(back_populates="items")
 

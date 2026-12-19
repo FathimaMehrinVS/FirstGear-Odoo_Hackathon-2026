@@ -82,3 +82,53 @@ Fetched ten new M3 commits through 43c880b. Automatic approval review blocked me
 ## 2026-12-19 • Local M3 merge and rehearsal
 
 Merged ten M3 commits through 43c880b in e395d6b without conflicts. The new schema lets us verify exclusion constraints on tables built by Alembic. Kept concurrency fixtures separate from the demo so simulated conflicts do not consume presentation slots. Updated README, INTEGRATION and TESTING and added DEMO.md with role steps, test inputs and failure cases. All 59 backend tests and frontend build passed. Shared database connectivity and visual checks remain open. Git subject — docs(training): document merged workflows and demo rehearsal
+## 2026-12-19 · fix(billing): enforce enrollment access and reconcile lesson charges
+
+B02–05. Enrollment routes reuse learner scope and the scheduling balance calculation. Manual course invoices must match an active enrollment and snapshot. Refresher conversion starts at zero and only booked hours add charges. Paid reversals still require reconciliation. Payment uniqueness recovery compares invoice, amount and method. Revenue uses one enquiry source per payment. Seven finance and training integration tests passed after committing fixture setup inside the test savepoint before expected rejection.
+## 2026-12-19 · fix(seed): restrict demo resets and share one seed transaction
+
+B12 and B07. From backend use python -m scripts.seed. FIRSTGEAR_SEED_ROLES=1 opts into owner, staff and a linked learner on local firstgear_demo or firstgear_test only. Existing instructor accounts come from seed_training. Reset validates local host, database, confirmation and server identity. Truncation and population share a transaction. One target validation test passed. No reset run.
+## 2026-12-19 · feat(auth): provision learner accounts and secure owner invitations
+
+B01 B07 B11 B13. Active enrollment with email reserves an inactive learner login. Staff must confirm a matching profile email and issue a 24-hour invitation. Without email complete the profile first. Owner staff/instructor invitations, account state and pricing routes reuse JWT guards. Login and activation have an 8 KiB body cap and 20 requests per client per minute per process. Parent links now rotate, expire and can be revoked. Migration 0005 adds access grants and unique lesson charges. Ten targeted tests passed. Fresh PostgreSQL upgrade and Alembic check passed. Historical seed initially consumed every unlinked account. Opting historical imports out of provisioning allowed two runs with stable 13 accounts and 18 vehicles.
+## 2026-12-19 · feat(fleet): recover future bookings and deliver scoped notifications
+
+B06 B09. Both vehicle update routes now take broken or servicing vehicles offline. Full schema logs an event, uses scheduling.choices to select a spare, or flags unresolved future slots. Minimal legacy fleet-only databases retain status updates without recovery. Existing unique dedupe_key backs in-app payment and fleet notifications with authenticated inbox and receipt marking. Initial legacy test failed when updates were blocked on partial schemas. All ten targeted tests passed after preserving offline status changes. M1 can replace the adapter with reassign.
+## 2026-12-19 · feat(owner): connect licence attempts and operational reports
+
+B08 B10. New licensing handlers reuse CRM conversion, existing computed eligibility, training resource checks and test_day lessons. The attempt links back to enrollment via application so ordinary booking commands cannot alter it. Owner read models aggregate actual payments, dues, teaching and fleet events. Learner dashboard composes scoped training reads. Full suite 72 passed with one warning. A private PostgreSQL rehearsal included account activation, licence issue, resource booking and owner reporting. Payment and booking races passed. See API_REFERENCE for paths.
+## 2026-12-19 · feat(enrollment): persist idempotent trial conversion receipts
+
+C3 handoff for M1. activate_and_enroll verifies the completed trial, contact and identity, then provisions with the caller's transaction. A conversion_receipts row identifies the original invoice and enrollment after subsequent purchases. Existing CRM still uses the earlier calls until M1 connects this helper. Tests verified forced invoice failure rollback, replay and incomplete trial denial. 73 tests passed. Local Alembic 0006 check and all three PostgreSQL booking races passed.
+## 2026-12-19 · feat(learner): quote booking credits and gate parent sharing
+
+B03 B11. Added scoped credit_snapshot with optional enrollment lock and tax-inclusive next price. Parent access defaults off until reviewed and omits financial data. Tests cover pricing and access, disabled sharing, expiry and revocation. Full suite 73 passed, one warning. See TESTING and INTEGRATION for PostgreSQL evidence and remaining team work.
+## 2026-12-19 — FirstGear workspace styling
+
+The signed-in screens now reuse the public site's showroom photo, warm orange controls and dark panels. The screen-only styles in frontend/src/workspace.css load after theme.css in main.tsx so print styles remain independent. StaffLayout adds mobile navigation and FrontOfficeHome links to enquiries and scheduling. Training.tsx derives totals, filters and the next lesson from fetched records. Instructor results cover the current day. Skill bars show the existing score out of five. No API or schema changes.
+
+After removing an unused PageHeader import, npm run build passed TypeScript and Vite. The mock preview returned HTTP 200 for /overview, the stylesheet module and the showroom PNG. Browser attachment timed out. Still check desktop and phone layouts, long names and balances, schedule filters, and authenticated learner and instructor views with live data.
+## 2026-12-19 — use live APIs and open enquiry shortcuts directly
+
+Removed the preview bypass from App, login, Road Rush and the front-office service. A failed request now stays visible instead of using sample records. Dashboard enquiry actions pass state to open the form. Course choices come from GET /v1/courses. TypeScript passed after removing an unused score binding. Parent sharing still needs privacy and availability fixes.
+## 2026-12-19 — protect financial data and manage expiring links
+
+Learner routes, schemas and service limit GET /v1/parent/{token} to read-only progress, next lesson and licence stage. The previous response exposed invoices and failed the privacy test. GET /v1/parent-sharing checks the school setting. Staff and owners can POST or DELETE /v1/learners/{id}/parent-link. Creation replaces the prior grant. Learner detail shows a countdown for the newly issued link. Raw URLs are not saved in the learner record. Enable PARENT_LINKS_ENABLED=true in the server environment only for schools allowing sharing. Five owner auth tests passed on SQLite including replacement, expiration, revocation and privacy. TypeScript passed.
+## 2026-12-19 — paginate records and show live course and billing summaries
+
+GET /v1/learners?limit=25&offset=0 and GET /v1/learners/{id} now group active and completed enrollments, completed course lessons, upcoming schedules and non-void invoice balances. Separate grouped queries prevent double-counting and hide balances from instructors. The learner page resets pagination on search. Fixed serialization of zero progress and committed fixture data before testing denied access. TypeScript passed and nine SQLite workspace, finance and training integration tests passed.
+## 2026-12-19 — add profile updates and owner-assisted password recovery
+
+PATCH /v1/auth/me changes the account display name and phone only. POST /v1/auth/password checks the current password. POST /v1/admin/recovery requires an owner password and a different active account email. Hand the code privately to the verified person for POST /v1/auth/reset. Existing access grants store only the digest and expire after 24 hours. There is no email delivery or self-recovery for a sole owner. Session versions change with credentials so existing users must sign in again after deployment. Updated test token creation and login limits. Fifteen SQLite tests passed across login, profile, notifications, password change, recovery and learner access for all four roles.
+## 2026-12-19 — connect account menus and notification inbox across roles
+
+The staff sidebar opens account settings. All four dashboard headers now offer a profile dropdown, password changes, sign out and a bell. The inbox pages through GET /v1/notifications and PATCHes /v1/notifications/{id}/read. Owner recovery codes stay in a temporary dialog. Forgot password on the login form accepts a code. Road Rush links back to My training. npm run build passed. Live browser role journeys still need visual testing.
+## 2026-12-19 — restore overview queries and normalize parent expiry
+
+A browser run with temporary SQLite accounts caught an invalid SQLAlchemy in__ call on overview and a naive UTC timestamp causing an early countdown. Corrected the invoice query, returned timezone-aware expiry and counted completed lessons separately from used credits. Added a regression test covering dashboard routes for all roles. Seven focused tests and TypeScript passed.
+## 2026-12-19 — link the front office breadcrumb to the dashboard
+
+The previous breadcrumb was plain text. In StaffLayout the first segment now links to /overview and the final segment announces the current page. TypeScript passed.
+## 2026-12-19 — add floating role-aware chat with optional Groq routing
+
+Moved help into the staff and mobile shells. The server selects read-only queries for each role and labels every reply. Groq rejected the initial model and successfully classified a generic question using openai/gpt-oss-20b. The local configuration now leaves Groq off with a blank key placeholder. Fixed a fallback that confused school dues with an individual balance. All 81 SQLite tests passed, npm run build passed, and browser checks verified role dashboards, parent expiry, navigation and two local database answers. See TESTING.md for scope.

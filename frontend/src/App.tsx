@@ -8,12 +8,12 @@ import { ParentViewPage } from '@/modules/front-office/pages/parent-view-page';
 import { RoadRushPage } from '@/modules/front-office/pages/road-rush-page';
 import { Training } from '@/modules/training/Training';
 import { LoginPage } from '@/shared/auth/login-page';
+import { LandingPage } from '@/modules/landing/landing-page';
 import { RequireRole } from '@/shared/auth/require-role';
-import { withMocks } from '@/shared/api/api-client';
 import '@/modules/training/training.css';
 
 function StaffAccess({ children }: { children: ReactNode }) {
-  return withMocks() ? children : <RequireRole roles={['owner', 'staff']}>{children}</RequireRole>;
+  return <RequireRole roles={['owner', 'staff']}>{children}</RequireRole>;
 }
 function StaffRoutes() {
   return <StaffAccess><StaffLayout additionalNav={[{ label: 'Schedule', path: '/schedule', icon: CalendarDays }]}><Routes>
@@ -25,9 +25,10 @@ function StaffRoutes() {
 }
 export default function App() {
   return <Routes>
+    <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/p/:token" element={<ParentViewPage />} />
-    <Route path="/m/road-rush" element={withMocks() ? <RoadRushPage /> : <RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
+    <Route path="/m/road-rush" element={<RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
     <Route path="/m/home" element={<RequireRole roles={['learner']}><MobileLayout navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
     <Route path="*" element={<StaffRoutes />} />

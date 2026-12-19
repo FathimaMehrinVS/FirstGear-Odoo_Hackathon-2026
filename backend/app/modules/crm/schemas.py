@@ -132,3 +132,23 @@ class ConvertOut(BaseModel):
     licence_application_id: int | None = None
     balance: dict[str, int]
     parent_token: str | None = None
+
+
+class FrontOfficeRecentEnquiryOut(BaseModel):
+    id: int
+    full_name: str
+    phone: str
+    course: str | None = None
+    source: str
+    status: str
+    created_at: datetime
+    trial_at: datetime | None = None
+
+
+class FrontOfficeSummaryOut(BaseModel):
+    enquiries_this_month: int
+    trials_this_week: int
+    outstanding_total: Decimal
+    learners_with_dues: int
+    collected_this_month: Decimal
+    recent_enquiries: list[FrontOfficeRecentEnquiryOut]

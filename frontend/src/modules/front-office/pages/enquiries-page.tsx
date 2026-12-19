@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Plus, Search, UserRoundPlus } from 'lucide-react';
-import { bookTrial, convertEnquiry, createEnquiry, listEnquiries, updateEnquiryStatus } from '../services/front-office';
+import { Plus, Search, UserRoundPlus } from 'lucide-react';
+import { listApiCourses, bookTrial, convertEnquiry, createEnquiry, listEnquiries, updateEnquiryStatus } from '../services/front-office';
 import type { Enquiry, EnquirySource } from '../types';
 import { DataTable, type DataColumn } from '@/shared/components/data-table';
 import { FormDialog } from '@/shared/components/form-dialog';
@@ -11,37 +11,42 @@ import { ErrorCard } from '@/shared/components/error-card';
 import { EmptyState } from '@/shared/components/empty-state';
 import { useApiError } from '@/shared/api/use-api-error';
 import { formatDateTime } from '@/shared/lib/format';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 const sources: EnquirySource[] = ['WhatsApp', 'Walk-in', 'Phone call'];
-const courses = ['Car Learner Course', 'Car + Licence Course', 'Two-Wheeler Course', 'Refresher Lesson'];
+
 
 export function EnquiriesPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const location = useLocation();
+  const [dialogOpen, setDialogOpen] = useState(location.state?.create === true);
+  const catalog = useQuery({ queryKey: ['courses'], queryFn: listApiCourses });
+  const courses = catalog.data?.map(course => course.name) ?? [];
   const [trialEnquiry, setTrialEnquiry] = useState<Enquiry | null>(null);
   const queryClient = useQueryClient();
   const { report } = useApiError();
-  const query = useQuery({ queryKey: ['enquiries', search], queryFn: () => listEnquiries(search) });
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300); return () => window.clearTimeout(timer); }, [search]);
+  const query = useQuery({ queryKey: ['enquiries', debouncedSearch], queryFn: () => listEnquiries(debouncedSearch) });
   const createMutation = useMutation({
     mutationFn: createEnquiry,
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setDialogOpen(false); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Enquiry added.' } })); },
     onError: report,
   });
   const trialMutation = useMutation({
     mutationFn: ({ id, trialAt, pickupAddress, dateOfBirth }: { id: number; trialAt: string; pickupAddress: string; dateOfBirth?: string }) => bookTrial(id, trialAt, pickupAddress, dateOfBirth),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); setTrialEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Trial lesson scheduled.' } })); },
     onError: report,
   });
   const convertMutation = useMutation({
     mutationFn: convertEnquiry,
-    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
+    onSuccess: async (learner) => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['learners'] }), queryClient.invalidateQueries({ queryKey: ['invoices'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: `Enquiry converted. Invoice created for ${learner.fullName}.` } })); },
     onError: report,
   });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Enquiry['status'] }) => updateEnquiryStatus(id, status),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); },
+    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['enquiries'] }), queryClient.invalidateQueries({ queryKey: ['front-office-summary'] })]); },
     onError: report,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter((item) => statusFilter === 'all' || item.status === statusFilter), [query.data, statusFilter]);
@@ -81,12 +86,11 @@ export function EnquiriesPage() {
         <div className="panel-toolbar"><div className="toolbar-left"><label className="search-field search-field-wide"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" aria-label="Search enquiries" /></label><select className="select-control" aria-label="Filter enquiries by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="trial_scheduled">Trial booked</option><option value="trial_done">Trial done</option><option value="converted">Converted</option><option value="lost">Lost</option></select></div><span className="table-secondary">{rows.length} {rows.length === 1 ? 'enquiry' : 'enquiries'}</span></div>
         {query.isError ? <ErrorCard message="The enquiry list could not be loaded." onRetry={() => void query.refetch()} /> : query.isLoading ? <div className="loading-row">Loading enquiries…</div> : rows.length ? <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} /> : <EmptyState title="No matching enquiries" description="Try another search or add a new enquiry." action={<button className="secondary-button" type="button" onClick={() => setDialogOpen(true)}><UserRoundPlus /> Add enquiry</button>} compact />}
       </section>
-      <div className="demo-note"><CalendarDays /> Sample data is stored in this browser session while mock mode is enabled.</div>
       <FormDialog open={dialogOpen} onOpenChange={setDialogOpen} title="Add an enquiry" description="Record the learner’s interest so your team can follow up." submitLabel="Save enquiry" submitting={createMutation.isPending} onSubmit={(event) => void submitEnquiry(event)}>
         <div className="form-grid">
           <label className="form-field full">Learner name<input className="form-control" name="fullName" placeholder="e.g. Aisha Khan" required minLength={2} /></label>
           <label className="form-field">Phone number<input className="form-control" name="phone" type="tel" placeholder="+91 98765 43210" required pattern="[+0-9 ()-]{10,18}" /></label>
-          <label className="form-field">Interested course<select className="form-control" name="course" required>{courses.map((course) => <option key={course}>{course}</option>)}</select></label>
+          <label className="form-field">Interested course{catalog.isError && <span role="alert">Could not load courses.</span>}<select className="form-control" name="course" required>{courses.map((course) => <option key={course}>{course}</option>)}</select></label>
           <label className="form-field full">Enquiry source<select className="form-control" name="source" required>{sources.map((source) => <option key={source}>{source}</option>)}</select></label>
         </div>
       </FormDialog>

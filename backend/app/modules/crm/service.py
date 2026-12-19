@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 import secrets
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,7 @@ from app.modules.crm.models import Course, Enquiry
 from app.modules.crm.schemas import ConvertRequest, EnquiryCreate, EnquiryUpdate, TrialRequest
 from app.modules.enrollment.models import Enrollment
 from app.modules.learners.models import Learner
+from app.modules.billing.models import Invoice
 
 ALLOWED_TRANSITIONS = {
     "new": {"contacted", "lost"},
@@ -59,6 +61,59 @@ def list_enquiries(db: Session, status: str | None = None, source: str | None = 
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
     items = list(db.scalars(statement.order_by(Enquiry.created_at.desc()).offset(offset).limit(limit)).all())
     return {"items": items, "total": total}
+
+
+def front_office_summary(db: Session) -> dict:
+    """Return live, school-local overview totals and the latest enquiry activity."""
+    from app.modules.scheduling.models import Lesson
+    from app.modules.billing.service import get_revenue_summary
+
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    next_week = week_start + timedelta(days=7)
+
+    enquiries_this_month = db.scalar(
+        select(func.count(Enquiry.id)).where(Enquiry.created_at >= month_start)
+    ) or 0
+    trials_this_week = db.scalar(
+        select(func.count(Lesson.id)).where(
+            Lesson.lesson_type == "trial", Lesson.status == "scheduled",
+            Lesson.starts_at >= week_start, Lesson.starts_at < next_week,
+        )
+    ) or 0
+    dues = db.execute(
+        select(func.coalesce(func.sum(Invoice.total_amount - Invoice.amount_paid), 0),
+               func.count(func.distinct(Invoice.learner_id)))
+        .where(Invoice.status.in_(("unpaid", "partially_paid")), Invoice.total_amount > Invoice.amount_paid)
+    ).one()
+    trial_at = (
+        select(Lesson.starts_at)
+        .where(Lesson.learner_id == Enquiry.learner_id, Lesson.lesson_type == "trial", Lesson.status == "scheduled")
+        .order_by(Lesson.starts_at)
+        .limit(1)
+        .scalar_subquery()
+    )
+    recent = db.execute(
+        select(Enquiry, Course.name, trial_at.label("trial_at"))
+        .outerjoin(Course, Course.id == Enquiry.course_id)
+        .order_by(Enquiry.created_at.desc(), Enquiry.id.desc())
+        .limit(5)
+    ).all()
+    revenue = get_revenue_summary(db, start=month_start.date(), end=now.date())
+    return {
+        "enquiries_this_month": int(enquiries_this_month),
+        "trials_this_week": int(trials_this_week),
+        "outstanding_total": Decimal(dues[0] or 0),
+        "learners_with_dues": int(dues[1] or 0),
+        "collected_this_month": revenue["total"],
+        "recent_enquiries": [
+            {"id": row.id, "full_name": row.full_name, "phone": row.phone,
+             "course": course_name, "source": row.source, "status": row.status,
+             "created_at": row.created_at, "trial_at": scheduled_trial}
+            for row, course_name, scheduled_trial in recent
+        ],
+    }
 
 
 def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:

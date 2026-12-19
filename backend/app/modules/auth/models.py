@@ -19,3 +19,11 @@ class User(TimestampMixin, Base):
     role: Mapped[str] = mapped_column(String(20))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AccessGrant(Base):
+    __tablename__ = "access_grants"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(60), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    request_key: Mapped[str | None] = mapped_column(String(100), unique=True)

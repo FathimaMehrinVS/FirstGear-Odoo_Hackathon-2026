@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, UserRoundPlus } from 'lucide-react';
@@ -12,8 +12,12 @@ import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 
 export function LearnersPage() {
+  const [page, setPage] = useState(0);
+  const size = 25;
   const [search, setSearch] = useState('');
-  const query = useQuery({ queryKey: ['learners', search], queryFn: () => listLearners(search) });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => { const timer = window.setTimeout(() => { setPage(0); setDebouncedSearch(search.trim()); }, 300); return () => window.clearTimeout(timer); }, [search]);
+  const query = useQuery({ queryKey: ['learners', debouncedSearch, page], queryFn: () => listLearners(debouncedSearch, page * size, size) });
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   const columns: DataColumn<Learner>[] = [
     { key: 'learner', header: 'Learner', render: (row) => <><Link className="table-primary table-link" to={`/learners/${row.id}`}>{row.fullName}</Link><span className="table-secondary">{row.phone}</span></> },
@@ -29,7 +33,11 @@ export function LearnersPage() {
     <section className="panel">
       <div className="panel-toolbar"><div className="toolbar-left"><label className="search-field search-field-wide"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" aria-label="Search learners" /></label></div><span className="table-secondary">{query.data?.total ?? 0} learner records</span></div>
       {query.isError ? <ErrorCard message="Learners could not be loaded." onRetry={() => void query.refetch()} /> : query.isLoading ? <div className="loading-row">Loading learner records…</div> : rows.length ? <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} /> : <EmptyState title="No learners found" description="Try a different name or phone number." compact />}
+      {query.data && query.data.total > size && <nav aria-label="Learner pages" className="panel-toolbar">
+        <button className="secondary-button" disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>
+        <span>Page {page+1} of {Math.ceil(query.data.total/size)}</span>
+        <button className="secondary-button" disabled={(page+1)*size >= query.data.total} onClick={()=>setPage(page+1)}>Next</button>
+      </nav>}
     </section>
-    <div className="demo-note">Mock learner records are for the UI walkthrough. Changes will use the API when mock mode is turned off.</div>
   </div>;
 }

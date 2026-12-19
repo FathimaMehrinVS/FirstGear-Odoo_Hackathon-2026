@@ -4,9 +4,14 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import require_roles
 from app.modules.crm import service
-from app.modules.crm.schemas import ConvertOut, ConvertRequest, CourseOut, EnquiryCreate, EnquiryOut, EnquiryPage, EnquiryUpdate, TrialOut, TrialRequest
+from app.modules.crm.schemas import ConvertOut, ConvertRequest, CourseOut, EnquiryCreate, EnquiryOut, EnquiryPage, EnquiryUpdate, TrialOut, TrialRequest, FrontOfficeSummaryOut
 
 router = APIRouter(tags=["crm", "courses"])
+
+
+@router.get("/front-office/summary", response_model=FrontOfficeSummaryOut)
+def get_front_office_summary(db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
+    return service.front_office_summary(db)
 
 
 @router.get("/courses", response_model=list[CourseOut])

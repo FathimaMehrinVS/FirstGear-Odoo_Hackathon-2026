@@ -1,0 +1,186 @@
+/* Shared workspace surfaces. Public pages and printed invoices retain their own theme. */
+@media screen {
+  :is(.app-shell,.mobile-shell,.parent-page) {
+    --orange:#ff893e;
+    --muted:#baB6b4;
+    --line:#ffffff18;
+    --glass:linear-gradient(140deg,#28262a,#1c1b20 72%);
+    --flare:linear-gradient(115deg,#ffac52,#ff7024);
+    font-family:"DM Sans",sans-serif;
+    background:radial-gradient(ellipse 70% 490px at 75% 0,#50291865,transparent),#100f13;
+  }
+  :is(.app-shell,.mobile-shell,.parent-page) :is(h1,h2,.stat-value,.summary-tile strong,.drive-numbers strong) {
+    font-family:Manrope,sans-serif;
+    font-weight:800;
+    letter-spacing:-.04em;
+  }
+  .app-shell .sidebar {background:linear-gradient(165deg,#231d1c,#151418 32%);border-color:var(--line)}
+  .app-shell .side-nav-link {border-radius:14px;gap:14px;color:#c8c3c1}
+  .app-shell .side-nav-link.active,.compact-nav a.active {
+    color:#ffb77c;background:linear-gradient(110deg,#ff842829,#ff842808);
+    box-shadow:inset 0 0 0 1px #ff903738;
+  }
+  .app-shell .side-nav-link.active svg {color:var(--orange)}
+  .app-shell .topbar {background:#100f13b5;backdrop-filter:blur(20px)}
+  .office-date,.welcome-actions,.training-bar,.next-drive,.drive-meta,.drive-meta span,
+  .lesson-heading,.agenda-heading,.fg-training h2,.fg-training .eyebrow,.training-bar button {
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  .office-date {font-size:13px;color:#d7d0ca}
+  .office-date svg,.fg-training h2 svg,.next-drive svg {color:var(--orange)}
+  .compact-nav {display:none}
+  .app-shell .page-content {max-width:1500px;margin:auto;padding:clamp(18px,3vw,46px)}
+  .app-shell .welcome-row,.fg-training .drive-hero,.parent-page .parent-welcome {
+    display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+    gap:10px;padding:clamp(24px,3vw,48px);min-height:220px;border-radius:26px;
+    border:1px solid #ffffff21;overflow:hidden;
+    background:linear-gradient(90deg,#161417 4%,#171418ed 30%,#1714181a 88%),
+      url('/images/firstgear-showroom-hero.png') right 56% / cover no-repeat,#18171c;
+    box-shadow:inset 0 1px #ffffff0a,0 16px 40px #0003;
+  }
+  .app-shell .welcome-row h1,.fg-training .drive-hero h1,.parent-page .parent-welcome h1 {
+    font-size:clamp(32px,3.5vw,54px);color:#fff9f3;line-height:1.1;margin:0;text-shadow:0 2px 20px #0007;
+  }
+  .app-shell .eyebrow,.drive-hero .eyebrow {color:#ffac70;letter-spacing:.17em;font-weight:800;font-size:11px;text-transform:uppercase}
+  .welcome-row .page-subtitle,.drive-hero p {color:#e0d9d3;margin:0;font-size:15px}
+  .welcome-actions,.next-drive {margin-top:12px}
+  .next-drive {background:#18171bc9;border:1px solid #ffffff26;border-radius:16px;padding:10px 16px;color:#cfc8c4}
+  .next-drive strong {color:#fff}
+  .app-shell .page-header {
+    background:radial-gradient(ellipse 34% 150% at 75% 120%,#ff722526,transparent),
+      repeating-radial-gradient(ellipse 90% 400% at 120% 300%,transparent 0 16px,#ffb37c17 17px,transparent 18px 24px) right/48% 100% no-repeat,
+      linear-gradient(120deg,#272428,#19171b);
+    border:1px solid var(--line);padding:clamp(20px,2.5vw,38px);border-radius:24px;
+  }
+  .app-shell .page-header h1 {font-size:clamp(30px,3vw,46px)}
+  .app-shell :is(.panel,.stat-card,.summary-tile,.form-dialog,.detail-subpanel),
+  .parent-page .parent-panel,.mobile-shell .game-card,.fg-training :is(section,article,details) {
+    border:1px solid var(--line);border-top-color:#ffffff29;border-radius:22px;
+    background:var(--glass);box-shadow:0 16px 40px #0002;
+  }
+  .app-shell .stat-card {--accent:#ff994e;background:radial-gradient(circle at 90% 0,color-mix(in srgb,var(--accent) 12%,transparent),transparent 54%),var(--glass)}
+  .stat-card:nth-child(2) {--accent:#a6aeff}
+  .stat-card:nth-child(3) {--accent:#ffbc68}
+  .stat-card:nth-child(4) {--accent:#67dbb1}
+  .app-shell .stat-card .stat-icon {color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:13px}
+  .app-shell .stat-value {font-size:clamp(24px,2.2vw,36px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .app-shell .panel-heading h2 {font-size:20px}
+  .app-shell :is(.form-control,.search-field),.fg-training :is(input,select) {background-color:#121115;border-radius:13px;border-color:#ffffff20;color-scheme:dark}
+  .app-shell .data-table th {background:#15141880;color:#c5bfbb;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .app-shell :is(.data-table tbody tr,.action-link,.enquiry-row):hover {background:#ff893e09}
+  .app-shell :is(.primary-button,.secondary-button),.fg-training button,.mobile-shell .primary-button {
+    display:inline-flex;justify-content:center;align-items:center;gap:8px;border-radius:99px;font-weight:700;
+  }
+  .app-shell .primary-button,.mobile-shell .primary-button,.fg-training button {
+    color:#211207;background:var(--flare);box-shadow:0 6px 22px #ff701c21,inset 0 1px #ffffff35;
+  }
+  .app-shell .secondary-button,.fg-training .training-bar button,.drive-lesson .actions button:last-child {
+    color:#f5eee8;background:#252429de;border:1px solid #ffffff2b;box-shadow:none;
+  }
+  .training-bar,.agenda-heading,.lesson-heading,.skill-score>div:first-child {justify-content:space-between}
+  .training-bar {padding-bottom:24px}
+  .drive-numbers {display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0;gap:14px}
+  .drive-numbers>div {display:grid;gap:4px;border-radius:18px;background:var(--glass);border:1px solid var(--line);padding:16px 22px}
+  .drive-numbers strong {font-size:30px;line-height:1.25;color:#fff}
+  .drive-numbers>div:first-child strong {color:#ff9e57}
+  .drive-numbers span,.drive-meta {color:#c8c3bf;font-size:13px}
+  .drive-numbers.credits>div {background:#141317aa}
+  .agenda-heading {margin:32px 0 16px}
+  .agenda-heading h2 {margin:0}
+  .agenda-heading [role=group] {padding:4px;background:#201f23;border:1px solid var(--line);border-radius:40px}
+  .agenda-heading button {background:none;color:#c2bcb9;border:0;min-height:36px;padding:6px 14px;font-size:13px;box-shadow:none;text-transform:capitalize}
+  .agenda-heading button[aria-pressed=true] {background:#ff842525;color:#ffaf72}
+  .agenda-empty {padding:36px;text-align:center;border:1px dashed #ffffff30;border-radius:18px;color:var(--muted)}
+  .fg-training .drive-lesson {margin:14px 0;box-shadow:inset 3px 0 #ff9446}
+  .drive-lesson time {color:#fff;font-size:19px}
+  .lesson-state {border-radius:32px;font-size:12px;padding:5px 12px;background:#ffffff0d;color:#ccc;text-transform:capitalize}
+  .lesson-state.scheduled {background:#ff81261f;color:#ffb578}
+  .lesson-state.completed {background:#60e4b519;color:#80e5c0}
+  .drive-meta {margin:14px 0;gap:12px 22px}
+  .drive-meta svg {width:16px;height:16px;color:#ffae70}
+  .skill-score {margin:18px 0}
+  .skill-score>div {display:flex;gap:6px}
+  .rating-track i {flex:1;height:7px;margin-top:8px;background:#ffffff16;border-radius:8px}
+  .rating-track .lit {background:var(--flare)}
+  .mobile-shell .bottom-nav {margin:auto;bottom:max(12px,env(safe-area-inset-bottom));width:fit-content;max-width:96%;border:1px solid #ffffff26;border-radius:28px;padding:6px 12px;background:#1c1b20ed;box-shadow:0 8px 32px #0008}
+  .mobile-shell .bottom-nav-link {padding:6px 18px;border-radius:20px}
+  .mobile-shell .bottom-nav-link.active {color:#ffa368;background:#ff81261a}
+  @media (prefers-reduced-motion:no-preference) {
+    :is(.app-shell,.mobile-shell) :is(.primary-button,.secondary-button,.game-choice,.fg-training button) {transition:transform .18s,filter .18s}
+    :is(.app-shell,.mobile-shell) :is(.primary-button,.secondary-button,.game-choice,.fg-training button):enabled:hover,
+    .welcome-actions a:hover {transform:translateY(-2px);filter:brightness(1.1)}
+  }
+  @media (max-width:1100px) {
+    .app-shell .stat-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:760px) {
+    .office-date,.app-shell .topbar-name {display:none}
+    .compact-nav {display:flex;overflow:auto;gap:6px;padding:10px 14px;background:#151418}
+    .compact-nav a {display:flex;align-items:center;gap:6px;white-space:nowrap;padding:11px;font-size:13px;border-radius:12px}
+    .app-shell .welcome-row,.fg-training .drive-hero,.parent-page .parent-welcome {
+      background-image:linear-gradient(95deg,#141316f5,#14131672),url('/images/firstgear-showroom-hero.png');
+      background-position:66% center;
+    }
+    .drive-numbers {gap:6px}
+    .drive-numbers>div {padding:12px 9px}
+    .drive-numbers span {font-size:12px}
+    .drive-numbers strong {font-size:24px}
+    .agenda-heading button {padding-inline:10px}
+    .app-shell .stat-card {padding:14px}
+    .app-shell .stat-card-top {flex-wrap:wrap-reverse;gap:8px}
+    .app-shell .stat-grid {gap:10px}
+    .mobile-content>.fg-training {padding:18px 14px 120px}
+  }
+  @media (max-width:380px) {
+    .app-shell .stat-grid {grid-template-columns:1fr}
+  }
+}
+
+.sharing-panel {padding:24px;margin-bottom:20px}
+.sharing-panel p {color:var(--muted);line-height:1.6}
+.sharing-panel .header-actions {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+/* Shared account controls live in both the office and training headers. */
+.account-anchor {position:relative;display:flex;align-items:center;gap:8px;z-index:3}
+.account-anchor .profile-card {width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.account-anchor .profile-card:hover {border-color:#ff984f99}
+.account-anchor .account-trigger,.account-anchor .account-options button {
+  display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid transparent;
+  background:transparent;box-shadow:none;color:#f9efe6;font:600 14px "DM Sans",sans-serif;border-radius:14px;
+}
+.account-anchor .account-trigger:hover,.account-anchor .account-options button:hover {background:#ff8d331a;color:#ffa354}
+.account-anchor .account-options {
+  position:absolute;right:0;top:calc(100% + 10px);z-index:10;min-width:225px;
+  border:1px solid #ffffff26;border-radius:20px;padding:8px;background:linear-gradient(145deg,#302a29,#1e1d22);box-shadow:0 20px 54px #0009;
+}
+.account-anchor .account-options button {width:100%;justify-content:flex-start;min-height:44px}
+.account-options svg {width:18px;color:#ffa059}
+.account-dialog {
+  box-sizing:border-box;width:min(460px,94vw);max-height:88dvh;overflow:auto;
+  margin:auto;padding:clamp(20px,4vw,32px);border:1px solid #ffffff29;border-radius:26px;
+  background:radial-gradient(ellipse at 100% 0,#63371965,transparent 55%),linear-gradient(125deg,#242328,#151418);
+  box-shadow:0 30px 100px #0009;color:#fff8f1;font:15px/1.5 "DM Sans",sans-serif;
+}
+.account-dialog::backdrop {background:#0b090bc9;backdrop-filter:blur(8px)}
+.account-dialog header {display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.account-dialog small,.forgot-link {color:#ffab71}
+.account-dialog header small {font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+.account-dialog h2 {margin:6px 0 0;font:800 26px/1.15 Manrope,sans-serif;letter-spacing:-.04em}
+.account-dialog form,.account-dialog label {display:grid;gap:16px;min-width:0}
+.account-dialog label {font-weight:600;font-size:14px;gap:6px}
+.account-dialog input {min-width:0;width:100%;padding:13px;border:1px solid #ffffff24;border-radius:13px;background:#121115;color:#fff;font:inherit}
+.account-dialog article {padding:14px 0;border-top:1px solid #ffffff1f}
+.account-dialog p {margin:4px 0 10px;overflow-wrap:anywhere;color:#d2cbc7}
+.account-dialog [role=alert] {color:#ffab90}
+.account-dialog [role=status] {color:#98e7c4}
+.account-dialog .primary-button {border-radius:40px}
+.forgot-link {background:none;border:0;padding:15px 0;font:600 14px "DM Sans",sans-serif}
+@media(max-width:760px) {
+  .account-anchor .topbar-name,.app-shell .topbar-divider {display:none}
+  .account-anchor .account-trigger {padding:4px}
+  .account-anchor {gap:2px}
+  .app-shell .breadcrumb span {display:none}
+}
+
+.breadcrumb a {display:inline-flex;align-items:center;min-height:40px;color:#ffad70;font-weight:600}
+.breadcrumb a:hover {text-decoration:underline}
+@media(max-width:760px){.app-shell .breadcrumb .crumb-slash {display:inline}.app-shell .breadcrumb {gap:6px}}
