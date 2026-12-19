@@ -1,8 +1,10 @@
+import { ArrowRight, CalendarDays, CarFront, Clock3, Gauge, Sparkles } from 'lucide-react'
 import { InstructorPanel } from './InstructorPanel'
 import { AssistantWidget } from './AssistantWidget'
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
+import "./learner-training.css"
 
 type Lesson = { id:number; enrollment_id:number | null; starts_at:string; version:number; learner_id:number; instructor_id:number; vehicle_id:number; status:string; needs_attention:boolean }
 type Slot = { starts_at:string; instructor_ids:number[]; vehicle_ids:number[] }
@@ -16,9 +18,11 @@ const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zo
 export function ProgressTab({learnerId}:{learnerId:number}) {
   const {api} = useAuth()
   const q = useQuery({ queryKey:["progress",learnerId], queryFn:()=>api<Progress[]>("/learners/"+learnerId+"/progress") })
-  return <section><h2>Skill progress</h2>
-    {q.error?.message || (q.isPending ? "Loading…" : !q.data?.length && "No ratings yet")}
-    {q.data?.map(p=><p key={p.skill_id}><strong>{p.name} · {p.rating}/5</strong> {p.trend !== null && ("Change "+p.trend)}<br/>{p.remarks}</p>)}
+  return <section className="learner-panel learner-progress-panel"><div className="learner-panel-heading"><div><span className="learner-kicker">YOUR SKILLS, LEVELING UP</span><h2>Progress that feels good.</h2></div><span className="learner-heading-icon"><Gauge /></span></div>
+    {q.error?.message && <p role="alert">{q.error.message}</p>}
+    {q.isPending && <p className="learner-muted">Loading your progress…</p>}
+    {!q.isPending && !q.error && !q.data?.length && <div className="learner-empty"><Sparkles /><p>Your first lesson will kick things off. Skill ratings show up here after your instructor adds feedback.</p></div>}
+    <div className="learner-skill-grid">{q.data?.map(p=><article className="learner-skill-card" key={p.skill_id}><div className="learner-skill-title"><strong>{p.name}</strong><span>{p.rating}<small> / 5</small></span></div><div className="learner-skill-track" role="progressbar" aria-label={p.name + " skill rating"} aria-valuenow={p.rating} aria-valuemin={0} aria-valuemax={5}><span style={{width:(p.rating*20) + "%"}} /></div><div className="learner-skill-note">{p.remarks || (p.trend !== null ? "Recent change " + (p.trend > 0 ? "+" : "") + p.trend : "Keep showing up. You are building the habit.")}</div></article>)}</div>
   </section>
 }
 
@@ -69,13 +73,16 @@ export function Training() {
     }
   })
   const next = lessons.data?.find(l=>l.status==="scheduled" && Date.parse(l.starts_at)>Date.now())
-  return <main className="fg-training">
-    <header><h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1><button onClick={logout}>Sign out</button></header>
-    <p>{user?.full_name} · India time</p>
+  return <main className={"fg-training" + (learner ? " learner-training" : "")}>
+    <header className="training-page-header"><div><span className="learner-kicker">{learner ? "YOUR FIRST GEAR SPACE" : instructor ? "TODAY'S RUNS" : "SCHOOL OPERATIONS"}</span><h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1></div><button onClick={logout}>Sign out</button></header>
+    <p className="training-user-line">{user?.full_name} <span>·</span> {learner ? "Your journey, your pace." : "India time"}</p>
     {!learner && !instructor && <InstructorPanel day={day}/>}
-    {learner && <p>Next lesson · {next?time(next.starts_at):"None scheduled"}</p>}
-    {!instructor && <section>
-      <h2>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>
+    {learner && <>
+      <section className="learner-hero-card"><div className="learner-hero-copy"><span className="learner-kicker"><i /> READY FOR THE ROAD AHEAD</span><h2>{next ? "Your next drive is on the calendar." : "Your next chapter starts here."}</h2><p>{next ? "Next lesson · " + time(next.starts_at) : "Pick a time that works for you and book your next lesson."}</p><a className="learner-hero-cta" href="#book-lesson">Plan your next lesson <ArrowRight size={17} /></a></div><div className="learner-hero-visual" aria-hidden="true"><span className="learner-hero-orbit" /><span className="learner-hero-platform" /><CarFront /></div><div className="learner-hero-glint" aria-hidden="true" /></section>
+      <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong>{balance.data ? balance.data.remaining : "—"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>UP NEXT</small><strong className="learner-stat-small">{next ? new Date(next.starts_at).toLocaleDateString("en-IN", {timeZone:zone,day:"numeric",month:"short"}) : "Your next one"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{balance.data ? balance.data.consumed : "—"}</strong></div></article></section>
+    </>}
+    {!instructor && <section className={learner ? "learner-panel learner-booking-panel" : undefined} id={learner ? "book-lesson" : undefined}>
+      {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date, then pick from times, instructors, and vehicles available for your course.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
       <div className="actions">
       <label>Date<input type="date" required value={day} onChange={e=>{setDay(e.target.value);setSelected("")}}/></label>
       <label>{learner?"Course":"Learner and course"}
@@ -89,7 +96,7 @@ export function Training() {
         </select>
       </label>
       {moving && <button onClick={()=>setMoving(null)}>Stop moving</button>}</div>
-      {balance.data && <p>{balance.data.remaining} left · {balance.data.booked} booked · {balance.data.consumed} used</p>}
+      {balance.data && <p className={learner ? "learner-balance-line" : undefined}>{balance.data.remaining} lessons left <span>·</span> {balance.data.booked} booked <span>·</span> {balance.data.consumed} completed</p>}
       {eid && <form onChange={()=>setKey(bookingKey())} onSubmit={e=>{
         e.preventDefault()
         if (!chosen) return
@@ -111,12 +118,12 @@ export function Training() {
     </section>}
     {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
     {action.isSuccess && <p role="status">Changes saved</p>}
-    {lessons.isPending?"Loading…":lessons.data?.length===0?"No lessons scheduled":null}
+    {learner && <section className="learner-panel learner-lessons-panel"><div className="learner-panel-heading"><div><span className="learner-kicker">YOUR MILESTONES</span><h2>Lessons on your journey.</h2></div><span className="learner-heading-icon"><CarFront /></span></div>{lessons.isPending && <p className="learner-muted">Loading your lessons…</p>}{!lessons.isPending && !lessons.data?.length && <div className="learner-empty"><CalendarDays /><p>No lessons scheduled yet. Choose a date above and your first drive will show up here.</p></div>}</section>}
+    {!learner && (lessons.isPending?"Loading…":lessons.data?.length===0?"No lessons scheduled":null)}
     {lessons.data?.map(l=>{
       const path="/lessons/"+l.id
       const left=Date.parse(l.starts_at)-Date.now()
-      return <article key={l.id}><time>{time(l.starts_at)}</time> · {l.status}
-        <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · {l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</p>
+      return <article className={learner ? "learner-lesson-card" : undefined} key={l.id}>{learner ? <><div className="learner-lesson-date"><span className="learner-date-icon"><CalendarDays /></span><div><time>{time(l.starts_at)}</time><p>Instructor {l.instructor_id} <span>·</span> Vehicle {l.vehicle_id}</p></div></div><span className={"learner-status learner-status-" + l.status.replaceAll("_", "-")}>{l.status.replaceAll("_", " ")}</span></> : <><time>{time(l.starts_at)}</time> · {l.status}<p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · {l.enrollment_id ? "Enrollment " + l.enrollment_id : "Trial"}</p></>}
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
         {l.status==="scheduled" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
