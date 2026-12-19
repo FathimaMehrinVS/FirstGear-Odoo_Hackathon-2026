@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from alembic import command
@@ -101,9 +100,8 @@ def test_scheduling_uses_migrated_fleet(fleet):
 
     def available(kind, at=start, exclude=None):
         until = at + timedelta(minutes=45)
-        pool = service.resources(fleet, at, until, exclude)
-        enrollment = SimpleNamespace(vehicle_type=kind, learner_id=2)
-        return service.choices(pool, enrollment, at, until)[1]
+        from app.modules.fleet.service import find_free_vehicles
+        return [vehicle.id for vehicle in find_free_vehicles(fleet, kind, at, until, exclude)]
 
     assert available("car") == [car.id]
     assert available("scooter") == [scooter.id]
