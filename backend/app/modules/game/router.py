@@ -4,9 +4,14 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import require_roles
 from app.modules.game import service
-from app.modules.game.schemas import GameAnswerCreate, GameAnswerOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
+from app.modules.game.schemas import GameAnswerCreate, GameAnswerOut, GameBriefingOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
 
 router = APIRouter(tags=["Road Rush game"])
+
+
+@router.get("/game/briefing", response_model=GameBriefingOut)
+def get_briefing(_actor=Depends(require_roles("learner"))):
+    return service.game_briefing()
 
 
 @router.post("/game/sessions", response_model=GameSessionOut, status_code=201)
