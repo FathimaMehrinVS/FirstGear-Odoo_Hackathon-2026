@@ -129,7 +129,7 @@ export function RoadRushPage() {
   return <MobileLayout className="road-rush-shell" navItems={gameNav}><div className="game-page road-rush-page">
     <header className="game-header">
       <Link to={trainingPath} className="rr-brand-link" aria-label="FirstGear — My training"><FirstGearBrand /></Link>
-      <div className="rr-header-actions"><Link to={trainingPath} className="game-back"><ArrowLeft aria-hidden="true" /> Back to My Training</Link><span className="game-score" aria-label={`${score} safety points`}><Trophy aria-hidden="true" /> {score}<small>points</small></span></div>
+      <div className="rr-header-actions"><Link to={trainingPath} className="game-back"><ArrowLeft aria-hidden="true" /> Back to My Training</Link>{practiceMode === 'city' ? <span className="game-score" aria-label={`${score} safety points`}><Trophy aria-hidden="true" /> {score}<small>points</small></span> : <span className="game-score"><CarFront aria-hidden="true"/><small>Bay parking</small></span>}</div>
     </header>
     <div className="rr-page-heading"><span className="game-title-mark"><Gamepad2 /> LEARNER PRACTICE</span><h1>Road Rush</h1><p>Build safer driving habits, one city run at a time.</p></div>
     {!vehicle && <div className="rr-practice-tabs" role="group" aria-label="Choose a practice exercise">
