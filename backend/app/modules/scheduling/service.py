@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 
 from app.core.errors import AppError, Conflict, NotFound, require
 from app.modules.auth.models import User
+from app.modules.fleet import service as fleet
 from app.modules.instructors.models import Instructor, InstructorAbsence
 from app.modules.instructors.service import LOCAL, on_shift
 from .models import Lesson, LessonSkillRating, Skill
@@ -39,7 +40,7 @@ def enrollment(db, actor, eid, lock=False):
     sql = """SELECT e.*, c.lesson_minutes, c.vehicle_type, c.is_per_lesson,
              l.user_id, l.prefers_female_instructor
              FROM enrollments e JOIN courses c ON c.id=e.course_id
-             JOIN learners l ON l.id=e.learner_id WHERE e.id=:eid"""
+             JOIN learners l ON l.id=e.learner_id WHERE e.id=:eid AND l.deleted_at IS NULL"""
     if lock and db.bind.dialect.name == "postgresql":
         sql += " FOR UPDATE OF e"
     row = db.execute(text(sql), {"eid": eid}).first()
@@ -103,17 +104,21 @@ def validate(db, enr, req, exclude=None):
             and not (start.minute % 15 or start.second or start.microsecond),
             "OUTSIDE_HOURS", "Choose a future 15-minute slot between 06:00 and 20:00")
     db.scalar(select(Instructor).where(Instructor.id == req.instructor_id).with_for_update())
+    try:
+        vehicle = fleet.get_vehicle(db, req.vehicle_id, lock=True)
+    except NotFound:
+        raise Conflict("VEHICLE_UNAVAILABLE", "Vehicle unavailable") from None
+    require(vehicle.status == "active", "VEHICLE_UNAVAILABLE", "Vehicle unavailable", 409)
+    require(vehicle.vehicle_type == enr.vehicle_type, "VEHICLE_TYPE_MISMATCH", "Wrong vehicle type")
     pool = resources(db, start, end, exclude)
     teacher = next((i for i in pool[0] if i.id == req.instructor_id), None)
     require(teacher and getattr(teacher, "can_teach_" + enr.vehicle_type),
             "INVALID_INSTRUCTOR", "Instructor unavailable or unqualified")
     require(on_shift(teacher.shift, start, end), "OUTSIDE_SHIFT", "Outside instructor shift")
-    vehicle = next((v for v in pool[1] if v.id == req.vehicle_id), None)
-    require(vehicle and vehicle.status == "active", "VEHICLE_UNAVAILABLE", "Vehicle unavailable", 409)
-    require(vehicle.vehicle_type == enr.vehicle_type, "VEHICLE_TYPE_MISMATCH", "Wrong vehicle type")
-    teachers, cars, busy = choices(pool, enr, start, end)
+    teachers, _, busy = choices(pool, enr, start, end)
     require(req.instructor_id in teachers, "INSTRUCTOR_BUSY", "Instructor busy", 409)
-    require(req.vehicle_id in cars, "VEHICLE_BUSY", "Vehicle busy", 409)
+    free = fleet.find_free_vehicles(db, enr.vehicle_type, start, end, exclude)
+    require(any(v.id == req.vehicle_id for v in free), "VEHICLE_BUSY", "Vehicle busy", 409)
     require(not busy, "LEARNER_BUSY", "Learner busy", 409)
     return start, end
 def balance(db, enr):
@@ -278,6 +283,13 @@ def get_progress(db, actor, learner_id):
     if actor.role == "learner" and not db.scalar(text(
         "SELECT 1 FROM learners WHERE user_id=:uid AND id=:lid"), {"uid": actor.id, "lid": learner_id}):
         raise NotFound()
+    if actor.role == "instructor":
+        assigned = select(Lesson.id).join(Instructor).where(
+            Lesson.learner_id == learner_id, Instructor.user_id == actor.id,
+            Instructor.is_active, Instructor.deleted_at.is_(None)
+        ).limit(1)
+        if db.scalar(assigned) is None:
+            raise NotFound()
     query = (select(Lesson, Skill, LessonSkillRating.rating)
              .join(LessonSkillRating, Lesson.id == LessonSkillRating.lesson_id)
              .join(Skill, LessonSkillRating.skill_id == Skill.id)

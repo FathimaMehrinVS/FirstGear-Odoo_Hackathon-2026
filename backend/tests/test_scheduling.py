@@ -10,6 +10,7 @@ from sqlalchemy.schema import CreateTable
 from app.core.db import Base
 from app.core.errors import AppError
 from app.modules.auth.models import User
+from app.modules.fleet.models import Vehicle
 from app.modules.instructors.models import Instructor, InstructorAbsence
 from app.modules.instructors.service import LOCAL
 from app.modules.scheduling import service as s
@@ -27,17 +28,16 @@ def db():
                     for name in ("learners", "vehicles", "enrollments") if name not in Base.metadata.tables]
     try:
         with Session(engine, expire_on_commit=False) as session:
-            for model in (User, Instructor, InstructorAbsence, Lesson, s.Skill, s.LessonSkillRating):
+            for model in (User, Instructor, InstructorAbsence, Vehicle, Lesson, s.Skill, s.LessonSkillRating):
                 model.__table__.create(engine)
             for sql in (
-                "CREATE TABLE learners(id, user_id, prefers_female_instructor)",
-                "INSERT INTO learners VALUES(1,20,1),(2,21,0)",
+                "CREATE TABLE learners(id, user_id, prefers_female_instructor, deleted_at)",
+                "INSERT INTO learners VALUES(1,20,1,NULL),(2,21,0,NULL)",
                 "CREATE TABLE courses(id, lesson_minutes, vehicle_type, is_per_lesson)",
                 "INSERT INTO courses VALUES(1,45,'car',0)",
                 "CREATE TABLE enrollments(id, learner_id, course_id, lessons_total, status)",
                 "INSERT INTO enrollments VALUES(1,1,1,2,'active'),(2,2,1,2,'active')",
-                "CREATE TABLE vehicles(id, vehicle_type, status, deleted_at)",
-                "INSERT INTO vehicles VALUES(1,'car','active',NULL),(2,'car','active',NULL)",
+                "INSERT INTO vehicles(id,registration_no,display_name,vehicle_type,status) VALUES(1,'TEST1','A','car','active'),(2,'TEST2','B','car','active')",
             ):
                 session.execute(text(sql))
             for i in (1, 2):
@@ -141,3 +141,79 @@ def test_assistant_isolation(db):
     answer = chat(Question(message="lessons left for user 20"), b, db)["answer"]
     assert "Enrollment 2 has 2" in answer and "Enrollment 1" not in answer
     assert "No upcoming" in chat(Question(message="next lesson"), b, db)["answer"]
+@pytest.mark.parametrize("condition,code", [
+    ("in_service", "VEHICLE_UNAVAILABLE"), ("breakdown", "VEHICLE_UNAVAILABLE"),
+    ("retired", "VEHICLE_UNAVAILABLE"), ("deleted", "VEHICLE_UNAVAILABLE"),
+    ("scooter", "VEHICLE_TYPE_MISMATCH"), ("unqualified", "INVALID_INSTRUCTOR"),
+    ("inactive", "INVALID_INSTRUCTOR"), ("absent", "INSTRUCTOR_BUSY"),
+    ("past", "OUTSIDE_HOURS"),
+])
+def test_rejected_booking_does_not_write(db, condition, code):
+    vehicle = db.get(Vehicle, 1)
+    teacher = db.get(Instructor, 1)
+    request = slot()
+    if condition == "deleted":
+        vehicle.deleted_at = start
+    elif condition == "scooter":
+        vehicle.vehicle_type = condition
+    elif condition == "unqualified":
+        teacher.can_teach_car = False
+    elif condition == "inactive":
+        teacher.is_active = False
+    elif condition == "absent":
+        s.add_absence(db, 1, start, start + timedelta(hours=1))
+    elif condition == "past":
+        request.starts_at = start.replace(year=2020)
+    else:
+        vehicle.status = condition
+    db.flush()
+    with pytest.raises(AppError) as error:
+        s.book_lesson(db, actor, request, "invalid")
+    assert error.value.code == code
+    assert not db.query(Lesson).count()
+
+
+def test_progress_requires_assignment_and_matching_skill(db):
+    from app.modules.scheduling.router import Completion
+    row = s.book_lesson(db, actor, slot(), "first")
+    db.add(s.Skill(id=1, code="balance", name="Balance", vehicle_type="scooter"))
+    with pytest.raises(AppError) as wrong:
+        s.finish(db, db.get(User, 1), row.id, Completion(ratings={1: 3}), start)
+    assert wrong.value.code == "INVALID_SKILL"
+    with pytest.raises(AppError) as denied:
+        s.get_progress(db, db.get(User, 2), 1)
+    assert denied.value.status == 404
+    assert s.get_progress(db, db.get(User, 1), 1) == []
+
+
+def test_move_conflict_and_repeated_cancel(db):
+    from app.modules.scheduling.router import Move
+    first = s.book_lesson(db, actor, slot(), "first")
+    second = s.book_lesson(db, actor, slot(60), "second")
+    with pytest.raises(AppError) as clash:
+        s.reschedule_lesson(db, actor, second.id, Move(**slot().model_dump(), version=1))
+    assert clash.value.status == 409 and second.version == 1
+    s.cancel_lesson(db, actor, first.id, None)
+    with pytest.raises(AppError) as repeat:
+        s.cancel_lesson(db, actor, first.id, None)
+    assert repeat.value.code == "INVALID_TRANSITION"
+    assert s.balance(db, s.enrollment(db, actor, 1))["remaining"] == 1
+
+
+def test_charge_failure_rolls_back(db, monkeypatch):
+    db.execute(text("UPDATE enrollments SET lessons_total=0"))
+    db.commit()
+    monkeypatch.setattr(s, "billing", Mock(side_effect=RuntimeError("billing failed")))
+    with pytest.raises(RuntimeError), db.begin():
+        s.book_lesson(db, actor, slot(), "failed-charge")
+    assert db.query(Lesson).count() == 0
+
+
+@pytest.mark.parametrize("shift,hour", [("morning", 7), ("evening", 15), ("both", 19)])
+def test_shift_and_personal_dashboards(db, shift, hour):
+    db.get(Instructor, 1).shift = shift
+    row = s.book_lesson(db, actor, slot((hour - 7) * 60), "shift")
+    assert row.ends_at - row.starts_at == timedelta(minutes=45)
+    assert s.lessons(db, db.get(User, 1), start.date())[0]["id"] == row.id
+    assert s.lessons(db, User(role="learner", id=20))[0]["id"] == row.id
+    assert not s.lessons(db, db.get(User, 2))
