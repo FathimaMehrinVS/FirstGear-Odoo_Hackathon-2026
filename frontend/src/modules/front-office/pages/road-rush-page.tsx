@@ -1,16 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bike, CarFront, Gamepad2, Trophy, ShieldCheck, MoveRight } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Bike, CarFront, Gamepad2, Trophy, ShieldCheck, MoveRight } from 'lucide-react';
 import { MobileLayout } from '@/shared/layouts/mobile-layout';
-import type { NavItem } from '@/shared/types/common';
+import { FirstGearBrand } from '@/shared/components/firstgear-brand';
 import { apiClient } from '@/shared/api/api-client';
 import { RoadRushScene, type RoadRushCheckpoint } from './road-rush-scene';
 import './road-rush.css';
 
-const gameNav: NavItem[] = [
-  { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 },
-];
 
 const briefingFallback = 'Keep to 30 km/h at the speed checkpoint, stop fully before the STOP line, use the driving controls, and read the feedback at each checkpoint.';
 type GameBriefing = { mode: 'groq' | 'rules'; coach_message: string };
@@ -106,8 +103,17 @@ export function RoadRushPage() {
     setRouteStarted(false); setCheckpoint(null); setFinished(false); setSessionId(null); setGameError('');
   }
 
-  return <MobileLayout navItems={gameNav}><main className="game-page road-rush-page">
-    <header className="game-header"><Link to={localPreview ? '/m/home?preview=1' : '/m/home'} className="game-back"><ArrowLeft /> First Gear</Link><span className="game-title-mark"><Gamepad2 /> ROAD RUSH</span><span className="game-score"><Trophy /> {score}</span></header>
+  const trainingPath = localPreview ? '/m/home?preview=1' : '/m/home';
+  const gameNav = [
+    { label: 'My training', path: trainingPath, icon: CalendarDays },
+    { label: 'Road Rush', path: localPreview ? '/m/road-rush?preview=1' : '/m/road-rush', icon: Gamepad2 },
+  ];
+  return <MobileLayout className="road-rush-shell" navItems={gameNav}><div className="game-page road-rush-page">
+    <header className="game-header">
+      <Link to={trainingPath} className="rr-brand-link" aria-label="FirstGear — My training"><FirstGearBrand /></Link>
+      <div className="rr-header-actions"><Link to={trainingPath} className="game-back"><ArrowLeft aria-hidden="true" /> Back to My Training</Link><span className="game-score" aria-label={`${score} safety points`}><Trophy aria-hidden="true" /> {score}<small>points</small></span></div>
+    </header>
+    <div className="rr-page-heading"><span className="game-title-mark"><Gamepad2 /> LEARNER PRACTICE</span><h1>Road Rush</h1><p>Build safer driving habits, one city run at a time.</p></div>
     <div className="road-rush-content">
       {gameError && <p className="game-disclaimer road-rush-error" role="alert">{gameError}</p>}
       {!vehicle ? <section className="game-card panel game-lobby">
@@ -118,7 +124,7 @@ export function RoadRushPage() {
         </div>
         {lobbyStep === 'rules' ? <div className="rr-lobby-step rr-rules-step">
           <span className="game-kicker"><i /> BEFORE YOU DRIVE</span>
-          <h1>Know the road.<br /><em>Then take the wheel.</em></h1>
+          <h2>Know the road.<br /><em>Then take the wheel.</em></h2>
           <p className="rr-step-description">A quick guide to the two driving checks in this city run.</p>
           <section className="rr-briefing" aria-labelledby="rr-briefing-title">
             <div className="rr-briefing-heading"><span className="rr-briefing-label">YOUR ROAD RUSH COACH</span><span className="rr-briefing-source">{briefing.data?.mode === 'groq' ? 'GROQ COACH' : 'CORE RULES'}</span></div>
@@ -133,7 +139,7 @@ export function RoadRushPage() {
         </div> : <div className="rr-lobby-step rr-vehicle-step">
           <button className="rr-step-back" type="button" onClick={() => setLobbyStep('rules')}><ArrowLeft /> Back to rules</button>
           <span className="game-kicker"><i /> STEP 02 · YOUR RIDE</span>
-          <h1>Choose your <em>vehicle.</em></h1>
+          <h2>Choose your <em>vehicle.</em></h2>
           <p className="rr-step-description">Pick the vehicle you want to practice with. Your city route is ready.</p>
           <div className="game-choice-row"><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Car')}><span className="game-choice-icon"><CarFront /></span><span><strong>{busy ? 'Preparing…' : 'Car learner'}</strong><small>Take the driver’s seat</small></span><MoveRight className="game-choice-arrow" /></button><button className="game-choice" type="button" disabled={busy} onClick={() => void startGame('Two-wheeler')}><span className="game-choice-icon"><Bike /></span><span><strong>{busy ? 'Preparing…' : 'Two-wheeler'}</strong><small>Practice road awareness</small></span><MoveRight className="game-choice-arrow" /></button></div>
           {busy && <p className="rr-preparing">Preparing your road run…</p>}
@@ -150,5 +156,5 @@ export function RoadRushPage() {
         {!checkpoint && routeStarted && <p className="rr-keyboard-hint">A / D steer <span>·</span> W accelerate <span>·</span> SPACE brake</p>}
       </section>}
     </div>
-  </main></MobileLayout>;
+  </div></MobileLayout>;
 }
