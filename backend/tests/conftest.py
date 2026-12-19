@@ -157,6 +157,6 @@ def auth_headers(make_user, make_instructor, make_learner):
                 make_learner(user_id=user.id)
             elif role == "instructor":
                 make_instructor(user_id=user.id)
-            accounts[role] = user.id
-        return {"Authorization": f"Bearer {create_access_token(accounts[role])}"}
+            accounts[role] = (user.id, user.password_hash)
+        return {"Authorization": f"Bearer {create_access_token(*accounts[role])}"}
     return headers

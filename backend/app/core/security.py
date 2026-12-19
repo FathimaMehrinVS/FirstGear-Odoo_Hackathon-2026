@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+import hmac
 import bcrypt
 import jwt
 
@@ -19,16 +20,22 @@ def verify_password(password: str, hashed: str) -> bool:
     return 1 <= len(raw) <= 72 and bcrypt.checkpw(raw, hashed.encode())
 
 
-def create_access_token(user_id: int) -> str:
+def session_version(password_hash: str) -> str:
+    # A password change invalidates all tokens signed for the previous credential.
+    return hmac.digest(settings.jwt_secret.get_secret_value().encode(),
+                       b"session:" + password_hash.encode(), "sha256").hex()
+
+
+def create_access_token(user_id: int, password_hash: str) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
-    return jwt.encode({"sub": str(user_id), "exp": expires},
+    return jwt.encode({"sub": str(user_id), "exp": expires, "ver": session_version(password_hash)},
                       settings.jwt_secret.get_secret_value(), algorithm="HS256")
 
 
-def decode_token(token: str) -> int:
+def decode_token(token: str) -> tuple[int, str]:
     try:
         claims = jwt.decode(token, settings.jwt_secret.get_secret_value(),
-                            algorithms=["HS256"], options={"require": ["exp", "sub"]})
-        return int(claims["sub"])
+                            algorithms=["HS256"], options={"require": ["exp", "sub", "ver"]})
+        return int(claims["sub"]), claims["ver"]
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise AppError(401, "UNAUTHORIZED", "Invalid or expired token") from None

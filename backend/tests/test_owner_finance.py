@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from app.core.errors import AppError
+from app.modules.auth.models import User
 from app.core.security import create_access_token
 from app.modules.billing import service
 from app.modules.billing.schemas import PaymentCreate
@@ -15,7 +16,7 @@ def test_scope_and_credits(client, db, factory, make_instructor, make_enrollment
     teacher = make_instructor()
     enr = make_enrollment()
     url = f"/v1/enrollments/{enr.id}"
-    headers = {"Authorization": "Bearer " + create_access_token(teacher.user_id)}
+    headers = {"Authorization": "Bearer " + create_access_token(teacher.user_id, db.get(User, teacher.user_id).password_hash)}
     staff = auth_headers("staff")
     db.commit()
     for suffix in ("", "/balance"):
