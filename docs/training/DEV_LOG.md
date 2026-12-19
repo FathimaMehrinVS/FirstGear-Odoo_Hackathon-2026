@@ -44,3 +44,8 @@ The final documentation review reconciled all five guides with the code. Live da
 ## 2026-12-19 • Local UI preview
 
 An absent frontend/package.json prevented npm startup. A temporary React and Vite wrapper mounts the existing M2 auth and training components, with a separate instructor API panel. Only documentation is tracked. The initial roster-to-learner shortcut returned to login during role changes. Navigating through login before switching fixed the preview wrapper. Rechecked the switch and verified the assistant's remaining count matched the staff screen. See README for local startup and TESTING for coverage.
+## 2026-12-19 • M1 integration
+
+Merged origin/feature/m1-front-office at 5827970 into the M2 branch in d2abe2e. M1 added a trial booking path with no enrollment. The previous scheduled lesson lookup required enrollment even for trial outcomes, blocking instructors. Scheduling now locks the linked enquiry and checks the CRM booking key before closing a trial. Training.tsx exposes the controls to instructors. The completion transaction advances only a scheduled enquiry to trial_done. Recording a no-show does not mark a prospect ready for conversion.
+
+Added backend/tests/test_training_integration.py. Creating unrelated game tables initially failed on SQLite JSONB. Limiting the fixture to the tables under test kept production models unchanged. All 22 tests and the combined frontend build passed.

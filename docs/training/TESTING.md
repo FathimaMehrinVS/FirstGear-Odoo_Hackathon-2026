@@ -58,3 +58,6 @@ Use the role buttons, or enter the disposable example shown on the login page. N
 4. As Learner inspect progress, history and next lesson. Expand Training help and ask about lessons left. Restart the local demo API to reset data.
 
 Browser checks on 2026-12-19 confirmed login rendering, role shortcuts, availability and countdown, roster, instructor rating controls, learner scores and an assistant response. The isolated Vite build and strict TypeScript passed. Write actions were not all exercised in the browser.
+## Merged application verification
+
+After merging M1, 22 tests passed with one warning and npm.cmd run build passed. test_training_integration.py uses the real CRM, enrollment and billing services, an isolated vehicle fixture and a local nextval substitute. It covers trial booking, unauthorized instructor rejection, completion, conversion, a course lesson, an extra lesson, retry and invoice reversal. The previous preview walkthrough describes the pre-merge standalone shell only.

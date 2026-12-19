@@ -97,9 +97,9 @@ export function Training() {
       const path="/lessons/"+l.id
       const left=Date.parse(l.starts_at)-Date.now()
       return <article key={l.id}><time>{time(l.starts_at)}</time> · {l.status}
-        <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · Enrollment {l.enrollment_id}</p>
+        <p>Learner {l.learner_id} · Instructor {l.instructor_id} · Vehicle {l.vehicle_id} · {l.enrollment_id ? `Enrollment ${l.enrollment_id}` : "Trial"}</p>
         {l.needs_attention && <strong role="alert">Needs a substitute</strong>}
-        {l.status==="scheduled" && l.enrollment_id && (instructor?
+        {l.status==="scheduled" && (instructor || l.enrollment_id != null) && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)

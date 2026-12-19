@@ -62,7 +62,7 @@ Provide both callables in `app.modules.billing.service`:
 - `add_lesson_charge(db, enrollment_row, lesson)` on extra or refresher booking after flush.
 - `void_lesson_charge(db, enrollment_row, lesson)` on an early cancellation of a paid lesson.
 
-The enrollment argument is a SQLAlchemy result row with e.* and the joined course and learner fields listed above. The lesson is a mapped Lesson instance. Resolve pricing from M1 data. Return values are ignored. Use the same session without committing. A missing module raises BILLING_UNAVAILABLE. The branch cannot verify M1's actual invoice changes yet.
+The enrollment argument is a SQLAlchemy result row with e.* and the joined course and learner fields listed above. The lesson is a mapped Lesson instance. Resolve pricing from M1 data. Return values are ignored. Use the same session without committing. A missing module raises BILLING_UNAVAILABLE. M1 now provides both functions. The integrated SQLite test checks the invoice amount and charge reversal.
 
 ## 4. Connect M3 fleet and reports
 
@@ -82,7 +82,7 @@ Available functions in `app.modules.scheduling.service`:
 
 ## 5. M1 browser integration
 
-Use React Router, TanStack Query and Vite. Mount QueryClientProvider above AuthProvider from `src/shared/auth/auth-context.tsx`. Place the routes inside BrowserRouter. Integrate the exported route objects into the existing route list once. The following is a mounting example, not an additional app entry point.
+Use React Router, TanStack Query and Vite. M1 now mounts QueryClientProvider above AuthProvider from `src/shared/auth/auth-context.tsx`. Place the routes inside BrowserRouter. App.tsx already mounts the training screens directly. Do not register duplicate paths. The following is a mounting example, not an additional app entry point.
 
 ```tsx
 import { AuthProvider } from "./shared/auth/auth-context"
@@ -105,6 +105,6 @@ Use nav entries by role. /login is public, /schedule is for staff and owners, /m
 ## 6. Joint acceptance
 
 Seed test accounts, profiles, active enrollments, skills and vehicles through the coordinated runner. Exercise one complete staff-to-learner workflow and run the concurrency cases in [Testing](TESTING.md). M2 owns the pending instructor and skill seed contributions. No migration or seed operation was performed for this handoff.
-## Preview boundary
+## Integrated CRM and billing
 
-The temporary Vite server on 5176 shows the live health result from 127.0.0.1:8000 and links to that server's Swagger. Swagger itself is outside the sandbox. The preview sends interactive /v1 requests to a second instance of the M2 application on 8016. It uses separate JWT signing material and disposable SQLite records for users, skills, training, enrollment and vehicles. No shared database migration is required. This cannot verify PostgreSQL locks, M1 billing, M3 fleet service or M1's final shell. Instructor management has an API and temporary test controls only.
+M1 calls scheduling.service.book_trial(db, actor, learner, course, starts_at, idempotency_key, pickup_address=None) with the key trial-enquiry-{id}. The unconverted trial has no enrollment. Completion loads the matching enquiry and course for validation. M1's conversion handles invoice creation. Licensing courses still need M3. The merged shell mounts the auth provider and schedule and mobile routes. The separate learner tabs still need M1 mounting.
