@@ -85,3 +85,6 @@ Merged ten M3 commits through 43c880b in e395d6b without conflicts. The new sche
 ## 2026-12-19 · fix(billing): enforce enrollment access and reconcile lesson charges
 
 B02–05. Enrollment routes reuse learner scope and the scheduling balance calculation. Manual course invoices must match an active enrollment and snapshot. Refresher conversion starts at zero and only booked hours add charges. Paid reversals still require reconciliation. Payment uniqueness recovery compares invoice, amount and method. Revenue uses one enquiry source per payment. Seven finance and training integration tests passed after committing fixture setup inside the test savepoint before expected rejection.
+## 2026-12-19 · fix(seed): restrict demo resets and share one seed transaction
+
+B12 and B07. From backend use python -m scripts.seed. FIRSTGEAR_SEED_ROLES=1 opts into owner, staff and a linked learner on local firstgear_demo or firstgear_test only. Existing instructor accounts come from seed_training. Reset validates local host, database, confirmation and server identity. Truncation and population share a transaction. One target validation test passed. No reset run.
