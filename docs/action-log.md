@@ -1,0 +1,85 @@
+# Member 3 action log
+
+## Step 1a – Database migration setup
+
+1. Reviewed the problem statement, pulled main at 81b78c8, and checked the ownership map and proposed dashboard design.
+2. Verified a clean checkout and created the local branch `codex/m3-fleet-compliance`.
+3. Created an ignored backend virtual environment, installed Alembic and psycopg, and drafted the environment example, model loader and migration configuration.
+4. Fast-forwarded the local M3 branch from `origin/feature/m2-training` and verified both pointed to 6ac3a05.
+5. Reviewed M2's integration checklist, settings, database, models, runtime and tests. Installed the backend requirements, aligning SQLAlchemy with M2's 2.0 series.
+6. Updated Alembic to use M2's engine and shared Base. Added the generic revision template and a first revision enabling btree_gist on PostgreSQL. Downgrade preserves the potentially shared extension.
+7. Added registry and offline SQL tests. All 23 backend tests passed with one Starlette test client deprecation warning. The dependency check passed.
+8. Generated, applied and reversed a sample table migration in a temporary SQLite database using a copy of the migration directory. Verified creation and removal. No shared database was changed.
+9. Created these logs and checked the local changes. No commit or push.
+
+Live PostgreSQL verification and the application schema remain pending. Lessons reference learners and enrollments from M1 and vehicles from M3.
+
+## Step 1b – Vehicle model for M2 scheduling
+
+1. Checked the branch, M2 scheduling queries, lesson foreign key, shared timestamps and test setup.
+2. Added the Vehicle model and revision 0002. Scheduling reads id, vehicle_type, status and deleted_at. Cars and scooters default to active. Maintenance, breakdown, retirement and soft deletion exclude vehicles from booking. M2 calculates availability for each time slot.
+3. Added unique registration numbers. The ORM removes whitespace and hyphens and converts letters to uppercase so formatting differences do not create duplicate vehicles.
+4. Tested the migration in memory and inspected the PostgreSQL upgrade SQL offline. The first run passed 27 tests and exposed a SQLite fixture issue when copying PostgreSQL constraints.
+5. Switched the test to M2's original table definitions with temporary learner and enrollment references. Verified migration rollback, invalid values, vehicle filtering, overlapping lessons, rescheduling and adjacent slots. All 28 tests passed with the existing Starlette warning.
+6. Updated both logs and checked Git status. No M2 files changed. No staging, commit or push.
+
+The vehicle model now resolves the lesson vehicle reference. Live PostgreSQL testing and the full lesson migration with M1's tables remain pending.
+
+## Step 1c – Local commit history
+
+1. Checked the M3 branch, starting commit 6ac3a05, empty staging area and 12 pending files.
+2. Grouped the existing settings, migration setup, models, tests and documentation into 20 local commits at the user's request. The file guide includes all 12 files.
+3. Kept the work local on `codex/m3-fleet-compliance`. No push was requested.
+
+## Step 2a – Vehicle management API
+
+1. Reviewed the M2 router discovery, roles, database sessions, error handlers and scheduling handoff. Kept changes within M3 files.
+2. Shared registration normalization between the model and API, then added validation for vehicle type, registration, status and partial edits. No schema change was needed.
+3. Added seven operations under `/v1/vehicles`. Owners can register, edit and soft-delete vehicles. Owners and staff can list, view, update status and check availability. This is the initial fleet access policy.
+4. Added the proposed `find_free_vehicles(db, vehicle_type, start, end, exclude_lesson_id=None)` service. It checks active, undeleted vehicles against scheduled and completed lessons. Adjacent slots are allowed. The exclusion is for rescheduling. A lookup does not reserve a vehicle.
+5. Blocked type changes, retirement and removal for vehicles with scheduled lessons. Maintenance and breakdown updates remain possible. Existing bookings still need separate reassignment.
+6. Tested the API through FastAPI with SQLite and a temporary lesson table. All 31 backend tests passed with the existing Starlette test client warning. Verified all seven operations in OpenAPI. Updated both M3 logs and checked local changes.
+
+The availability endpoint returns HTTP 503 until the lessons table exists. M2 still uses its own booking checks. Live PostgreSQL concurrency and automatic breakdown reassignment remain pending.
+
+## Team documentation review after Step 2a
+
+1. Checked the six pending M3 files and fetched the remote branches. M2 advanced from 6ac3a05 to 9fe3466 with four documentation additions.
+2. Merged origin/feature/m2-training locally with --no-commit. Git staged the four incoming documents without conflicts. The M3 API work remains outside the staging area. The merge is pending a commit.
+3. Read all three member checklists, M2's training guides and M1's front-office notes directly from origin/feature/m1-front-office. Reviewed the execution plan's fleet schema and API sections. M1's branch was not merged.
+4. Compared M3's current API with the plan. Resolve registration_number versus registration_no, maintenance versus in_service, staff write permissions and the additional vehicle details and expiry fields before extending the fleet API.
+5. Updated the file guide and verified the merge contents. No application changes, commit or push during the review.
+
+## Step 2b – Align the vehicle contract with the M3 checklist
+
+1. Compared the execution plan's fleet schema and permissions with the vehicle model, router, M2 availability rules and M3 checklist.
+2. Added revision 0003 without changing earlier revisions. Renamed registration_number to registration_no, mapped maintenance to in_service and used the registration as the initial display name for existing vehicles. The upgrade stops before changing records with registrations over 15 characters. Downgrading removes the new detail fields.
+3. Added display name, model, dual controls, odometer, insurance, PUC, fitness and service dates. New registrations require display_name, registration_no and vehicle_type. Owners and staff can register and edit vehicles including status through PATCH. Soft deletion remains owner-only.
+4. Added due_flags keyed by date field in vehicle responses. School-local dates overdue or due within 7 days are red, 8–14 days amber, later dates green and missing dates null. These flags do not change scheduling eligibility.
+5. Updated tests and ran the backend suite. All 32 passed. Inspected offline PostgreSQL SQL and added coverage for existing rows, rollback, oversized plates and negative odometers. All 35 passed on the final run with the existing Starlette warning.
+6. Updated both logs and checked the pending merge. No live database migration, staging, commit or push in this step.
+
+## Step 3 – Shared database infrastructure
+
+1. Reviewed M3 checklist, all M1/M2 models and seeds, the M1 licensing call sites, the current vehicle schema and branch status. Preserved an existing one-space formatting edit in this log's companion file.
+2. Added M3 fleet event, fine, licensing, notification and audit models. Registered them with shared model discovery.
+3. Generated shared schema migration 0004 after prior migrations. Added the invoice sequence manually and reviewed the licence generated date and all three M2 overlap constraints.
+4. Set up isolated PostgreSQL 17 under the ignored backend environment because Docker Desktop was unavailable. Upgrade, downgrade to base, upgrade again and Alembic drift check all succeeded.
+5. Added rollback-based SQLite fixtures, API/auth overrides and learner, enrollment, vehicle and instructor factories. Existing suite passed 38 tests.
+6. Added the idempotent fleet master seed and 18 demo vehicles (12 cars and 6 scooters), shared seed runner, and local-only reset guard. Added a fleet seed idempotency test.
+7. First test collection found the seed scripts are executed from backend/scripts rather than imported as app.scripts. Adjusted imports to that established layout. All 39 backend tests now pass with the existing Starlette warning.
+8. Connected to the database configured in .env without printing its URL or credentials. Applied Alembic migrations to head. Verified revision 0004_shared_schema, all 13 checked M1/M2/M3 tables, invoice_no_seq and the three lesson exclusion constraints.
+
+## Step 2c – Five local commits
+
+1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.
+2. Grouped the work into five commits covering the documentation merge, vehicle schema and migration tests, availability service, API and endpoint tests, and M3 documentation. Kept the branch local.
+
+## Team branch integration
+
+1. Fetched all branches. M3 already included main (81b78c8). M2 (0360467) included M1 (5827970), so merging M2 brought in both members' work without conflicts.
+2. Installed frontend dependencies from the lockfile and built the production frontend successfully.
+3. The first SQLite run passed 35 tests and found two setup errors. Updated the training integration fixture on M3 to supply the required vehicle registration and display name when using the full fleet schema.
+4. Reran the backend suite. All 37 tests passed with the existing Starlette warning. Checked for conflicts and untracked files.
+5. Targeted only origin/feature/m3-fleet-compliance for publication from the local codex/m3-fleet-compliance branch.
+6. Published e8476f9 and verified the remote. M2 had advanced to 6332da8 during testing. Fetched and merged the instructor panel and training seed changes without conflicts. All 38 backend tests passed with the same warning and the production frontend build passed again.

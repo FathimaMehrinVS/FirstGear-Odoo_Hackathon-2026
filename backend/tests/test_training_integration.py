@@ -24,7 +24,7 @@ from app.modules.scheduling.router import Booking, Completion
 @pytest.fixture
 def integrated():
     engine = create_engine("sqlite://")
-    # M3 hasn't supplied the vehicle model yet. Register only its scheduling contract.
+    # Keep the lightweight fallback when the fleet model isn't loaded.
     vehicle = Table("vehicles", Base.metadata, Column("id", Integer, primary_key=True),
                     Column("vehicle_type", String), Column("status", String),
                     Column("deleted_at", DateTime)) if "vehicles" not in Base.metadata.tables else None
@@ -38,7 +38,9 @@ def integrated():
             Base.metadata.create_all(connection, tables=[Base.metadata.tables[name] for name in tables])
             connection.commit()
         with Session(engine, expire_on_commit=False) as db:
-            db.execute(Base.metadata.tables["vehicles"].insert().values(id=1, vehicle_type="car", status="active"))
+            details = {"registration_no": "MH12AB1234", "display_name": "Car 1"} if vehicle is None else {}
+            db.execute(Base.metadata.tables["vehicles"].insert().values(
+                id=1, vehicle_type="car", status="active", **details))
             for uid, role in [(1, "staff"), (2, "instructor"), (3, "instructor")]:
                 db.add(User(id=uid, full_name="Test", email=f"{uid}@example.org", role=role, password_hash="-"))
             db.add(Instructor(id=1, user_id=2, shift="both", gender="female", hourly_rate=250))
