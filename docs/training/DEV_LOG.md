@@ -82,3 +82,24 @@ Fetched ten new M3 commits through 43c880b. Automatic approval review blocked me
 ## 2026-12-19 • Local M3 merge and rehearsal
 
 Merged ten M3 commits through 43c880b in e395d6b without conflicts. The new schema lets us verify exclusion constraints on tables built by Alembic. Kept concurrency fixtures separate from the demo so simulated conflicts do not consume presentation slots. Updated README, INTEGRATION and TESTING and added DEMO.md with role steps, test inputs and failure cases. All 59 backend tests and frontend build passed. Shared database connectivity and visual checks remain open. Git subject — docs(training): document merged workflows and demo rehearsal
+## 2026-12-19 · fix(billing): enforce enrollment access and reconcile lesson charges
+
+B02–05. Enrollment routes reuse learner scope and the scheduling balance calculation. Manual course invoices must match an active enrollment and snapshot. Refresher conversion starts at zero and only booked hours add charges. Paid reversals still require reconciliation. Payment uniqueness recovery compares invoice, amount and method. Revenue uses one enquiry source per payment. Seven finance and training integration tests passed after committing fixture setup inside the test savepoint before expected rejection.
+## 2026-12-19 · fix(seed): restrict demo resets and share one seed transaction
+
+B12 and B07. From backend use python -m scripts.seed. FIRSTGEAR_SEED_ROLES=1 opts into owner, staff and a linked learner on local firstgear_demo or firstgear_test only. Existing instructor accounts come from seed_training. Reset validates local host, database, confirmation and server identity. Truncation and population share a transaction. One target validation test passed. No reset run.
+## 2026-12-19 · feat(auth): provision learner accounts and secure owner invitations
+
+B01 B07 B11 B13. Active enrollment with email reserves an inactive learner login. Staff must confirm a matching profile email and issue a 24-hour invitation. Without email complete the profile first. Owner staff/instructor invitations, account state and pricing routes reuse JWT guards. Login and activation have an 8 KiB body cap and 20 requests per client per minute per process. Parent links now rotate, expire and can be revoked. Migration 0005 adds access grants and unique lesson charges. Ten targeted tests passed. Fresh PostgreSQL upgrade and Alembic check passed. Historical seed initially consumed every unlinked account. Opting historical imports out of provisioning allowed two runs with stable 13 accounts and 18 vehicles.
+## 2026-12-19 · feat(fleet): recover future bookings and deliver scoped notifications
+
+B06 B09. Both vehicle update routes now take broken or servicing vehicles offline. Full schema logs an event, uses scheduling.choices to select a spare, or flags unresolved future slots. Minimal legacy fleet-only databases retain status updates without recovery. Existing unique dedupe_key backs in-app payment and fleet notifications with authenticated inbox and receipt marking. Initial legacy test failed when updates were blocked on partial schemas. All ten targeted tests passed after preserving offline status changes. M1 can replace the adapter with reassign.
+## 2026-12-19 · feat(owner): connect licence attempts and operational reports
+
+B08 B10. New licensing handlers reuse CRM conversion, existing computed eligibility, training resource checks and test_day lessons. The attempt links back to enrollment via application so ordinary booking commands cannot alter it. Owner read models aggregate actual payments, dues, teaching and fleet events. Learner dashboard composes scoped training reads. Full suite 72 passed with one warning. A private PostgreSQL rehearsal included account activation, licence issue, resource booking and owner reporting. Payment and booking races passed. See API_REFERENCE for paths.
+## 2026-12-19 · feat(enrollment): persist idempotent trial conversion receipts
+
+C3 handoff for M1. activate_and_enroll verifies the completed trial, contact and identity, then provisions with the caller's transaction. A conversion_receipts row identifies the original invoice and enrollment after subsequent purchases. Existing CRM still uses the earlier calls until M1 connects this helper. Tests verified forced invoice failure rollback, replay and incomplete trial denial. 73 tests passed. Local Alembic 0006 check and all three PostgreSQL booking races passed.
+## 2026-12-19 · feat(learner): quote booking credits and gate parent sharing
+
+B03 B11. Added scoped credit_snapshot with optional enrollment lock and tax-inclusive next price. Parent access defaults off until reviewed and omits financial data. Tests cover pricing and access, disabled sharing, expiry and revocation. Full suite 73 passed, one warning. See TESTING and INTEGRATION for PostgreSQL evidence and remaining team work.

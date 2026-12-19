@@ -71,14 +71,31 @@ def create_invoice(db: Session, body: InvoiceCreate, *, commit: bool = True) -> 
     learner = db.get(Learner, body.learner_id)
     if learner is None or learner.deleted_at is not None:
         raise _error(404, "NOT_FOUND", "Learner was not found.")
-    return _make_invoice(db, learner.id, body.enrollment_id, [item.model_dump() for item in body.items], commit=commit)
+    if body.enrollment_id is None:
+        raise _error(422, "ENROLLMENT_REQUIRED", "Choose an enrollment for the course invoice.")
+    enrollment = db.scalar(select(Enrollment).where(
+        Enrollment.id == body.enrollment_id, Enrollment.learner_id == learner.id,
+        Enrollment.status == "active").with_for_update())
+    if not enrollment:
+        raise _error(404, "NOT_FOUND", "Enrollment was not found.")
+    course = db.get(Course, enrollment.course_id)
+    item = body.items[0]
+    if (len(body.items) != 1 or item.item_type != "course_fee" or item.quantity != 1
+            or item.unit_price != enrollment.price_snapshot or item.gst_rate != course.gst_rate
+            or course.is_per_lesson):
+        raise _error(422, "INVALID_PRICE", "Use the enrolled course rate. Lesson fees are automatic.")
+    if db.scalar(select(Invoice.id).where(Invoice.enrollment_id == enrollment.id, Invoice.status != "void")):
+        raise _error(409, "INVOICE_EXISTS", "Enrollment already invoiced.")
+    return create_course_invoice(db, learner, enrollment, course, commit=commit)
 
 
 def create_course_invoice(db: Session, learner: Learner, enrollment: Enrollment, course: Course | None = None, *, commit: bool = True) -> Invoice:
     course = course or db.get(Course, enrollment.course_id)
     if course is None:
         raise _error(404, "NOT_FOUND", "Course was not found.")
-    items = [{"item_type": "course_fee", "description": course.name, "quantity": 1, "unit_price": Decimal(course.price), "gst_rate": Decimal(course.gst_rate)}]
+    if enrollment.learner_id != learner.id or enrollment.course_id != course.id:
+        raise _error(409, "INVALID_ENROLLMENT", "Course or learner does not match.")
+    items = [] if course.is_per_lesson else [{"item_type": "course_fee", "description": course.name, "quantity": 1, "unit_price": Decimal(enrollment.price_snapshot), "gst_rate": Decimal(course.gst_rate)}]
     govt_fee = _configured_government_fee(course) if course.includes_licence else Decimal("0.00")
     if govt_fee > 0:
         items.append({"item_type": "govt_fee", "description": "Government licence fee (pass-through)", "quantity": 1, "unit_price": govt_fee, "gst_rate": Decimal("0.00")})
@@ -131,6 +148,9 @@ def record_payment(db: Session, invoice_id: int, body: PaymentCreate, idempotenc
     invoice.amount_paid += amount
     invoice.status = "paid" if invoice.amount_paid == invoice.total_amount else "partially_paid"
     try:
+        from app.modules.notifications.service import notify_learner
+        db.flush()
+        notify_learner(db, invoice.learner_id, payment.id, "payment_received", invoice.id)
         db.commit()
         db.refresh(payment)
         db.refresh(invoice)
@@ -139,6 +159,8 @@ def record_payment(db: Session, invoice_id: int, body: PaymentCreate, idempotenc
         existing = db.scalar(select(Payment).where(Payment.idempotency_key == idempotency_key))
         if existing is None:
             raise _error(409, "PAYMENT_CONFLICT", "Payment could not be recorded; reload and retry.") from exc
+        if existing.invoice_id != invoice_id or existing.amount != body.amount or existing.method != body.method:
+            raise _error(409, "IDEMPOTENCY_CONFLICT", "Payment key already used.") from exc
         invoice = get_invoice(db, existing.invoice_id)
         return {"payment_id": existing.id, "invoice_id": invoice.id, "amount_paid": invoice.amount_paid, "balance_due": invoice.balance_due, "status": invoice.status}
     return {"payment_id": payment.id, "invoice_id": invoice.id, "amount_paid": invoice.amount_paid, "balance_due": invoice.balance_due, "status": invoice.status}
@@ -162,7 +184,10 @@ def add_lesson_charge(db: Session, enrollment: Enrollment, lesson) -> InvoiceIte
     course = db.get(Course, enrollment.course_id)
     if course is None:
         raise _error(404, "NOT_FOUND", "Course was not found.")
-    unit_price = Decimal(course.price) if lesson_type == "refresher" else Decimal(course.extra_lesson_price)
+    existing = db.scalar(select(InvoiceItem).where(InvoiceItem.lesson_id == lesson.id))
+    if existing:
+        return existing
+    unit_price = Decimal(enrollment.price_snapshot) if lesson_type == "refresher" else Decimal(course.extra_lesson_price)
     item_type = "refresher_lesson" if lesson_type == "refresher" else "extra_lesson"
     calculation = price_line(unit_price, 1, course.gst_rate)
     invoice = db.scalar(select(Invoice).where(Invoice.enrollment_id == enrollment.id, Invoice.status.in_(("unpaid", "partially_paid"))).order_by(Invoice.id.desc()).with_for_update())
@@ -215,7 +240,9 @@ def void_lesson_charge(db: Session, enrollment: Enrollment, lesson) -> None:
 
 def get_revenue_summary(db: Session, start: date | None = None, end: date | None = None) -> dict:
     from app.modules.crm.models import Enquiry
-    statement = select(Payment.amount, Course.name, Enquiry.source).join(Invoice, Invoice.id == Payment.invoice_id).join(Enrollment, Enrollment.id == Invoice.enrollment_id, isouter=True).join(Course, Course.id == Enrollment.course_id, isouter=True).join(Enquiry, Enquiry.learner_id == Invoice.learner_id, isouter=True)
+    source = select(Enquiry.source).where(Enquiry.learner_id == Invoice.learner_id).order_by(
+        Enquiry.id.desc()).limit(1).scalar_subquery()
+    statement = select(Payment.amount, Course.name, source).join(Invoice, Invoice.id == Payment.invoice_id).join(Enrollment, Enrollment.id == Invoice.enrollment_id, isouter=True).join(Course, Course.id == Enrollment.course_id, isouter=True).where(Invoice.status != "void")
     if start:
         statement = statement.where(func.date(Payment.paid_at) >= start)
     if end:

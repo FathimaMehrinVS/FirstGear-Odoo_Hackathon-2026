@@ -93,3 +93,31 @@ No HTTP seed endpoint. Use the roster and skills endpoints after the coordinated
 All protected requests reload the account. Missing, disabled or deleted accounts get 401. A deleted learner profile or missing/inactive instructor profile prevents protected access with 403. Progress requests outside the learner or instructor scope return 404. An instructor needs at least one lesson for that learner, including historical assignments. Progress is a latest-score summary with a change value, not a chronological feed.
 
 Booking and moves recheck M3 availability within the transaction. A missing lesson table can cause 503 SCHEDULING_UNAVAILABLE from fleet. Refresh the grid after conflicts. At exactly three hours cancellation is early. The same three-hour minimum on moves is an implementation assumption pending original specification review. The public health query tests connectivity only. Production disables the interactive docs and OpenAPI schema.
+## Final integration · M2 additions on main
+
+Use /v1 before every path below. Responses are JSON. Invitations and parent URLs are private bearer credentials. Never log them or persist them in browser history or query caches.
+
+| Method and path | Access and example | Result |
+|---|---|---|
+| POST /admin/invitations | Owner for staff or instructor with role, email and full_name. Staff or owner for learner with role, email and learner_id. Send Idempotency-Key of 8–64 characters | Pending user_id and token on first issuance. Retry returns state only. New key rotates an outstanding invite |
+| POST /auth/activate | Public with token and password of 12+ characters and at most 72 UTF-8 bytes | Active state. Sign in separately. Invalid, expired or used tokens return 404 |
+| PATCH /admin/users/{uid} | Owner with {"is_active":false} | Revokes pending grant and denies future protected requests for disabled account |
+| PATCH /admin/courses/{cid} | Owner with {"price":"7500.00","lesson_minutes":45,"lesson_count":20} | Future price and lesson count. Existing enrollment snapshot remains. Duration is read live by scheduling. Hourly courses require 60 minutes and null count |
+| DELETE /learners/{id}/parent-link | Staff or owner | 204. POST to the same path replaces existing links for 24 hours. Read via GET /parent/{token} |
+| GET /notifications | Signed-in recipient, optional limit and offset | Own in-app messages only |
+| PATCH /notifications/{nid}/read | Recipient | Marks a message read. Other accounts get 404 |
+| GET /reports/operations | Staff and owner | Counts of enquiries, active enrollments and attention flags |
+| GET /reports/summary?from=2026-12-01&to=2026-12-31 | Owner | Inclusive school dates. Payment collections by course, current total dues, completed teaching hours, estimated compensation at current rates, vehicle costs, conversion and test pass percentages. Null percentage means no sample |
+| GET /learners/me/dashboard | Learner | Lessons, progress and active enrollment balances |
+| POST /licences/enrollments/{eid} | Staff or owner | Creates or returns an included licence application. CRM also creates it on applicable conversion |
+| GET /licences | Staff, owner or learner self | Stages, eligibility, expiry and warning in last 14 days |
+| PATCH /licences/{aid}/issue | Staff or owner with number and issued_on date | Records issue once. Eligibility starts on day 30, expiry after six calendar months |
+| POST /licences/{aid}/attempts | Staff or owner with starts_at including UTC offset and Idempotency-Key | Returns attempt_id, vehicle_id, lesson_id and result. Uses school hours, course duration and training-history preference |
+| PATCH /licences/{aid}/attempts/{tid} | Staff or owner with {"result":"passed"} or failed after test starts | Records result once. Failure permits another attempt inside validity |
+
+Login and activation share a 20-request per minute per client process limit (429) and 8192-byte body limit (413). Manual POST /invoices now requires a matching active enrollment and a single correct course fee. Refresher and extra charges are server-generated. Early cancellation of an already paid charge returns 409 if a refund would be required. No automatic refund is issued.
+## Access policy and credit quote
+
+Parent sharing is disabled by default. Both generation and viewing require PARENT_LINKS_ENABLED=true after scope review. Revoke remains available. Only newly issued grants work. Parent summaries omit dues and provide no invoice rows. Do not use the legacy parent_token returned by the old CRM conversion. M3 must remove the financial display before enabling the parent screen.
+
+GET /v1/enrollments/{enrollment_id}/credit-snapshot lets staff, owners and the enrolled learner preview the next booking. Returns consumed, booked, remaining, kind (course, extra or refresher) and price including tax. A quote does not reserve a credit. M1 must recheck inside the booking transaction and obtain confirmation for changed charges.

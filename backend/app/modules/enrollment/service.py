@@ -31,8 +31,8 @@ def get_enrollment(db: Session, enrollment_id: int, lock: bool = False) -> Enrol
     return enrollment
 
 
-def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: int | None = None, *, commit: bool = True) -> Enrollment:
-    learner = db.scalar(select(Learner).where(Learner.id == learner_id, Learner.deleted_at.is_(None)))
+def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: int | None = None, *, commit: bool = True, provision_account: bool = True) -> Enrollment:
+    learner = db.scalar(select(Learner).where(Learner.id == learner_id, Learner.deleted_at.is_(None)).with_for_update())
     course = db.scalar(select(Course).where(Course.id == course_id, Course.is_active.is_(True)))
     if learner is None or course is None:
         raise _error(404, "NOT_FOUND", "Learner or course was not found.")
@@ -46,6 +46,10 @@ def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: 
     if db.scalar(select(Enrollment.id).where(Enrollment.learner_id == learner_id, Enrollment.course_id == course_id, Enrollment.status == "active")):
         raise _error(409, "INVALID_TRANSITION", "This learner already has an active enrollment for the course.")
     enrollment = Enrollment(learner_id=learner_id, course_id=course_id, status="active", lessons_total=course.lesson_count, price_snapshot=Decimal(course.price), primary_instructor_id=primary_instructor_id)
+    if provision_account and learner.email and learner.user_id is None and learner.status == "active":
+        from app.modules.auth.grants import provision
+        account = provision(db, learner.full_name, learner.email, "learner")
+        learner.email, learner.user_id = account.email, account.id
     db.add(enrollment)
     try:
         db.flush()
@@ -58,23 +62,38 @@ def enroll(db: Session, learner_id: int, course_id: int, primary_instructor_id: 
     return enrollment
 
 
+def credit_snapshot(db, actor, enrollment_id, lock=False):
+    """Read inside the booking transaction. Only active enrollments can reserve."""
+    from app.core.errors import require
+    from app.modules.learners.service import get_learner
+    from app.modules.scheduling.service import balance
+    from app.modules.billing.gst import price_line
+
+    row = get_enrollment(db, enrollment_id, lock=lock)
+    get_learner(db, row.learner_id, actor)
+    require(row.status == "active", "INVALID_TRANSITION", "Inactive enrollment", 409)
+    course = db.get(Course, row.course_id)
+    usage = balance(db, row)
+    if course.is_per_lesson:
+        kind, unit = "refresher", row.price_snapshot
+    elif usage["remaining"]:
+        kind, unit = "course", Decimal("0")
+    else:
+        kind, unit = "extra", course.extra_lesson_price
+    return dict(**usage, kind=kind, price=price_line(unit, 1, course.gst_rate).total_amount)
+
+
 def get_lesson_balance(db: Session, enrollment_id: int) -> LessonBalance:
     enrollment = get_enrollment(db, enrollment_id)
     total = enrollment.lessons_total or 0
-    try:
-        from app.modules.scheduling.models import Lesson
-        counts = dict(db.execute(select(Lesson.status, func.count()).where(Lesson.enrollment_id == enrollment_id).group_by(Lesson.status)).all())
-        consumed = sum(counts.get(state, 0) for state in ("completed", "no_show", "late_cancelled"))
-        booked = counts.get("scheduled", 0)
-    except (ImportError, AttributeError):
-        consumed, booked = 0, 0
-    extra = 0
-    try:
-        from app.modules.billing.models import Invoice, InvoiceItem
-        extra = db.scalar(select(func.coalesce(func.sum(InvoiceItem.quantity), 0)).join(Invoice, Invoice.id == InvoiceItem.invoice_id).where(Invoice.enrollment_id == enrollment_id, InvoiceItem.item_type == "extra_lesson")) or 0
-    except (ImportError, AttributeError):
-        pass
-    return LessonBalance(enrollment_id=enrollment_id, total=total, consumed=consumed, booked=booked, remaining=max(0, total - consumed - booked), extra_lessons=extra)
+    from app.modules.scheduling.service import balance
+    from app.modules.billing.models import Invoice, InvoiceItem
+
+    usage = balance(db, enrollment)
+    extra = db.scalar(select(func.sum(InvoiceItem.quantity)).join(Invoice).where(
+        Invoice.enrollment_id == enrollment_id, Invoice.status != "void",
+        InvoiceItem.item_type == "extra_lesson")) or 0
+    return LessonBalance(enrollment_id=enrollment_id, total=total, extra_lessons=extra, **usage)
 
 
 def sign_enrollment(db: Session, enrollment_id: int, signed_name: str, actor=None) -> Enrollment:
@@ -88,3 +107,55 @@ def sign_enrollment(db: Session, enrollment_id: int, signed_name: str, actor=Non
     db.commit()
     db.refresh(enrollment)
     return enrollment
+
+
+def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, primary_instructor_id=None):
+    """C3. Caller owns the enquiry status change and the outer transaction."""
+    from app.core.errors import require
+    from app.modules.auth.models import User
+    from app.modules.billing.service import create_course_invoice
+    from app.modules.crm.models import Enquiry
+    from app.modules.enrollment.models import ConversionReceipt
+    from app.modules.licensing.service import create_application
+    from app.modules.scheduling.models import Lesson
+
+    require(actor.role in ("owner", "staff"), "FORBIDDEN", "Office access required", 403)
+    require(key and len(key) <= 64, "INVALID_KEY", "Provide a conversion key")
+    enquiry = db.get(Enquiry, enquiry_id, with_for_update=True)
+    require(enquiry and enquiry.learner_id == learner_id, "NOT_FOUND", "Prospect not found", 404)
+    receipt = db.get(ConversionReceipt, enquiry_id)
+    learner = db.scalar(select(Learner).where(Learner.id == learner_id,
+                        Learner.deleted_at.is_(None)).with_for_update())
+    require(learner, "NOT_FOUND", "Prospect not found", 404)
+    request_key = f"{actor.id}:{key}"
+    if receipt:
+        enrollment = get_enrollment(db, receipt.enrollment_id)
+        require(enrollment.course_id == course_id and enrollment.learner_id == learner_id,
+                "IDEMPOTENCY_CONFLICT", "Conversion already recorded", 409)
+    else:
+        require(not db.scalar(select(ConversionReceipt.enquiry_id).where(
+            ConversionReceipt.request_key == request_key)), "IDEMPOTENCY_CONFLICT", "Key already used", 409)
+        completed = db.scalar(select(Lesson.id).where(
+            Lesson.learner_id == learner_id, Lesson.lesson_type == "trial",
+            Lesson.idempotency_key == f"trial-enquiry-{enquiry_id}", Lesson.status == "completed"))
+        require(enquiry.status == "trial_done" and completed,
+                "INVALID_TRANSITION", "Complete the assigned trial before conversion", 409)
+        require(learner.email, "CONTACT_REQUIRED", "Confirm learner email before conversion")
+        learner.status = "active"
+        enrollment = enroll(db, learner_id, course_id, primary_instructor_id, commit=False)
+        invoice = create_course_invoice(db, learner, enrollment, commit=False)
+        receipt = ConversionReceipt(enquiry_id=enquiry_id, enrollment_id=enrollment.id,
+                                    invoice_id=invoice.id, request_key=request_key)
+        db.add(receipt)
+        db.flush()
+    user = db.get(User, learner.user_id)
+    require(user and not user.deleted_at and user.role == "learner"
+            and learner.email and user.email == learner.email.strip().lower()
+            and (user.is_active or user.password_hash == "!"),
+            "ACCOUNT_CONFLICT", "Verify the linked learner identity", 409)
+    course = db.get(Course, course_id)
+    application = create_application(db, enrollment) if course.includes_licence else None
+    return dict(learner_id=learner_id, enrollment_id=enrollment.id, invoice_id=receipt.invoice_id,
+                licence_application_id=application.id if application else None,
+                activation_state="active" if user.is_active else "pending",
+                balance=get_lesson_balance(db, enrollment.id).model_dump())
