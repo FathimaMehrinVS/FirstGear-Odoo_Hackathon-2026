@@ -9,26 +9,26 @@ from app.modules.game.schemas import GameAnswerCreate, GameAnswerOut, GameFinish
 router = APIRouter(tags=["Road Rush game"])
 
 
-@router.post("/v1/game/sessions", response_model=GameSessionOut, status_code=201)
+@router.post("/game/sessions", response_model=GameSessionOut, status_code=201)
 def post_session(body: GameStart, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
     return service.start_session(db, actor, body.vehicle_type, body.level)
 
 
-@router.post("/v1/game/sessions/{session_id}/answers", response_model=GameAnswerOut)
+@router.post("/game/sessions/{session_id}/answers", response_model=GameAnswerOut)
 def post_answer(session_id: int, body: GameAnswerCreate, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
     return service.answer(db, actor, session_id, body.question_id, body.chosen_index)
 
 
-@router.post("/v1/game/sessions/{session_id}/finish", response_model=GameFinishOut)
+@router.post("/game/sessions/{session_id}/finish", response_model=GameFinishOut)
 def post_finish(session_id: int, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
     return service.finish_session(db, actor, session_id)
 
 
-@router.get("/v1/game/me/stats", response_model=GameStatsOut)
+@router.get("/game/me/stats", response_model=GameStatsOut)
 def get_stats(db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
     return service.get_my_stats(db, actor)
 
 
-@router.get("/v1/game/leaderboard", response_model=list[LeaderboardEntry])
+@router.get("/game/leaderboard", response_model=list[LeaderboardEntry])
 def get_leaderboard(period: str = Query(default="week", pattern="^(week|month)$"), db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff", "instructor", "learner"))):
     return service.get_leaderboard(db, period)
