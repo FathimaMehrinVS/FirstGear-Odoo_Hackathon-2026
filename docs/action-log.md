@@ -59,6 +59,17 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 5. Updated tests and ran the backend suite. All 32 passed. Inspected offline PostgreSQL SQL and added coverage for existing rows, rollback, oversized plates and negative odometers. All 35 passed on the final run with the existing Starlette warning.
 6. Updated both logs and checked the pending merge. No live database migration, staging, commit or push in this step.
 
+## Step 3 – Shared database infrastructure
+
+1. Reviewed M3 checklist, all M1/M2 models and seeds, the M1 licensing call sites, the current vehicle schema and branch status. Preserved an existing one-space formatting edit in this log's companion file.
+2. Added M3 fleet event, fine, licensing, notification and audit models. Registered them with shared model discovery.
+3. Generated shared schema migration 0004 after prior migrations. Added the invoice sequence manually and reviewed the licence generated date and all three M2 overlap constraints.
+4. Set up isolated PostgreSQL 17 under the ignored backend environment because Docker Desktop was unavailable. Upgrade, downgrade to base, upgrade again and Alembic drift check all succeeded.
+5. Added rollback-based SQLite fixtures, API/auth overrides and learner, enrollment, vehicle and instructor factories. Existing suite passed 38 tests.
+6. Added the idempotent fleet master seed and 18 demo vehicles (12 cars and 6 scooters), shared seed runner, and local-only reset guard. Added a fleet seed idempotency test.
+7. First test collection found the seed scripts are executed from backend/scripts rather than imported as app.scripts. Adjusted imports to that established layout. All 39 backend tests now pass with the existing Starlette warning.
+8. Connected to the database configured in .env without printing its URL or credentials. Applied Alembic migrations to head. Verified revision 0004_shared_schema, all 13 checked M1/M2/M3 tables, invoice_no_seq and the three lesson exclusion constraints.
+
 ## Step 2c – Five local commits
 
 1. Verified that the pending M2 merge staged only the team checklists and execution plan. Reran the backend suite with SQLite. All 35 tests passed with the existing Starlette warning.
