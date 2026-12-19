@@ -8,6 +8,7 @@ import { ParentViewPage } from '@/modules/front-office/pages/parent-view-page';
 import { RoadRushPage } from '@/modules/front-office/pages/road-rush-page';
 import { Training } from '@/modules/training/Training';
 import { LoginPage } from '@/shared/auth/login-page';
+import { LandingPage } from '@/modules/landing/landing-page';
 import { RequireRole } from '@/shared/auth/require-role';
 import { withMocks } from '@/shared/api/api-client';
 import '@/modules/training/training.css';
@@ -25,6 +26,7 @@ function StaffRoutes() {
 }
 export default function App() {
   return <Routes>
+    <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/p/:token" element={<ParentViewPage />} />
     <Route path="/m/road-rush" element={withMocks() ? <RoadRushPage /> : <RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
