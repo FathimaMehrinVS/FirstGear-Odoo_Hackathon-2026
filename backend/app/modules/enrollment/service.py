@@ -123,7 +123,7 @@ def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, prima
     require(key and len(key) <= 64, "INVALID_KEY", "Provide a conversion key")
     enquiry = db.get(Enquiry, enquiry_id, with_for_update=True)
     require(enquiry and enquiry.learner_id == learner_id, "NOT_FOUND", "Prospect not found", 404)
-    receipt = db.get(ConversionReceipt, enquiry_id)
+    receipt = db.get(ConversionReceipt, enquiry_id, with_for_update=True)
     learner = db.scalar(select(Learner).where(Learner.id == learner_id,
                         Learner.deleted_at.is_(None)).with_for_update())
     require(learner, "NOT_FOUND", "Prospect not found", 404)
@@ -132,22 +132,27 @@ def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, prima
         enrollment = get_enrollment(db, receipt.enrollment_id)
         require(enrollment.course_id == course_id and enrollment.learner_id == learner_id,
                 "IDEMPOTENCY_CONFLICT", "Conversion already recorded", 409)
+        balance = get_lesson_balance(db, enrollment.id)
+        return dict(learner_id=learner_id, enrollment_id=enrollment.id,
+                    invoice_id=receipt.invoice_id,
+                    licence_application_id=receipt.licence_application_id,
+                    activation_state=receipt.activation_state,
+                    balance=balance.model_dump())
     else:
         require(not db.scalar(select(ConversionReceipt.enquiry_id).where(
             ConversionReceipt.request_key == request_key)), "IDEMPOTENCY_CONFLICT", "Key already used", 409)
+        trial_prefix = f"trial-enquiry-{enquiry_id}"
         completed = db.scalar(select(Lesson.id).where(
             Lesson.learner_id == learner_id, Lesson.lesson_type == "trial",
-            Lesson.idempotency_key == f"trial-enquiry-{enquiry_id}", Lesson.status == "completed"))
+            (Lesson.idempotency_key == trial_prefix)
+            | Lesson.idempotency_key.like(trial_prefix + "-%"),
+            Lesson.status == "completed"))
         require(enquiry.status == "trial_done" and completed,
                 "INVALID_TRANSITION", "Complete the assigned trial before conversion", 409)
         require(learner.email, "CONTACT_REQUIRED", "Confirm learner email before conversion")
         learner.status = "active"
         enrollment = enroll(db, learner_id, course_id, primary_instructor_id, commit=False)
         invoice = create_course_invoice(db, learner, enrollment, commit=False)
-        receipt = ConversionReceipt(enquiry_id=enquiry_id, enrollment_id=enrollment.id,
-                                    invoice_id=invoice.id, request_key=request_key)
-        db.add(receipt)
-        db.flush()
     user = db.get(User, learner.user_id)
     require(user and not user.deleted_at and user.role == "learner"
             and learner.email and user.email == learner.email.strip().lower()
@@ -155,6 +160,16 @@ def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, prima
             "ACCOUNT_CONFLICT", "Verify the linked learner identity", 409)
     course = db.get(Course, course_id)
     application = create_application(db, enrollment) if course.includes_licence else None
+    receipt = ConversionReceipt(
+        enquiry_id=enquiry_id,
+        enrollment_id=enrollment.id,
+        invoice_id=invoice.id,
+        licence_application_id=application.id if application else None,
+        activation_state="active" if user.is_active else "pending",
+        request_key=request_key,
+    )
+    db.add(receipt)
+    db.flush()
     return dict(learner_id=learner_id, enrollment_id=enrollment.id, invoice_id=receipt.invoice_id,
                 licence_application_id=application.id if application else None,
                 activation_state="active" if user.is_active else "pending",
