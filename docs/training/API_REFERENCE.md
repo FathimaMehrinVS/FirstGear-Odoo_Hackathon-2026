@@ -11,3 +11,5 @@ Owner POST /v1/instructors with {"user_id":7,"gender":"other","shift":"both","ho
 GET /v1/availability?enrollment_id=1&date=2035-01-02 then POST /v1/lessons with Idempotency-Key header and {"enrollment_id":1,"starts_at":"2035-01-02T07:00:00+05:30","instructor_id":1,"vehicle_id":1}. Staff, owners and the linked learner can book.
 ## Lesson changes
 GET /v1/lessons?date=2035-01-02 and GET /v1/enrollments/1/lesson-balance. POST /v1/lessons/1/cancel with {} or PATCH /v1/lessons/1/reschedule with {"version":1,"instructor_id":1,"vehicle_id":2,"starts_at":"2035-01-02T09:00:00+05:30"}.
+## Progress
+Instructor GET /v1/instructors/me/today and GET /v1/skills?vehicle_type=car. POST /v1/lessons/1/complete with {"ratings":{"1":4},"remarks":"Check mirrors"} or POST /v1/lessons/1/no-show. GET /v1/learners/1/progress returns skill summaries.

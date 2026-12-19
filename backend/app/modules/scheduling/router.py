@@ -1,4 +1,7 @@
-from datetime import date
+from datetime import date, datetime
+from typing import Annotated
+from sqlalchemy import select
+from .models import Skill
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import AwareDatetime, BaseModel, Field
@@ -66,3 +69,42 @@ def move(lid: int, body: Move, actor=booker, db=Depends(get_db)):
     row = service.reschedule_lesson(db, actor, lid, body)
     db.commit()
     return service.view(row)
+teacher = Depends(require_roles("instructor"))
+reader = Depends(require_roles("staff", "owner", "learner", "instructor"))
+
+
+class Completion(BaseModel):
+    ratings: dict[int, Annotated[int, Field(ge=1, le=5)]] = Field(min_length=1)
+    remarks: str | None = Field(None, max_length=1000)
+
+
+@router.get("/instructors/me/today")
+def today(actor=teacher, db=Depends(get_db)):
+    return service.lessons(db, actor, datetime.now(service.LOCAL).date())
+
+
+@router.get("/skills")
+def skills(vehicle_type: str | None = None, actor=reader, db=Depends(get_db)):
+    query = select(Skill).order_by(Skill.sort_order)
+    if vehicle_type:
+        query = query.where(Skill.vehicle_type == vehicle_type)
+    return db.scalars(query).all()
+
+
+@router.post("/lessons/{lid}/complete")
+def complete(lid: int, body: Completion, actor=teacher, db=Depends(get_db)):
+    row = service.finish(db, actor, lid, body)
+    db.commit()
+    return service.view(row)
+
+
+@router.post("/lessons/{lid}/no-show")
+def no_show(lid: int, actor=teacher, db=Depends(get_db)):
+    row = service.finish(db, actor, lid)
+    db.commit()
+    return service.view(row)
+
+
+@router.get("/learners/{learner_id}/progress")
+def progress(learner_id: int, actor=reader, db=Depends(get_db)):
+    return service.get_progress(db, actor, learner_id)

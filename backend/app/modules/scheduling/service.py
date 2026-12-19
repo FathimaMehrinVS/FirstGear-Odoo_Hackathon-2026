@@ -7,7 +7,7 @@ from app.core.errors import AppError, Conflict, NotFound, require
 from app.modules.auth.models import User
 from app.modules.instructors.models import Instructor, InstructorAbsence
 from app.modules.instructors.service import LOCAL, on_shift
-from .models import Lesson
+from .models import Lesson, LessonSkillRating, Skill
 
 UTC = timezone.utc
 MINUTE = timedelta(minutes=1)
@@ -188,3 +188,37 @@ def lessons(db, actor, day=None, instructor_id=None, vehicle_id=None, learner_id
         start = datetime(day.year, day.month, day.day, tzinfo=LOCAL)
         query = query.where(Lesson.starts_at >= utc(start), Lesson.starts_at < utc(start + timedelta(days=1)))
     return [view(row) for row in db.scalars(query.order_by(Lesson.starts_at))]
+def finish(db, actor, lid, body=None, now=None):
+    row, enr = scheduled(db, actor, lid)
+    teacher = db.get(Instructor, row.instructor_id)
+    require(teacher.user_id == actor.id and teacher.is_active and not teacher.deleted_at,
+            "FORBIDDEN", "Only the assigned instructor can close a lesson", 403)
+    require(utc(row.starts_at) <= (now or datetime.now(UTC)), "INVALID_TRANSITION", "Lesson has not started", 409)
+    if body:
+        for skill_id, rating in body.ratings.items():
+            skill = db.get(Skill, skill_id)
+            require(skill and skill.vehicle_type == enr.vehicle_type,
+                    "INVALID_SKILL", "Choose a skill for this vehicle")
+            db.add(LessonSkillRating(lesson_id=lid, skill_id=skill_id, rating=rating))
+        row.instructor_remarks = body.remarks
+    row.status = "completed" if body else "no_show"
+    row.version += 1
+    return row
+
+
+def get_progress(db, actor, learner_id):
+    if actor.role == "learner" and not db.scalar(text(
+        "SELECT 1 FROM learners WHERE user_id=:uid AND id=:lid"), {"uid": actor.id, "lid": learner_id}):
+        raise NotFound()
+    query = (select(Lesson, Skill, LessonSkillRating.rating)
+             .join(LessonSkillRating, Lesson.id == LessonSkillRating.lesson_id)
+             .join(Skill, LessonSkillRating.skill_id == Skill.id)
+             .where(Lesson.learner_id == learner_id, Lesson.status == "completed")
+             .order_by(Lesson.starts_at, Lesson.id))
+    history = {}
+    for lesson, skill, rating in db.execute(query):
+        previous = history.get(skill.id, {}).get("rating")
+        history[skill.id] = dict(skill_id=skill.id, name=skill.name, rating=rating,
+                                 trend=rating - previous if previous else None,
+                                 remarks=lesson.instructor_remarks, date=utc(lesson.starts_at))
+    return list(history.values())

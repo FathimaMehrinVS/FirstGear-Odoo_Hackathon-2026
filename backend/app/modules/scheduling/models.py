@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, false, func
+from sqlalchemy import SmallInteger, UniqueConstraint, CheckConstraint, DateTime, ForeignKey, String, Text, false, func
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,3 +45,19 @@ for resource in ("instructor", "learner", "vehicle"):
         (key, "="), (func.tstzrange(Lesson.starts_at, Lesson.ends_at, "[)"), "&&"),
         where=condition, name=f"ex_{resource}_overlap",
     ).ddl_if(dialect="postgresql"))
+class Skill(Base):
+    __tablename__ = "skills"
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    vehicle_type: Mapped[str] = mapped_column(String(10))
+    sort_order: Mapped[int] = mapped_column(server_default="0")
+
+
+class LessonSkillRating(Base):
+    __tablename__ = "lesson_skill_ratings"
+    __table_args__ = (CheckConstraint("rating BETWEEN 1 AND 5"), UniqueConstraint("lesson_id", "skill_id"))
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"))
+    skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id"))
+    rating: Mapped[int] = mapped_column(SmallInteger)

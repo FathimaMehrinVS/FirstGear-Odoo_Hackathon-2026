@@ -29,3 +29,5 @@ flowchart LR
 ```
 ## Lesson changes
 Balances count scheduled and consumed course rows so cancellation cannot leave a counter out of sync. Under three hours counts as consumed. Exactly three hours restores credit. Moves require the displayed version and recheck availability ignoring the original slot. To prevent bypassing late cancellation, moves inside three hours are blocked pending team confirmation.
+## Progress
+The assigned instructor closes a started lesson once. Each rating links one lesson and one skill. Sorting by lesson time lets the API return the latest rating and its difference from the previous one.

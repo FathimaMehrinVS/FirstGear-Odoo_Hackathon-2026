@@ -27,7 +27,7 @@ def db():
                     for name in ("learners", "vehicles", "enrollments") if name not in Base.metadata.tables]
     try:
         with Session(engine, expire_on_commit=False) as session:
-            for model in (User, Instructor, InstructorAbsence, Lesson):
+            for model in (User, Instructor, InstructorAbsence, Lesson, s.Skill, s.LessonSkillRating):
                 model.__table__.create(engine)
             for sql in (
                 "CREATE TABLE learners(id, user_id, prefers_female_instructor)",
@@ -104,3 +104,20 @@ def test_move_and_privacy(db):
     assert exc.value.code == "STALE_VERSION"
     assert not s.lessons(db, User(id=21, role="learner"))
     assert len(s.lessons(db, User(id=20, role="learner"))) == 1
+def test_progress(db):
+    from app.modules.scheduling.router import Completion
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        Completion(ratings={1: 6})
+    db.add(s.Skill(id=1, name="Parking", code="P", vehicle_type="car"))
+    for n in (1, 2):
+        row = s.book_lesson(db, actor, slot(n * 45), str(n))
+        body = Completion(ratings={1: n}, remarks="Parking")
+        with pytest.raises(AppError) as exc:
+            s.finish(db, db.get(User, 2), row.id, body, start + timedelta(days=1))
+        assert exc.value.status == 403
+        s.finish(db, db.get(User, 1), row.id, body, start + timedelta(days=1))
+    result = s.get_progress(db, actor, 1)[0]
+    assert (result["rating"], result["trend"]) == (2, 1)
+    with pytest.raises(AppError):
+        s.get_progress(db, User(role="learner", id=21), 1)

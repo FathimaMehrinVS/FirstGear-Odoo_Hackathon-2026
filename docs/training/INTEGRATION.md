@@ -9,3 +9,5 @@ M3 should import instructors.models. instructors.user_id is unique and instructo
 M3 must enable btree_gist and migrate lessons with ex_instructor_overlap, ex_vehicle_overlap and ex_learner_overlap on half-open intervals. Reads vehicles directly pending fleet service. M1 provides enrollments, courses, learners and billing.service.add_lesson_charge(db, enrollment_row, lesson) without committing. Missing module returns 503 for paid bookings. Trial bookings without enrollment are pending.
 ## Lesson changes
 M1 billing.service.void_lesson_charge(db, enrollment_row, lesson) is needed for early paid cancellations. Lists limit learners and instructors to their own lessons.
+## Progress
+M3 should migrate skills and lesson_skill_ratings with a unique lesson and skill pair. Requires a populated skill catalog. Only enrolled lessons supported.
