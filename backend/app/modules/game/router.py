@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import require_roles
-from app.modules.game import service
-from app.modules.game.schemas import GameBriefingOut, GameReviewOut, GameCheckpointCreate, GameCheckpointOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
+from app.modules.game import service, parking
+from app.modules.game.schemas import ParkingAttemptCreate, ParkingAttemptOut, GameBriefingOut, GameReviewOut, GameCheckpointCreate, GameCheckpointOut, GameFinishOut, GameSessionOut, GameStart, GameStatsOut, LeaderboardEntry
 
 router = APIRouter(tags=["Road Rush game"])
 
@@ -42,3 +42,8 @@ def get_leaderboard(period: str = Query(default="week", pattern="^(week|month)$"
 @router.get("/game/sessions/{session_id}/review", response_model=GameReviewOut)
 def get_review(session_id: int, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
     return service.session_review(db, actor, session_id)
+
+
+@router.post("/game/parking-attempts", response_model=ParkingAttemptOut)
+def post_parking_attempt(body: ParkingAttemptCreate, db: Session = Depends(get_db), actor=Depends(require_roles("learner"))):
+    return parking.save_attempt(db, actor, body)
