@@ -28,8 +28,9 @@ def availability(enrollment_id: int, date: date, actor=booker, db=Depends(get_db
 
 class Slot(BaseModel):
     starts_at: AwareDatetime
-    instructor_id: int
-    vehicle_id: int
+    instructor_id: int | None = None
+    vehicle_id: int | None = None
+    preferred_instructor_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
 class Booking(Slot):
@@ -41,7 +42,7 @@ def book(body: Booking, key: str = Header(alias="Idempotency-Key", min_length=1,
          actor=booker, db=Depends(get_db)):
     row = service.book_lesson(db, actor, body, key)
     db.commit()
-    return service.view(row)
+    return service.view(row, db)
 class Move(Slot):
     version: int
 
@@ -66,14 +67,14 @@ def countdown(eid: int, actor=booker, db=Depends(get_db)):
 def cancel(lid: int, body: Cancellation, actor=booker, db=Depends(get_db)):
     row = service.cancel_lesson(db, actor, lid, body.reason)
     db.commit()
-    return service.view(row)
+    return service.view(row, db)
 
 
 @router.patch("/lessons/{lid}/reschedule")
 def move(lid: int, body: Move, actor=booker, db=Depends(get_db)):
     row = service.reschedule_lesson(db, actor, lid, body)
     db.commit()
-    return service.view(row)
+    return service.view(row, db)
 teacher = Depends(require_roles("instructor"))
 reader = Depends(require_roles("staff", "owner", "learner", "instructor"))
 
@@ -100,14 +101,14 @@ def skills(vehicle_type: str | None = None, actor=reader, db=Depends(get_db)):
 def complete(lid: int, body: Completion, actor=teacher, db=Depends(get_db)):
     row = service.finish(db, actor, lid, body)
     db.commit()
-    return service.view(row)
+    return service.view(row, db)
 
 
 @router.post("/lessons/{lid}/no-show")
 def no_show(lid: int, actor=teacher, db=Depends(get_db)):
     row = service.finish(db, actor, lid)
     db.commit()
-    return service.view(row)
+    return service.view(row, db)
 
 
 @router.get("/learners/{learner_id}/progress")
