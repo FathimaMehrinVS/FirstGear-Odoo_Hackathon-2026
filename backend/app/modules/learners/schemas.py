@@ -25,6 +25,7 @@ class LearnerCreate(BaseModel):
 
 class LearnerUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    phone: str | None = Field(default=None, min_length=10, max_length=15)
     email: str | None = None
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, pattern="^(female|male|other)$")
@@ -33,6 +34,12 @@ class LearnerUpdate(BaseModel):
     guardian_name: str | None = Field(default=None, max_length=120)
     guardian_phone: str | None = Field(default=None, max_length=15)
     prefers_female_instructor: bool | None = None
+
+
+class ParentLinkOut(BaseModel):
+    learner_id: int
+    token: str
+    path: str
 
 
 class LearnerOut(BaseModel):

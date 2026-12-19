@@ -61,6 +61,16 @@ class EnquiryUpdate(BaseModel):
     notes: str | None = None
     status: EnquiryStatus | None = None
 
+    @field_validator("phone")
+    @classmethod
+    def normalize_optional_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        digits = "".join(character for character in value if character.isdigit())
+        if len(digits) not in (10, 12) or (len(digits) == 12 and not digits.startswith("91")):
+            raise ValueError("Enter a valid Indian phone number.")
+        return digits[-10:]
+
 
 class EnquiryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -112,3 +122,4 @@ class ConvertOut(BaseModel):
     invoice_id: int
     licence_application_id: int | None = None
     balance: dict[str, int]
+    parent_token: str | None = None

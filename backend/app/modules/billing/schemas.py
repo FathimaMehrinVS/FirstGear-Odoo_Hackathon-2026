@@ -84,3 +84,17 @@ class RevenueSummary(BaseModel):
     total: Decimal = Decimal("0.00")
     by_source: dict[str, Decimal] = Field(default_factory=dict)
     by_course: dict[str, Decimal] = Field(default_factory=dict)
+
+
+class InvoiceItemCreate(BaseModel):
+    item_type: Literal["course_fee", "extra_lesson", "refresher_lesson", "licence_service", "govt_fee"]
+    description: str = Field(min_length=2, max_length=200)
+    quantity: int = Field(default=1, ge=1)
+    unit_price: Decimal = Field(ge=Decimal("0"), max_digits=10, decimal_places=2)
+    gst_rate: Decimal = Field(default=Decimal("18.00"), ge=Decimal("0"), max_digits=5, decimal_places=2)
+
+
+class InvoiceCreate(BaseModel):
+    learner_id: int
+    enrollment_id: int | None = None
+    items: list[InvoiceItemCreate] = Field(min_length=1)

@@ -1,0 +1,26 @@
+[
+  {
+    "full_name": "Mira Joshi",
+    "phone": "9812340055",
+    "source": "call",
+    "course_code": "CAR_LEARNER",
+    "has_learner_licence": false,
+    "preferred_time": "morning",
+    "pickup_address": "Viman Nagar, Pune",
+    "wants_trial": true,
+    "status": "new",
+    "notes": "Prefers a morning callback"
+  },
+  {
+    "full_name": "Dev Kulkarni",
+    "phone": "9890123456",
+    "source": "whatsapp",
+    "course_code": "TWO_WHEELER",
+    "has_learner_licence": false,
+    "preferred_time": "evening",
+    "pickup_address": "Kothrud, Pune",
+    "wants_trial": true,
+    "status": "contacted",
+    "notes": "Asked about weekend slots"
+  }
+]
