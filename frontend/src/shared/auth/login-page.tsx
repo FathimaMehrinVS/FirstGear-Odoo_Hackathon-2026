@@ -1,6 +1,7 @@
 import { RecoveryButton } from './account-menu';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
 import { home, useAuth } from './auth-context';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
@@ -11,6 +12,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   return <main className="login-page">
     <div className="login-artwork" aria-hidden="true" />
     <header className="login-header"><Link to="/" aria-label="FirstGear home"><FirstGearBrand /></Link><span>YOUR JOURNEY. OUR DRIVE.</span><Link className="login-home-link" to="/">Back to home <ArrowRight size={14} /></Link></header>
@@ -28,11 +30,20 @@ export function LoginPage() {
         <h2>Welcome back.</h2><p>Sign in and put your day in motion.</p>
         <form onSubmit={async event => {
           event.preventDefault();
+          if (submitting.current) return;
+          submitting.current = true;
           const data = new FormData(event.currentTarget);
           setBusy(true); setError('');
           try { const user = await login(String(data.get('email')), String(data.get('password'))); navigate(home(user.role), { replace: true }); }
-          catch (e) { const response = (e as { response?: { data?: { message?: string } } }).response; setError(response?.data?.message ?? 'Unable to sign in. Check your details and try again.'); }
-          finally { setBusy(false); }
+          catch (e) {
+            if (axios.isAxiosError(e) && !e.response) {
+              setError('Unable to reach the sign-in service. Check your connection and try again.');
+            } else if (axios.isAxiosError(e) && e.response?.status === 401) {
+              setError('Unable to sign in. Check your email and password and try again.');
+            } else {
+              setError('Sign-in failed. Please try again.');
+            }
+          } finally { submitting.current = false; setBusy(false); }
         }}>
           <label className="form-field">Email address<input className="form-control" name="email" type="email" placeholder="you@firstgear.school" autoComplete="username" required /></label>
           <label className="form-field">Password<input className="form-control" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required /></label>
