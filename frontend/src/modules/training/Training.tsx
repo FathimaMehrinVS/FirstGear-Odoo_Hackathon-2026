@@ -229,7 +229,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
           <span>{l.lesson_type==="test_day"?"Driving test":options.data?.find(o=>o.id===l.enrollment_id)?.course || (l.enrollment_id ? "Driving lesson" : "Trial")}</span>
         </div>
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
-        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
+        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null || l.lesson_type==="trial") && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)
@@ -241,8 +241,8 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
             <button disabled={action.isPending}>Complete</button>
             <button type="button" disabled={action.isPending} onClick={()=>{if(confirm("Mark learner absent?"))action.mutate({path:path+"/no-show"})}}>No-show</button>
           </form>:left>0 && <div className="actions">
-            <button disabled={action.isPending||left<10800000} onClick={()=>{setMoving(l);setEid(String(l.enrollment_id));setSelected("");window.scrollTo(0,0)}}>Move</button>
-            <button disabled={action.isPending} onClick={()=>{if(confirm(Date.parse(l.starts_at)-Date.now()<10800000?"This cancellation counts as a used lesson. Continue?":"Cancel this lesson?"))action.mutate({path:path+"/cancel",body:{}})}}>Cancel</button>
+            {l.enrollment_id != null && <button disabled={action.isPending||left<10800000} onClick={()=>{setMoving(l);setEid(String(l.enrollment_id));setSelected("");window.scrollTo(0,0)}}>Move</button>}
+            <button disabled={action.isPending} onClick={()=>{const prompt=l.lesson_type==="trial"?"Cancel this trial? The enquiry will return to Contacted so staff can follow up or book another trial.":Date.parse(l.starts_at)-Date.now()<10800000?"This cancellation counts as a used lesson. Continue?":"Cancel this lesson?";if(confirm(prompt))action.mutate({path:path+"/cancel",body:{}})}}>{l.lesson_type==="trial"?"Cancel trial":"Cancel"}</button>
           </div>)}
       </article>
     })}

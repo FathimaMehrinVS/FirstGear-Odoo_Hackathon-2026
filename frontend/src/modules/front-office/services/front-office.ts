@@ -5,7 +5,7 @@ import type { Enquiry, FrontOfficeSummary, Invoice, Learner, LearnerDue, Learner
 type CourseApi = { id: number; code: string; name: string; price: string; lesson_count: number | null };
 type EnquiryApi = {
   id: number; full_name: string; phone: string; email: string | null; source: string; course_id: number | null;
-  status: Enquiry['status']; follow_up_on: string | null; learner_id: number | null; created_at: string;
+  status: Enquiry['status']; follow_up_on: string | null; lost_reason: string | null; learner_id: number | null; created_at: string;
 };
 type LearnerApi = { course?: string; lessons_total?: number; lessons_completed?: number; next_lesson?: string; balance_due?: string; id: number; full_name: string; phone: string; email: string | null; status: string };
 type InvoiceApi = {
@@ -103,6 +103,7 @@ async function mapApiEnquiry(row: EnquiryApi, courses?: CourseApi[]): Promise<En
     status: row.status,
     createdAt: row.created_at,
     followUpAt: row.follow_up_on ?? undefined,
+    lostReason: row.lost_reason ?? undefined,
     convertedLearnerId: row.learner_id ?? undefined,
   };
 }
@@ -119,7 +120,9 @@ export async function listEnquiries(search = ''): Promise<Page<Enquiry>> {
       const lessons = await apiClient.get<{ lesson_type: string; status: string; starts_at: string }[]>(
         '/lessons', { params: { learner_id: row.learner_id } },
       );
-      const trial = lessons.data.find((lesson) => lesson.lesson_type === 'trial');
+      const expectedStatus = row.status === 'trial_scheduled' ? 'scheduled' : 'completed';
+      const trial = lessons.data.find((lesson) => lesson.lesson_type === 'trial' && lesson.status === expectedStatus)
+        ?? lessons.data.find((lesson) => lesson.lesson_type === 'trial');
       if (trial) { enquiry.trialAt = trial.starts_at; enquiry.trialStatus = trial.status; }
     }
     return enquiry;
@@ -142,15 +145,18 @@ export async function createEnquiry(input: Omit<Enquiry, 'id' | 'createdAt'>): P
   return mapApiEnquiry(data, courses);
 }
 
-export async function updateEnquiryContact(id: number, identity: Pick<Enquiry, 'fullName' | 'phone' | 'email'>): Promise<Enquiry> {
+export async function updateEnquiryContact(id: number, identity: Pick<Enquiry, 'fullName' | 'phone' | 'email' | 'followUpAt'>): Promise<Enquiry> {
   const { data } = await apiClient.patch<EnquiryApi>(`/enquiries/${id}`, {
     full_name: identity.fullName, phone: identity.phone, email: identity.email.trim() || null,
+    follow_up_on: identity.followUpAt?.slice(0, 10) || null,
   });
   return mapApiEnquiry(data);
 }
 
-export async function updateEnquiryStatus(id: number, status: Enquiry['status']): Promise<Enquiry> {
-  const { data } = await apiClient.patch<EnquiryApi>(`/enquiries/${id}`, { status });
+export async function updateEnquiryStatus(id: number, status: Enquiry['status'], lostReason?: string): Promise<Enquiry> {
+  const { data } = await apiClient.patch<EnquiryApi>(`/enquiries/${id}`, {
+    status, ...(lostReason ? { lost_reason: lostReason.trim() } : {}),
+  });
   return mapApiEnquiry(data);
 }
 
