@@ -1,0 +1,3 @@
+.instructor-tabs{display:flex;gap:6px;max-width:1120px;margin:16px auto 0;padding:5px;border:1px solid #ffffff1c;border-radius:13px;background:#17181d;width:max-content}
+.instructor-tabs a{padding:10px 19px;border-radius:9px;color:#bdb6b0;text-decoration:none;font-size:13px;font-weight:650}
+.instructor-tabs a.active{background:linear-gradient(135deg,#ff9b4b,#e66c27);color:#21150e;box-shadow:0 6px 20px #ff873c28}
