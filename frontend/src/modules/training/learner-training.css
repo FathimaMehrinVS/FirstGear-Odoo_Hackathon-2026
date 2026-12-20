@@ -216,7 +216,15 @@
   gap: 13px;
   margin: 18px 0 32px;
 }
-.learner-stats article {
+.learner-training > section.learner-stats {
+  margin: 18px 0 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.learner-training .learner-stats > article {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -381,7 +389,7 @@
 .learner-training > details { border-color: #ffad6338; background: linear-gradient(135deg,#2a2229,#18151a); box-shadow: 0 5px 0 #0c0a0f,0 15px 30px #0005; }
 .learner-training > details summary { color: #ffc18b; font-size: 12px; }
 .learner-training > details form { align-items: end; }
-@media(min-width:1100px) {
+@media(min-width:900px) {
   .learner-training-shell .mobile-content { padding: 0 24px 0 112px; }
   .learner-training-shell.mobile-shell .bottom-nav {
     position: fixed;
@@ -407,7 +415,7 @@
   }
   .learner-training {
     display: grid;
-    grid-template-columns: minmax(0, 1.22fr) minmax(300px, .9fr);
+    grid-template-columns: minmax(0, 1.12fr) minmax(280px, .9fr);
     align-items: start;
     column-gap: clamp(18px, 2vw, 30px);
   }
@@ -420,13 +428,10 @@
   .learner-training > [role="alert"],
   .learner-training > [role="status"] { grid-column: 1 / -1; }
   .learner-training > .learner-booking-panel { grid-column: 1; }
-  .learner-training > .agenda-heading,
-  .learner-training > .agenda-empty,
-  .learner-training > .learner-lesson-card { grid-column: 2; }
-  .learner-training > .learner-lesson-card { align-self: start; }
+  .learner-training > .learner-agenda-panel { grid-column: 2; margin-top: 20px; }
 }
 
-@media(max-width:1099px) and (min-width:761px) {
+@media(max-width:899px) and (min-width:761px) {
   .learner-training-shell .mobile-content { padding: 22px 26px 112px; }
   .learner-training-shell .mobile-content > .learner-training { padding: 28px 20px 116px; }
 }
@@ -452,8 +457,8 @@
   .learner-hero-orbit { width: 110%; height: 55%; }
   .learner-hero-platform { bottom: 13%; width: 91%; height: 30%; }
   .learner-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 13px 0 23px; }
-  .learner-stats article:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; }
-  .learner-stats article { align-items: flex-start; flex-direction: column; gap: 8px; padding: 11px 10px; border-radius: 13px; }
+  .learner-training .learner-stats > article:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  .learner-training .learner-stats > article { align-items: flex-start; flex-direction: column; gap: 8px; padding: 11px 10px; border-radius: 13px; }
   .learner-stat-icon { width: 34px; height: 34px; border-radius: 11px; }
   .learner-stat-icon svg { width: 17px; height: 17px; }
   .learner-stats small { font-size: 7px; letter-spacing: .8px; }
@@ -583,3 +588,49 @@
   font-size: 10px;
 }
 .learner-training button.learner-calendar-today:hover { border-color: #ffad7066; background: #ff8c2c14; box-shadow: none; transform: none; }
+
+/* Keep the agenda together so its heading cannot stretch to the booking form's height. */
+.learner-training .learner-agenda-panel { min-width: 0; }
+.learner-training .learner-agenda-panel .agenda-heading {
+  margin: 0 0 18px;
+  min-height: 40px;
+  gap: 12px;
+}
+.learner-training .learner-agenda-panel .learner-lesson-card {
+  margin: 0 0 14px !important;
+}
+.learner-training .learner-agenda-panel .agenda-empty { margin: 0; }
+.learner-training .agenda-heading [role="group"] { display: flex; flex-wrap: wrap; gap: 3px; }
+.learner-training .agenda-heading [role="group"] button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #bcb5bb;
+  min-height: 34px;
+  font-size: 11px;
+}
+.learner-training .agenda-heading [role="group"] button[aria-pressed="true"] {
+  background: #ff91402b;
+  color: #ffc18b;
+  box-shadow: inset 0 0 0 1px #ffad7040;
+}
+.learner-training .learner-booking-panel { scroll-margin-top: 24px; }
+.learner-training .learner-booking-panel .learner-date-trigger {
+  background: #141217;
+  color: #f7eee7;
+  box-shadow: inset 0 1px #ffffff12;
+  border: 1px solid #ffffff24;
+}
+.learner-training .training-bar .account-anchor button {
+  background: #252126;
+  color: #f7eee7;
+  box-shadow: none;
+  border: 1px solid #ffffff24;
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .learner-training-shell .mobile-content > .learner-training { padding-inline: 16px; }
+  .learner-training .learner-booking-panel > .actions { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 899px) {
+  .learner-training .learner-agenda-panel { margin: 28px 0; }
+}
