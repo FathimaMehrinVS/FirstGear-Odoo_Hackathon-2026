@@ -26,6 +26,16 @@ def test_licence(client, db, auth_headers, make_vehicle, make_enrollment, make_i
     assert client.get(url, headers=learner).json() == []
     url += "/" + str(app["id"])
     now = datetime.now(scheduling.LOCAL)
+    assert client.patch(url+"/issue", headers=staff,
+                        json=dict(number="local", issued_on=now.date().isoformat())).status_code == 409
+    assert client.patch(url+"/stage", headers=learner,
+                        json={"stage":"docs_collected"}).status_code == 403
+    assert client.patch(url+"/stage", headers=staff,
+                        json={"stage":"ll_applied"}).status_code == 409
+    for stage in ("docs_collected", "ll_applied"):
+        response = client.patch(url+"/stage", headers=staff, json={"stage":stage})
+        assert response.status_code == 200
+        assert response.json()["stage"] == stage
     issue = client.patch(url+"/issue", headers=staff,
                          json=dict(number="local", issued_on=now.date().isoformat()))
     assert issue.status_code == 200
