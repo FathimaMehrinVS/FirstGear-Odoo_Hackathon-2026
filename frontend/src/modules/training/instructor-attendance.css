@@ -1,0 +1,38 @@
+.instructor-attendance-page{min-height:100vh;padding:22px clamp(20px,5vw,72px) 60px;background:radial-gradient(ellipse at 50% 30%,#ff8c2b17,transparent 45%),#111216;color:#f7f4f1}
+.instructor-attendance-topbar{display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding-bottom:20px;border-bottom:1px solid #ffffff18}
+.instructor-attendance-topbar .fg-brand-icon{width:48px;height:38px}.instructor-attendance-topbar .fg-brand strong{font-size:24px}
+.instructor-attendance-page>.instructor-tabs{margin-top:16px}
+.instructor-attendance-card{max-width:900px;margin:34px auto 0;padding:clamp(24px,4vw,42px);border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(145deg,#302b2bd9,#191a20eb);box-shadow:0 25px 80px #0005}
+.instructor-attendance-kicker{display:flex;align-items:center;gap:8px;color:#ffb477;font-size:11px;font-weight:700;letter-spacing:1.5px}
+.instructor-attendance-card>h1{margin:12px 0 27px;font-size:clamp(32px,5vw,48px);letter-spacing:-1.8px}
+.attendance-mark-section,.attendance-history-section{padding:22px 0;border-top:1px solid #ffffff18}
+.attendance-mark-section h2,.attendance-history-section h2{margin:0;font-size:20px;letter-spacing:-.4px}
+.attendance-mark-section>p,.attendance-history-heading p{margin:8px 0 0;color:#bcb5b0;font-size:13px}
+.instructor-attendance-current,.instructor-attendance-message{display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:12px;background:#ffffff0c}
+.instructor-attendance-current{color:#a7edc6!important;border:1px solid #60ca9138}
+.instructor-attendance-message.error{color:#ffb59c;border:1px solid #ff884444}
+.instructor-attendance-actions{display:flex;gap:12px;margin-top:20px}
+.instructor-attendance-actions button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 20px;border:1px solid #ffffff24;border-radius:12px;color:white;font-weight:650;cursor:pointer}
+.instructor-attendance-actions button.present{background:linear-gradient(135deg,#1c9d68,#126f52)}
+.instructor-attendance-actions button.absent{background:linear-gradient(135deg,#b65a42,#873f39)}
+.instructor-attendance-actions button[aria-pressed=true]{outline:2px solid #ffbd81;outline-offset:3px}
+.instructor-attendance-actions button:disabled{opacity:.65;cursor:wait}
+.attendance-history-section{margin-top:6px}
+.attendance-history-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:18px}
+.attendance-month-controls{display:flex;align-items:center;gap:10px}
+.attendance-month-controls strong{min-width:130px;text-align:center;font-size:13px}
+.attendance-month-controls button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff24;border-radius:9px;background:#ffffff0c;color:#fff;cursor:pointer}
+.attendance-month-controls button:disabled{opacity:.35;cursor:not-allowed}
+.attendance-month-controls svg{width:17px;height:17px}
+.attendance-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.attendance-weekday{padding:5px 0;color:#aaa29c;text-align:center;font-size:11px;font-weight:650}
+.attendance-calendar-day,.attendance-calendar-empty{min-height:66px}
+.attendance-calendar-day{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:9px;border:1px solid #ffffff13;border-radius:11px;background:#ffffff06;color:#eee9e4;text-align:left;cursor:pointer}
+.attendance-calendar-day.present{background:#153d2e;border-color:#45bc8155;color:#bcf4d3}
+.attendance-calendar-day.absent{background:#512b2b;border-color:#ef7a6a55;color:#ffd0c8}
+.attendance-calendar-day.selected{outline:2px solid #ffbd81;outline-offset:1px}
+.attendance-calendar-day.today>span{font-weight:800;text-decoration:underline;text-underline-offset:4px}
+.attendance-calendar-day:disabled{cursor:not-allowed;opacity:.55}
+.attendance-calendar-day small{font-size:10px;font-weight:700}
+.attendance-no-history{color:#aaa29c;font-size:13px}
+@media(max-width:640px){.instructor-attendance-card{margin-top:24px}.attendance-history-heading{align-items:flex-start;flex-direction:column}.attendance-calendar{gap:4px}.attendance-calendar-day,.attendance-calendar-empty{min-height:52px}.attendance-calendar-day{padding:6px;border-radius:8px}.attendance-calendar-day small{font-size:8px}.attendance-month-controls{align-self:flex-end}.instructor-attendance-actions{flex-direction:column}.instructor-attendance-actions button{width:100%}}
