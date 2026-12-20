@@ -54,7 +54,7 @@ export function EnquiriesPage() {
     onError: report,
   });
   const editMutation = useMutation({
-    mutationFn: ({ id, identity }: { id: number; identity: Pick<Enquiry, 'fullName' | 'phone' | 'email'> }) => updateEnquiryContact(id, identity),
+    mutationFn: ({ id, identity }: { id: number; identity: Pick<Enquiry, 'fullName' | 'phone' | 'email' | 'followUpAt'> }) => updateEnquiryContact(id, identity),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['enquiries'] }); setEditEnquiry(null); window.dispatchEvent(new CustomEvent('firstgear:toast', { detail: { message: 'Learner details updated.' } })); },
     onError: report,
   });
