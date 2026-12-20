@@ -22,7 +22,7 @@ M3 owns the production React application. This backend pass did not edit fronten
 
 4. Display the returned learner, enrollment, invoice, balance and activation state. The endpoint returns stable IDs on retries; do not create a second enrollment or invoice client-side.
 5. If the state is `pending`, show Staff an “Issue learner activation” action calling `POST /v1/admin/invitations` with `{"role":"learner","learner_id":42,"email":"asha@example.test"}` and a new idempotency key. The raw token is returned once. Use the approved secure handoff/delivery path; do not persist it to local/session storage, logs, analytics or a long-lived URL. Automatic email delivery is not implemented.
-6. Build the activation page for `POST /v1/auth/activate` with `{token, password}`. The learner chooses a 12+ character password (maximum 72 UTF-8 bytes), then signs in. Explain expired/used invitation states and let Staff reissue through a new invitation key.
+6. Activation for any invited role sends `{email, token, password}` to `POST /v1/auth/activate`. The invitee enters the invited email and chooses a 12+ character password (maximum 72 UTF-8 bytes). The server checks the email before consuming the token.
 
 ## Role-specific screen behavior
 
@@ -53,3 +53,5 @@ TypeScript project checks and the production Vite build pass. Vite reports that 
 ### Owner-issued Staff activation correction
 
 The Owner Staff invitation form supplies the `staff` role explicitly in its submit handler rather than deriving it from a hidden field. Activation and login success copy refer to an account generically instead of calling every invitee a learner. A backend regression test verifies that an Owner-issued Staff invite activates, can log in, and returns `/auth/me` with `role: "staff"` and no learner or instructor profile IDs.
+
+Owner instructor invitations now require gender, shift, hourly rate and vehicle qualifications. Those details and the pending instructor User are saved together with the one-time activation grant. The invited email is entered again on the activation page and verified against the invitation. After setting a password, the instructor profile already exists, so the new instructor can sign in and access `/auth/me` without waiting for a separate Owner profile-registration action.

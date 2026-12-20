@@ -1,5 +1,5 @@
 import { AccountMenu } from '@/shared/auth/account-menu'
-import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, Sparkles, UserRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, Sparkles, UserRound, X } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
 import { useEffect, useId, useRef, useState } from "react"
@@ -142,6 +142,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
   })
   const eid = picked || (learner && options.data?.length === 1 ? String(options.data[0].id) : "")
   const [moving,setMoving] = useState<Lesson|null>(null)
+  const [cancelLesson,setCancelLesson] = useState<Lesson|null>(null)
   const [selected,setSelected] = useState("")
   const [key,setKey] = useState(bookingKey)
   const lessons = useQuery({queryKey:[instructor?"my-day":"lessons",learner?"mine":day],
@@ -160,10 +161,18 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
     mutationFn:({path,body,method="POST"}:{path:string;body?:unknown;method?:string})=>
       api(path,{method,body:JSON.stringify(body),headers:path==="/lessons"?{"Idempotency-Key":key}:{}}),
     onSuccess:async()=>{
-      setMoving(null);setSelected("");setKey(bookingKey())
+      setMoving(null);setCancelLesson(null);setSelected("");setKey(bookingKey())
       await Promise.all(["lessons","availability","balance","learner","my-day","progress"].map(k=>cache.invalidateQueries({queryKey:[k]})))
     }
   })
+  const cancelConfirmRef = useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    if(!cancelLesson)return
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!action.isPending)setCancelLesson(null)}
+    document.addEventListener("keydown",closeOnEscape)
+    cancelConfirmRef.current?.focus()
+    return()=>document.removeEventListener("keydown",closeOnEscape)
+  },[cancelLesson,action.isPending])
   const next = lessons.data?.slice().sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)).find(l=>l.status==="scheduled" && Date.parse(l.starts_at)>Date.now())
   const personal = learner || instructor
   const [filter, setFilter] = useState<"all"|"scheduled"|"history">(learner ? "scheduled" : "all")
@@ -199,25 +208,26 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
     {[options.error,lessons.error,slots.error,balance.error,skills.error,action.error].filter(Boolean).map((e,i)=><p key={i} role="alert">{e?.message}</p>)}
     {action.isSuccess && <p role="status">Changes saved</p>}
     {!instructor && <section className={"booking-panel" + (learner ? " learner-panel learner-booking-panel" : "")} id={learner ? "book-lesson" : undefined}>
-      {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date, then pick from times, instructors, and vehicles available for your course.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
+      {learner ? <div className="learner-panel-heading"><div><span className="learner-kicker">FIND YOUR NEXT SLOT</span><h2>{moving?"Move lesson #"+moving.id:"Make it a lesson day."}</h2><p className="learner-muted">Choose a date and preferred time. We’ll match an available instructor and training vehicle for you.</p></div><span className="learner-heading-icon"><CalendarDays /></span></div> : <h2><CalendarDays size={21}/>{moving?"Move lesson #"+moving.id:"Book a lesson"}</h2>}
       <div className="actions">
       <LearnerDatePicker value={day} disabled={previewLearner} onChange={value=>{setDay(value);setSelected("")}} />
-      <label>{learner?"Course":"Learner and course"}
+      {(!learner||options.data?.length!==1)&&<label>{learner?"Active enrollment":"Learner and course"}
         <select disabled={previewLearner || !!moving || !options.data?.length} value={eid} onChange={e=>{
           setEid(e.target.value); setSelected(""); setKey(bookingKey())
         }}>
-          <option value="">{options.isPending?"Loading courses…":options.data?.length?"Select enrollment":"No active enrollments"}</option>
+          <option value="">{options.isPending?"Loading enrollments…":options.data?.length?"Select an active enrollment":"No active enrollments"}</option>
           {options.data?.map(o=><option key={o.id} value={o.id}>
-            {learner?"":o.learner+" · "}{o.course} #{o.id}
+            {learner?o.course+" · ":o.learner+" · "+o.course+" · "}Enrollment #{o.id}
           </option>)}
         </select>
-      </label>
+      </label>}
       {moving && <button onClick={()=>setMoving(null)}>Stop moving</button>}</div>
       {eid && !previewLearner && <form className={chosen ? "learner-slot-selected" : "learner-slot-pending"} onChange={()=>setKey(bookingKey())} onSubmit={e=>{
         e.preventDefault()
         if (!chosen) return
         const data = new FormData(e.currentTarget)
-        const body = {starts_at:selected,instructor_id:Number(data.get("teacher")),vehicle_id:Number(data.get("car"))}
+        const body: {starts_at:string;instructor_id?:number;vehicle_id?:number} = {starts_at:selected}
+        if(!learner){body.instructor_id=Number(data.get("teacher"));body.vehicle_id=Number(data.get("car"))}
         if (moving) action.mutate({path:"/lessons/"+moving.id+"/reschedule",body:{...body,version:moving.version},method:"PATCH"})
         else if (balance.data && (balance.data.remaining || confirm("This lesson may incur an extra charge. Continue?")))
           action.mutate({path:"/lessons",body:{...body,enrollment_id:Number(eid)}})
@@ -228,8 +238,8 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
         </select></label>
         {!slots.isFetching && slots.data?.length===0 && <p className="learner-slot-empty">No open lesson times for this date. Choose another day to check availability.</p>}
         {chosen && <>
-          <label>Instructor<select name="teacher">{chosen.instructor_ids.map(i=><option key={i} value={i}>Instructor {i}</option>)}</select></label>
-          <label>Vehicle<select name="car">{chosen.vehicle_ids.map(i=><option key={i} value={i}>Vehicle {i}</option>)}</select></label>
+          {!learner&&<><label>Instructor<select name="teacher">{chosen.instructor_ids.map(i=><option key={i} value={i}>Instructor {i}</option>)}</select></label>
+          <label>Vehicle<select name="car">{chosen.vehicle_ids.map(i=><option key={i} value={i}>Vehicle {i}</option>)}</select></label></>}
           <button disabled={action.isPending||!balance.data}>{moving?"Confirm move":"Book lesson"}</button></>}
       </form>}
     </section>}
@@ -269,11 +279,12 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
             <button type="button" disabled={action.isPending} onClick={()=>{if(confirm("Mark learner absent?"))action.mutate({path:path+"/no-show"})}}>No-show</button>
           </form>:left>0 && <div className="actions">
             {l.enrollment_id != null && <button disabled={action.isPending||left<10800000} onClick={()=>{setMoving(l);setEid(String(l.enrollment_id));setSelected("");window.scrollTo(0,0)}}>Move</button>}
-            <button disabled={action.isPending} onClick={()=>{const prompt=l.lesson_type==="trial"?"Cancel this trial? The enquiry will return to Contacted so staff can follow up or book another trial.":Date.parse(l.starts_at)-Date.now()<10800000?"This cancellation counts as a used lesson. Continue?":"Cancel this lesson?";if(confirm(prompt))action.mutate({path:path+"/cancel",body:{}})}}>{l.lesson_type==="trial"?"Cancel trial":"Cancel"}</button>
+            <button disabled={action.isPending} onClick={()=>setCancelLesson(l)}>Cancel</button>
           </div>)}
       </article>
     })}
     </div>
+    {cancelLesson&&<div className="dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!action.isPending)setCancelLesson(null)}}><section className="form-dialog lesson-cancel-dialog" role="alertdialog" aria-modal="true" aria-labelledby="cancel-lesson-title" aria-describedby="cancel-lesson-description"><header className="dialog-header"><div><span className="eyebrow">SCHEDULE UPDATE</span><h2 id="cancel-lesson-title">Cancel this lesson?</h2><p>{time(cancelLesson.starts_at)}</p></div><button className="icon-button" aria-label="Close dialog" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}><X/></button></header><div className="dialog-body"><p id="cancel-lesson-description">{cancelLesson.lesson_type==="trial"?"Cancel this trial? The enquiry will return to Contacted so staff can follow up or book another trial.":Date.parse(cancelLesson.starts_at)-Date.now()<10800000?"This lesson starts within three hours. Cancelling now will count it as a used lesson.":"The lesson will be removed from the schedule and its booking credit will be returned according to the cancellation policy."}</p>{Date.parse(cancelLesson.starts_at)-Date.now()<10800000&&<p className="cancel-policy-note"><Clock3 size={16}/> Less than three hours’ notice</p>}</div><footer className="dialog-footer"><button className="secondary-button" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}>Keep lesson</button><button ref={cancelConfirmRef} className="primary-button cancel-confirm-button" type="button" disabled={action.isPending} onClick={()=>action.mutate({path:"/lessons/"+cancelLesson.id+"/cancel",body:{}})}>{action.isPending?"Cancelling…":"Confirm cancellation"}</button></footer></section></div>}
     {learner && currentUser?.learner_id && <ProgressTab learnerId={currentUser.learner_id} preview={previewLearner}/>}
   </div>
 }

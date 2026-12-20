@@ -104,3 +104,27 @@ Frontend files listed in `FRONTEND_HANDOFF.md`; this log and that handoff were u
 - Verification: complete backend suite after adding this regression **127 passed, 1 warning**; the focused `test_owner_auth.py` suite **7 passed, 1 warning**; frontend TypeScript check and Vite production build passed (Road Rush chunk size advisory). The local health endpoint returned 200 earlier in this turn. Browser sign-in was not available in this session and shared Supabase was not modified.
 - Files: Owner console, activation/login pages, `backend/tests/test_owner_auth.py`, and this documentation. No stage, commit, or push was performed.
 
+# 2026-12-19 — End-to-end instructor invitation and email-confirmed activation
+
+- Owner instructor invitations now include gender, shift, hourly rate, and vehicle qualifications. The invitation handler creates the pending `users` account and its `instructors` profile in the same transaction. This fixes the prior dead end where an activated instructor had no profile and `/auth/me` rejected instructor login.
+- The shared activation form now asks for the email used by the inviter as well as new and confirmation passwords. `POST /auth/activate` requires the email and verifies it against the account before consuming the one-time grant. A mismatched email does not burn the valid link.
+- Added API tests for an Owner-issued instructor invitation through profile registration, activation, login and `/auth/me`; and for email mismatch/retry behavior. Existing Staff/Learner activation tests now pass the email field.
+- Verification: focused Owner auth + training integration **15 passed, 1 warning**; complete backend suite **131 passed, 1 warning**. TypeScript and Vite production build passed (existing Road Rush chunk size advisory). No shared Supabase writes.
+
+# 2026-12-19 — Themed lesson cancellation confirmation
+
+- Replaced the native browser `confirm()` used by lesson cancellation with a FirstGear dark modal that matches the existing dialog and button styles.
+- The modal shows the lesson time and the backend-aligned three-hour late-cancellation rule, supports Escape and backdrop dismissal, and disables dismissal/confirmation while cancellation is in flight. The existing `/lessons/{id}/cancel` API mutation and cache refresh remain the action path.
+- Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory. No backend or database behavior changed.
+
+# 2026-12-19 — Simplify learner lesson booking
+
+- Learners with exactly one active enrollment no longer see a course/enrollment selector. Learners with multiple active enrollments still choose one so the correct course duration and vehicle type govern availability.
+- Learners now choose a date and preferred time only. Their booking request sends the start time and enrollment ID; the scheduling backend rechecks eligibility and automatically assigns an available qualified instructor and matching vehicle. Staff retain their resource selectors and manual assignment behavior.
+- Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory. No backend assignment logic changed.
+
+# 2026-12-19 — Orange styling for Owner business reports
+
+- Updated Owner dashboard/report cards, report panel, filters and course breakdown to use the FirstGear orange accent consistently. Existing live API data and report interactions are unchanged.
+- Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory.
+

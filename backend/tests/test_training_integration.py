@@ -121,7 +121,7 @@ def test_trial_to_invoice(integrated, monkeypatch):
     invite_response = http.post("/v1/admin/invitations", headers=staff_headers,
         json={"role": "learner", "learner_id": learner.id, "email": learner.email})
     assert invite_response.status_code == 200
-    activation = {"token": invite_response.json()["token"],
+    activation = {"email": learner.email, "token": invite_response.json()["token"],
                   "password": "Learner-Activation-Integration-Test!"}
     assert http.post("/v1/auth/activate", json=activation).status_code == 200
     assert http.post("/v1/auth/activate", json=activation).status_code == 404
@@ -316,16 +316,16 @@ def test_staff_to_learner_workflow_uses_real_api_routes(integrated):
     grant.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
     db.commit()
     password = "Fresh-Learner-Password-123!"
-    assert client.post("/v1/auth/activate", json={"token": first_token, "password": password}).status_code == 404
+    assert client.post("/v1/auth/activate", json={"email": prospect.email, "token": first_token, "password": password}).status_code == 404
 
     reissued = client.post("/v1/admin/invitations", headers=role_headers("staff", **{"Idempotency-Key": "staff-learner-inv-2"}),
         json={"role": "learner", "learner_id": prospect.id, "email": prospect.email})
     assert reissued.status_code == 200
     token = reissued.json()["token"]
     assert token != first_token
-    assert client.post("/v1/auth/activate", json={"token": first_token, "password": password}).status_code == 404
-    assert client.post("/v1/auth/activate", json={"token": token, "password": password}).status_code == 200
-    assert client.post("/v1/auth/activate", json={"token": token, "password": password}).status_code == 404
+    assert client.post("/v1/auth/activate", json={"email": prospect.email, "token": first_token, "password": password}).status_code == 404
+    assert client.post("/v1/auth/activate", json={"email": prospect.email, "token": token, "password": password}).status_code == 200
+    assert client.post("/v1/auth/activate", json={"email": prospect.email, "token": token, "password": password}).status_code == 404
 
     login = client.post("/v1/auth/login", json={"email": prospect.email, "password": password})
     assert login.status_code == 200
