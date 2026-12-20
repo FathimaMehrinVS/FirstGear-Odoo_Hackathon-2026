@@ -2,6 +2,7 @@ import { AccountMenu } from '@/shared/auth/account-menu'
 import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, Sparkles, UserRound, X } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
+import { InstructorTabs } from './InstructorTabs'
 import { useEffect, useId, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../../shared/auth/auth-context"
@@ -191,6 +192,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
   ]
   return <div className={"fg-training" + (learner ? " learner-training" : "")}>
     {personal && <div className="training-bar"><FirstGearBrand/>{previewLearner ? <span className="learner-preview-badge">Preview mode · sample data</span> : <AccountMenu/>}</div>}
+    {instructor && <InstructorTabs active="day" />}
     <header className="drive-hero">
       <div className="eyebrow"><Gauge size={16}/> {instructor?"Instructor":learner?"Learner":"Training operations"}</div>
       <h1>{instructor?"My day":learner?"My training":"Lesson schedule"}</h1>
