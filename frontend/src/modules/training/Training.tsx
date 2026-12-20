@@ -103,16 +103,17 @@ function LearnerAccounts({learnerId,api}:{learnerId:number;api:<T,>(path:string,
     return {total:first.total,items:[...first.items,...pages.flatMap(page=>page.items)]}
   }})
   const rows=invoices.data?.items??[]
-  const paid=rows.reduce((sum,invoice)=>sum+Number(invoice.amount_paid),0)
-  const due=rows.reduce((sum,invoice)=>sum+Number(invoice.balance_due),0)
+  const activeInvoices=rows.filter(invoice=>invoice.status!=="void")
+  const paid=activeInvoices.reduce((sum,invoice)=>sum+Number(invoice.amount_paid),0)
+  const due=activeInvoices.reduce((sum,invoice)=>sum+Number(invoice.balance_due),0)
   const money=(value:string|number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(value)||0)
   return <section className="learner-panel learner-accounts-panel" aria-labelledby="learner-accounts-title">
     <div className="learner-panel-heading"><div><span className="learner-kicker">YOUR FEES, IN ONE PLACE</span><h2 id="learner-accounts-title">Accounts &amp; payments.</h2><p className="learner-muted">Review invoices, amounts paid and every payment recorded by your school.</p></div><span className="learner-heading-icon"><ReceiptText/></span></div>
     {invoices.isPending?<p className="learner-muted">Loading fee history…</p>:invoices.isError?<div className="learner-fees-error"><p role="alert">Fee history could not be loaded. Please try again.</p><button type="button" onClick={()=>void invoices.refetch()}>Try again</button></div>:<>
-      <div className="learner-fee-summary"><article><span><CreditCard/> Paid</span><strong>{money(paid)}</strong></article><article><span><ReceiptText/> Balance due</span><strong>{money(due)}</strong></article><article><span>Invoices</span><strong>{invoices.data?.total??rows.length}</strong></article></div>
+      <div className="learner-fee-summary"><article><span><CreditCard/> Paid on valid invoices</span><strong>{money(paid)}</strong></article><article><span><ReceiptText/> Balance due</span><strong>{money(due)}</strong></article><article><span>Invoices</span><strong>{invoices.data?.total??rows.length}</strong></article></div>
       {rows.length===0?<div className="learner-empty learner-fees-empty"><ReceiptText/><p>No invoices have been issued to your account yet.</p></div>:<div className="learner-invoice-list">{rows.map(invoice=><article className="learner-invoice-card" key={invoice.id}>
         <header><div><span className="learner-kicker">INVOICE {invoice.invoice_no}</span><strong>Issued {new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:zone}).format(new Date(`${invoice.issue_date}T12:00:00+05:30`))}</strong></div><span className={`learner-invoice-status ${invoice.status}`}>{invoice.status.replaceAll("_"," ")}</span></header>
-        <div className="learner-invoice-totals"><span>Total<strong>{money(invoice.total_amount)}</strong></span><span>Paid<strong>{money(invoice.amount_paid)}</strong></span><span>Due<strong>{money(invoice.balance_due)}</strong></span></div>
+        <div className="learner-invoice-totals"><span>Total<strong>{money(invoice.total_amount)}</strong></span><span>Paid<strong>{money(invoice.amount_paid)}</strong></span><span>Due<strong>{money(invoice.status==="void"?0:invoice.balance_due)}</strong></span></div>
         {invoice.payments.length>0&&<div className="learner-payment-history"><h3>Payment history</h3>{invoice.payments.slice().sort((a,b)=>Date.parse(b.paid_at)-Date.parse(a.paid_at)).map(payment=><div className="learner-payment-row" key={payment.id}><span className="learner-payment-mark"><CreditCard/></span><div><strong>{money(payment.amount)}</strong><small>{time(payment.paid_at)} · {payment.method.toUpperCase()}{payment.reference_no?` · Ref ${payment.reference_no}`:""}</small></div><span className="learner-payment-confirmed">Recorded</span></div>)}</div>}
         {invoice.payments.length===0&&<p className="learner-no-payments">No payments recorded for this invoice yet.</p>}
       </article>)}</div>}
@@ -162,7 +163,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
       api(path,{method,body:JSON.stringify(body),headers:path==="/lessons"?{"Idempotency-Key":key}:{}}),
     onSuccess:async()=>{
       setMoving(null);setCancelLesson(null);setSelected("");setKey(bookingKey())
-      await Promise.all(["lessons","availability","balance","learner","my-day","progress"].map(k=>cache.invalidateQueries({queryKey:[k]})))
+      await Promise.all(["lessons","availability","balance","learner","my-day","progress","learner-fees"].map(k=>cache.invalidateQueries({queryKey:[k]})))
     }
   })
   const cancelConfirmRef = useRef<HTMLButtonElement>(null)
