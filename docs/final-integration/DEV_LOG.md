@@ -123,3 +123,8 @@ Frontend files listed in `FRONTEND_HANDOFF.md`; this log and that handoff were u
 - Learners now choose a date and preferred time only. Their booking request sends the start time and enrollment ID; the scheduling backend rechecks eligibility and automatically assigns an available qualified instructor and matching vehicle. Staff retain their resource selectors and manual assignment behavior.
 - Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory. No backend assignment logic changed.
 
+# 2026-12-19 — Orange styling for Owner business reports
+
+- Updated Owner dashboard/report cards, report panel, filters and course breakdown to use the FirstGear orange accent consistently. Existing live API data and report interactions are unchanged.
+- Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory.
+

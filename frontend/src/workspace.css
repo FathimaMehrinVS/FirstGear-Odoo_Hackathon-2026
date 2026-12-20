@@ -168,16 +168,21 @@
 .owner-console>.panel,.owner-console>.owner-access-panel { margin:0; }
 .owner-console>.page-header { margin-bottom:0; }
 .owner-report-panel { padding:clamp(18px,2.5vw,28px); }
+.app-shell .owner-stat-grid .stat-card { --accent:#ff994e; border-color:#ff994e30; }
+.app-shell .owner-stat-grid .stat-icon { color:#ffad70; background:#ff994e18; }
+.owner-report-panel { position:relative; overflow:hidden; border-color:#ff994e35; background:radial-gradient(ellipse at 100% 0,#743e1d30,transparent 48%),linear-gradient(145deg,#29262a,#1b1a20 72%); }
+.owner-report-panel>.panel-heading h2 { color:#fff2e7; }
 .owner-report-filters { display:flex; flex-wrap:wrap; gap:12px; max-width:520px; margin:22px 0; }
 .owner-report-filters .form-field { flex:1 1 190px; }
+.owner-report-filters input { accent-color:#ff994e; }
 .owner-report-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.owner-report-metrics article { display:grid; gap:8px; padding:16px; border:1px solid #ffffff16; border-radius:14px; background:#11101575; }
+.owner-report-metrics article { display:grid; gap:8px; padding:16px; border:1px solid #ff994e27; border-radius:14px; background:radial-gradient(ellipse at 100% 0,#ff994e12,transparent 65%),#11101575; }
 .owner-report-metrics span { color:#aaa2a0; font-size:11px; }
-.owner-report-metrics strong { color:#fff3e9; font-size:18px; }
-.owner-subheading { margin:24px 0 10px; color:#fff1e5; font-size:15px; }
+.owner-report-metrics strong { color:#ffc08f; font-size:18px; }
+.owner-subheading { margin:24px 0 10px; color:#ffb378; font-size:15px; }
 .owner-course-breakdown { display:grid; }
-.owner-course-breakdown>div { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 2px; border-top:1px solid #ffffff15; color:#c9c1bd; font-size:12px; }
-.owner-course-breakdown strong { color:#fff1e5; }
+.owner-course-breakdown>div { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 2px; border-top:1px solid #ff994e20; color:#d2c6be; font-size:12px; }
+.owner-course-breakdown strong { color:#ffbd88; }
 .owner-course-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:18px; }
 .owner-resource-card { display:grid; align-content:start; gap:12px; min-width:0; padding:18px; border:1px solid #ffffff17; border-radius:17px; background:linear-gradient(140deg,#201d20,#141318); }
 .owner-resource-heading { display:flex; align-items:start; justify-content:space-between; gap:12px; }
