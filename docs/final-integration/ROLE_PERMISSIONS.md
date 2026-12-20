@@ -29,6 +29,6 @@ Bearer JWT identity is resolved from the database for each request. The backend 
 
 Staff must provide or confirm a syntactically valid email before conversion; name/phone/email are validated and collision-checked against accounts and learner records. A completed linked trial is required. The service locks enquiry and prospect and uses the existing conversion receipt/transaction to prevent duplicate billing. A learner activation invitation is only issued to an active learner with an active enrollment and matching email. The raw one-time token is returned once; password is learner-selected and bcrypt-hashed.
 
-## Remaining verification
+## Verification and current boundaries
 
-Unit/API tests run on SQLite. PostgreSQL row-lock and scheduling exclusion behavior needs isolated PostgreSQL concurrency tests. The nullable enquiry email column has local migration revision `0010_enquiry_email`; it is not yet applied to shared Supabase. M3 must connect enquiry email capture, conversion identity submission, Staff invitation and learner activation UI. See [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md).
+Frontend role guards control navigation; backend dependencies and record-level service checks enforce access. The assistant is read-only and applies the same role scope to retrieved facts. The learner licensing screen reads the existing role-scoped licensing list API; it does not expose Staff licensing mutations. See the [training testing guide](../training/TESTING.md) for the latest test evidence and known limits. Check a target database's migration revision independently before applying a migration.

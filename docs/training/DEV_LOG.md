@@ -1,6 +1,6 @@
 # M2 development journal
 
-All entries below are from 19 December 2026. Paths are relative to backend/app unless specified. See [API examples](API_REFERENCE.md) for requests and [verification](TESTING.md) for test boundaries.
+Entries are chronological; each milestone records the date when it was performed. Paths are relative to backend/app unless specified. See [API examples](API_REFERENCE.md) for requests and [verification](TESTING.md) for test boundaries.
 
 ## Shared foundation
 

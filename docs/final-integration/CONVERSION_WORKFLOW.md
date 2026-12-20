@@ -127,8 +127,8 @@ Password must be at least 12 characters and at most 72 UTF-8 bytes. Success: `{"
 
 Learner invoice reads are scoped to the authenticated learner: `GET /invoices` ignores a supplied other learner ID and `GET /invoices/{id}` returns 404 for someone else's invoice. Enrollment, balance and lesson booking are likewise self-scoped.
 
-## Migration and integration status
+## Verification notes
 
-`Enquiry.email` is nullable. A local Alembic revision `0010_enquiry_email` adds this column and is intentionally **not applied** to shared Supabase. M3 must add email to enquiry create/update and conversion confirmation UI, call Staff invitation after conversion, handle the token through the approved delivery/presentation channel, and provide the learner activation form. No M3-owned production files were changed here.
+The workflow uses the existing nullable enquiry email field and conversion receipt migration chain. The UI collects optional enquiry email, confirms identity during conversion, presents one-time invitation links, and lets the invited learner set a password. Check current database migration state with `alembic current`; do not infer remote schema state from the local migration files.
 
-The regression and API-flow tests pass on SQLite. No shared Supabase records were written. Expiry, replay, identity conflict, rollback and role denials are covered by tests. A PostgreSQL isolated database and parallel conversion race remain outstanding.
+Automated tests cover SQLite API/service cases including expiry, replay, identity conflicts, rollback and role denials. PostgreSQL locking/exclusion behavior and full browser rehearsal remain separate checks; see [training testing](../training/TESTING.md). Invitation delivery by email is not implemented: staff must use the existing secure handoff flow for the one-time link.

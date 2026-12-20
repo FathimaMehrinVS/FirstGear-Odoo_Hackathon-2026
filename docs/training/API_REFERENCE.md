@@ -121,11 +121,12 @@ Use /v1 before every path below. Responses are JSON. Invitations and parent URLs
 | GET /reports/operations | Staff and owner | Counts of enquiries, active enrollments and attention flags |
 | GET /reports/summary?from=2026-12-01&to=2026-12-31 | Owner | Inclusive school dates. Payment collections by course, current total dues, completed teaching hours, estimated compensation at current rates, vehicle costs, conversion and test pass percentages. Null percentage means no sample |
 | GET /learners/me/dashboard | Learner | Lessons, progress and active enrollment balances |
-| POST /licences/enrollments/{eid} | Staff or owner | Creates or returns an included licence application. CRM also creates it on applicable conversion |
-| GET /licences | Staff, owner or learner self | Stages, eligibility, expiry and warning in last 14 days |
-| PATCH /licences/{aid}/issue | Staff or owner with number and issued_on date | Records issue once. Eligibility starts on day 30, expiry after six calendar months |
-| POST /licences/{aid}/attempts | Staff or owner with starts_at including UTC offset and Idempotency-Key | Returns attempt_id, vehicle_id, lesson_id and result. Uses school hours, course duration and training-history preference |
-| PATCH /licences/{aid}/attempts/{tid} | Staff or owner with {"result":"passed"} or failed after test starts | Records result once. Failure permits another attempt inside validity |
+| POST /licences/enrollments/{eid} | Staff | Creates or returns an included licence application. CRM also creates it on applicable conversion |
+| GET /licences | Staff/Owner school-wide; Learner self-scoped | Stages, eligibility, expiry, attempt history and warning in last 14 days |
+| PATCH /licences/{aid}/stage | Staff | Moves document collection/application through allowed next stage |
+| PATCH /licences/{aid}/issue | Staff with number and issued_on date | Records issue once. Eligibility starts on day 30, expiry after six calendar months |
+| POST /licences/{aid}/attempts | Staff with starts_at including UTC offset and Idempotency-Key | Returns attempt_id, vehicle_id, lesson_id and result. Uses school hours, course duration and training-history preference |
+| PATCH /licences/{aid}/attempts/{tid} | Staff with {"result":"passed"} or failed after test starts | Records result once. Failure permits another attempt inside validity |
 
 Login and activation share a 20-request per minute per client process limit (429) and 8192-byte body limit (413). Manual POST /invoices now requires a matching active enrollment and a single correct course fee. Refresher and extra charges are server-generated. Early cancellation of an already paid charge returns 409 if a refund would be required. No automatic refund is issued.
 ## Access policy and credit quote

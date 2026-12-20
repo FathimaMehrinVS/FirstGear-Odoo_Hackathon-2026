@@ -7,12 +7,20 @@ Road Rush now offers **City run** (speed and STOP checkpoints) and **Parking pra
 Apply the checked-in migrations from the backend directory, with the project's virtual environment active:
 
 ```bash
-cd /home/athira-v/CODERELLA/FIRST_GEAR/backend
-source .venv/bin/activate
+cd backend
+python -m alembic current
 python -m alembic upgrade head
 ```
 
-Migration `0010_parking_attempts`, following `0009_merge_heads`, adds `parking_attempts`. Restart the backend after updating its code. The migration was not applied as part of this change.
+On Windows PowerShell from the repository root:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+Migration `0010_parking_attempts` adds `parking_attempts`; `0011_merge_enquiry_and_parking` joins it with the enquiry email migration. Confirm that `DATABASE_URL` targets the intended database before upgrading; never apply a migration to a shared database without reviewing its current revision and getting the required approval. Restart the backend after code changes.
 
 Open `/m/road-rush`, choose **Parking practice**, read the instructions, then select **Start parking**. In development, `/m/road-rush?preview=1` supports practice without login or database writes.
 

@@ -96,6 +96,6 @@ Learners may read their own enrollment and balance, and their own invoices throu
 
 Owner retains legitimate read-only oversight and separate administrative fleet/configuration operations. Routine staff tasks do not gain Owner mutation authority. Error codes follow the application envelope: 401 missing/invalid login, 403 role denied, 404 missing or hidden record, 409 transition/idempotency/identity conflict, 422 validation or missing contact, 503 unavailable dependency/database.
 
-## Migration and frontend dependency
+## Schema and frontend notes
 
-The new nullable `enquiries.email` database field is represented by local Alembic revision `0010_enquiry_email`, dependent on `0009_merge_heads`. It is not applied to Supabase. M3 must collect/edit enquiry email, send the conversion identity, then offer the invitation flow and activation screen. Cross-member integration and schema ownership instructions are in [INTEGRATION_AND_TESTING.md](INTEGRATION_AND_TESTING.md).
+The nullable `enquiries.email` field is represented by Alembic revision `0010_enquiry_email`, with `0011_merge_enquiry_and_parking` joining that revision and the parking-attempt migration. Confirm the current target database with `alembic current` before applying any migration; this document does not assert a particular remote database revision. The frontend supports enquiry email, confirmed conversion identity, invitation handoff and learner activation. See the [conversion workflow](CONVERSION_WORKFLOW.md) and [training API reference](../training/API_REFERENCE.md) for the implemented flow.

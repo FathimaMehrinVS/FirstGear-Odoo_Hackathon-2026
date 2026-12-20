@@ -1,6 +1,6 @@
-# First Gear deployment: Vercel and Render
+# FirstGear deployment and environment configuration
 
-Deployment target: Vercel for the React/Vite frontend and Render for the FastAPI backend. The app has not been deployed from this configuration yet.
+The project has a live Vercel frontend. Configure the FastAPI service and database for the target environment using its deployment provider settings; do not assume that local environment values or the live frontend URL identify the backend database. Before a release, verify the configured API URL and database migration revision directly.
 
 ## Vercel frontend
 
@@ -11,7 +11,7 @@ Deployment target: Vercel for the React/Vite frontend and Render for the FastAPI
 
 ## Render API
 
-Create a Python web service from the same repository and set its root directory to `backend`.
+For a Render-hosted API, create a Python web service from the same repository and set its root directory to `backend`. If another provider hosts the API, use its equivalent build, start, health and secret settings.
 
 - Build command: `pip install -r requirements.txt`
 - Start command: `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log`
