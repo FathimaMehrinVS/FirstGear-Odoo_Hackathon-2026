@@ -5,6 +5,7 @@ import axios from 'axios';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
 import { home, useAuth } from './auth-context';
 import { FirstGearBrand } from '@/shared/components/firstgear-brand';
+import { PasswordInput } from '@/shared/components/password-input';
 import './login-depth.css';
 
 export function LoginPage() {
@@ -48,7 +49,7 @@ export function LoginPage() {
           } finally { submitting.current = false; setBusy(false); }
         }}>
           <label className="form-field">Email address<input className="form-control" name="email" type="email" placeholder="you@firstgear.school" autoComplete="username" required /></label>
-          <label className="form-field">Password<input className="form-control" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required /></label>
+          <div className="form-field"><label htmlFor="login-password">Password</label><PasswordInput id="login-password" className="form-control" name="password" placeholder="Enter your password" autoComplete="current-password" required /></div>
           {error && <p className="login-error" role="alert">{error}</p>}
           <button className="primary-button login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight /></button>
         </form>

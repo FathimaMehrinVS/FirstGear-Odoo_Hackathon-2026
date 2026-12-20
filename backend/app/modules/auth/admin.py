@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from sqlalchemy import select
 
 from app.core.db import get_db
@@ -10,6 +10,7 @@ from app.core.deps import require_roles
 from app.core.errors import require
 from app.core.security import hash_password
 from app.modules.crm.models import Course
+from app.modules.crm.schemas import CourseOut
 from app.modules.enrollment.models import Enrollment
 from app.modules.learners.models import Learner
 from .grants import issue, provision, resolve, revoke
@@ -42,6 +43,42 @@ class Pricing(BaseModel):
     price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     lesson_minutes: int = Field(gt=0, le=420, multiple_of=15)
     lesson_count: int | None = Field(default=None, gt=0)
+
+
+class CourseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=2, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    name: str = Field(min_length=2, max_length=80)
+    vehicle_type: Literal["car", "scooter"]
+    price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+    is_per_lesson: bool = False
+    lesson_count: int | None = Field(default=None, gt=0)
+    lesson_minutes: int = Field(default=60, gt=0, le=420, multiple_of=15)
+    simulator_sessions: int = Field(default=0, ge=0)
+    includes_licence: bool = False
+    includes_pickup: bool = False
+    extra_lesson_price: Decimal = Field(default=Decimal("450.00"), ge=0, max_digits=10, decimal_places=2)
+    gst_rate: Decimal = Field(default=Decimal("18.00"), ge=0, max_digits=5, decimal_places=2)
+    min_age: int = Field(default=18, ge=1, le=100)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_package(self):
+        if self.is_per_lesson:
+            if self.lesson_count is not None or self.lesson_minutes != 60:
+                raise ValueError("Per-lesson courses use 60-minute lessons and no fixed lesson count.")
+        elif self.lesson_count is None:
+            raise ValueError("A course package must include a lesson count.")
+        return self
 
 
 @admin.post("/admin/invitations")
@@ -135,3 +172,23 @@ def update_course(cid: int, body: Pricing, actor=owner, db=Depends(get_db)):
         setattr(course, field, value)
     db.commit()
     return {"id": cid, **body.model_dump()}
+
+
+@admin.post("/admin/courses", response_model=CourseOut, status_code=201)
+def create_course(body: CourseCreate, actor=owner, db=Depends(get_db)):
+    require(db.scalar(select(Course.id).where(Course.code == body.code)) is None,
+            "COURSE_CODE_EXISTS", "A course already uses this code", 409)
+    course = Course(**body.model_dump())
+    db.add(course)
+    db.commit()
+    db.refresh(course)
+    return course
+
+
+@admin.delete("/admin/courses/{cid}")
+def deactivate_course(cid: int, actor=owner, db=Depends(get_db)):
+    course = db.scalar(select(Course).where(Course.id == cid).with_for_update())
+    require(course, "NOT_FOUND", "Course not found", 404)
+    course.is_active = False
+    db.commit()
+    return {"id": cid, "is_active": False}

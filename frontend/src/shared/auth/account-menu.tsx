@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronDown, KeyRound, LogOut, UserRound, X } from 'lucide-react';
 import { useAuth } from './auth-context';
 import { apiClient } from '../api/api-client';
+import { PasswordInput } from '../components/password-input';
 
 type View = 'profile' | 'password' | 'inbox' | 'issue' | 'reset';
 const titles = { profile: 'Account settings', password: 'Change password', inbox: 'Notifications',
@@ -122,11 +123,11 @@ function AccountDialog({view, close}: {view: View; close: () => void}) {
         <label>Account email<input required name="email" type="email"/></label>
       </>}
       {view === 'reset' && <label>Ask your school owner for a one-time code.<input name="token" autoComplete="one-time-code" required placeholder="Recovery code"/></label>}
-      {(view === 'password' || view === 'issue') && <label>Your current password<input required type="password" autoComplete="current-password" name="current"/></label>}
+      {(view === 'password' || view === 'issue') && <div className="password-field"><label htmlFor="account-current-password">Your current password</label><PasswordInput id="account-current-password" required autoComplete="current-password" name="current"/></div>}
       {(view === 'reset' || view === 'password') && <>
         <p>Use at least 12 characters and at most 72 bytes. All sessions will be signed out.</p>
-        <label>New password<input type="password" minLength={12} required autoComplete="new-password" name="password"/></label>
-        <label>Confirm password<input type="password" required autoComplete="new-password" name="confirm"/></label>
+        <div className="password-field"><label htmlFor="account-new-password">New password</label><PasswordInput id="account-new-password" minLength={12} required autoComplete="new-password" name="password"/></div>
+        <div className="password-field"><label htmlFor="account-confirm-password">Confirm password</label><PasswordInput id="account-confirm-password" required autoComplete="new-password" name="confirm"/></div>
       </>}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
