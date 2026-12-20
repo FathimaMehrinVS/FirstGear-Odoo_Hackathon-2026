@@ -186,9 +186,9 @@ def test_absence(db):
     row = s.book_lesson(db, actor, slot(), "first")
     s.book_lesson(db, actor, slot(45), "next")
     end = start + timedelta(minutes=45)
-    assert s.add_absence(db, 1, start, end)["reassigned"] == [row.id]
+    assert s.add_absence(db, actor, 1, start, end)["reassigned"] == [row.id]
     assert row.instructor_id == 2
-    assert s.add_absence(db, 2, start, end)["needs_attention"] == [row.id]
+    assert s.add_absence(db, actor, 2, start, end)["needs_attention"] == [row.id]
     assert row.needs_attention
     assert not any(item["starts_at"] == start for item in s.get_availability(db, actor, 2, start.date()))
 def test_assistant_isolation(db):
@@ -229,7 +229,7 @@ def test_rejected_booking_does_not_write(db, condition, code):
     elif condition == "inactive":
         teacher.is_active = False
     elif condition == "absent":
-        s.add_absence(db, 1, start, start + timedelta(hours=1))
+        s.add_absence(db, actor, 1, start, start + timedelta(hours=1))
     elif condition == "past":
         request.starts_at = start.replace(year=2020)
     else:
@@ -300,7 +300,7 @@ def test_reassignment_preserves_feedback_and_completed_hours(db):
     with pytest.raises(AppError) as exc:
         s.finish(db, teacher, first.id, feedback, end)
     assert exc.value.status == 409
-    assert s.add_absence(db, 1, start, end)["reassigned"] == [second.id]
+    assert s.add_absence(db, actor, 1, start, end)["reassigned"] == [second.id]
     db.flush()
     assert (first.instructor_id, second.instructor_id) == (1, 2)
     assert s.get_progress(db, actor, 1)[0]["remarks"] == "Good control"

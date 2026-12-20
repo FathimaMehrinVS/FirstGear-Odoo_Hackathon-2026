@@ -24,7 +24,7 @@ def get_learner(learner_id: int, db: Session = Depends(get_db), actor=Depends(re
 
 
 @router.patch("/learners/{learner_id}", response_model=LearnerOut)
-def patch_learner(learner_id: int, body: LearnerUpdate, db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
+def patch_learner(learner_id: int, body: LearnerUpdate, db: Session = Depends(get_db), _actor=Depends(require_roles("staff"))):
     return service.update_learner(db, learner_id, body.model_dump(exclude_unset=True))
 
 

@@ -1,6 +1,8 @@
 # Integration sequence and rehearsal
 
-Planning only. Read [audit](AUDIT.md), approve [contracts and handover](SHARED_CONTRACTS.md), then use [M1](MEMBER_1_STAFF_INSTRUCTOR.md), [M2](MEMBER_2_LEARNER_OWNER.md) and [M3](MEMBER_3_FRONTEND.md).
+> **Current state (2026-12-19):** The backend supports optional enquiry email and confirmed identity on conversion, then Staff invitation and learner activation. The nullable email migration `0010_enquiry_email` is local and unapplied. Backend suite: 126 passed, one deprecation warning; frontend TypeScript passed. PostgreSQL concurrency tests, shared migration application and M3 conversion/invitation/activation UI remain pending. Current API examples and results are in [API_CONTRACTS.md](API_CONTRACTS.md), [CONVERSION_WORKFLOW.md](CONVERSION_WORKFLOW.md), [ROLE_PERMISSIONS.md](ROLE_PERMISSIONS.md) and [TEST_RESULTS.md](TEST_RESULTS.md). The rehearsal matrix below is future acceptance guidance, not a claim that browser flows passed.
+
+The schedule and effort estimates below are the original joint rehearsal plan. Current implementation findings and test results are in [TEST_RESULTS](TEST_RESULTS.md), role rules in [ROLE_PERMISSIONS](ROLE_PERMISSIONS.md), and the implemented conversion contract in [CONVERSION_WORKFLOW](CONVERSION_WORKFLOW.md). The browser matrix is still prospective; do not present its unrun browser steps as passing.
 
 ## Execution budget
 
@@ -11,7 +13,7 @@ Estimates are engineer-hours, excluding shared rehearsal. M1 13, M2 25.75, M3 17
 3. **First checkpoint.** M2 merges approved identity, schema, credits and billing contracts into a team integration branch first. M1 connects conversion and automatic assignment next. M3 consumes working APIs in small screen groups. Owner account administration can wait if isolated staff/instructor credentials are provisioned. Keep unsafe reset disabled operationally. Reserve two hours for joint QA. If the full availability editor slips, present shift-based scheduling accurately.
 4. **Second checkpoint.** Connect assessment/progress, absence and vehicle recovery, then reports. Defer licensing UI, full analytics, notification delivery, parent expansion, games polish and generative assistance if necessary. Do not claim these are complete. Merge to shared main only after review and a fresh test run. No push or release authorized here.
 
-Critical path is activation → conversion → enrollment and invoice → authenticated booking → assessment → consistent balance and progress. In parallel M1 must expose a stable allocation result before M3 can remove mandatory selectors.
+Critical path is activation → conversion → enrollment and invoice → authenticated booking → assessment → consistent balance and progress. The backend services and contracts exist; M3 still needs to connect the UI, and PostgreSQL concurrency coverage remains a release check.
 
 ## Test setup
 
@@ -27,12 +29,12 @@ These are intended tests, not passing results. Use /v1 unless noted. C reference
 |---|---|---|---|
 | 1 | Owner signs in and configures course, staff, instructor and car | C0 invitations, course PATCH, POST /instructors and /vehicles create linked unique rows | Staff sees eligible resources. Staff cannot change prices or grant roles |
 | 2 | Instructor opens My Day and defines weekly hours, break and date exception | C1 PUT own windows, GET /availability excludes break | Staff grid updates. Reject editing another instructor or overlapping windows |
-| 3 | Staff opens /enquiries, adds adult prospect with pickup, marks contacted | POST /enquiries then PATCH saves one enquiry and contact state | Show Book trial. Reject invalid date and arbitrary completion |
+| 3 | Staff opens /enquiries, adds prospect details and email, marks contacted | Backend supports optional email and Staff update; apply migration `0010_enquiry_email` to the target database first; UI wiring remains pending | Keep email optional at enquiry creation and require confirmation before conversion |
 | 4 | Staff selects trial time on contacted enquiry | C1/C2 POST /enquiries/{id}/trial creates prospect and one assigned trial, no enrollment | Staff sees assignment and instructor sees lesson. Busy slot returns 409 |
 | 5 | Assigned instructor opens today's started trial and rates it | C2 POST /lessons/{id}/complete saves completed lesson and ratings | Reject wrong instructor, future start and incompatible skill |
 | 6 | Staff returns to enquiries, refreshes | GET /enquiries reflects trial_done from same transaction | Convert appears only after completion. No-show permits retry without credits |
-| 7 | Staff converts completed trial and learner opens invitation | C3 POST /convert and /auth/activate link one user and consume token | Learner signs in. Reject token reuse or expired invitation |
-| 8 | Staff checks learner detail and invoice from same conversion | GET enrollment and invoice reflect same learner, 20 credits and INR 8850 for seeded car price | Owner totals reconcile. Conversion retry returns original IDs. Invoice failure rolls back step 7 provisioning |
+| 7 | Staff converts completed trial using confirmed identity | C3 `POST /enquiries/{id}/convert` accepts name, phone and email and passes identity into enrollment transaction; API tested | Reject missing/invalid email and identity collisions; no-show permits retry without credits |
+| 8 | Staff issues invitation; Learner activates | Staff `POST /admin/invitations`, public `POST /auth/activate` consumes token | Expiry/reissue/replay and login are API-tested. M3 screens and email delivery are not implemented |
 | 9 | Activated learner signs in on /login | POST /auth/login and GET /auth/me resolve profile, no new enrollment | /m/home shows own options. Staff URL denied. Disabled token rejected |
 | 10 | Learner selects future date and time only | C1/C4 GET /availability and POST /lessons create one assigned booking, 20 → 19 | Show instructor and vehicle. Duplicate click cannot double charge |
 | 11 | Staff checks /schedule, instructor opens /m/today on lesson date, learner reloads | GET /lessons and /instructors/me/today show same lesson ID and instant | No writes. Other instructor cannot see it |

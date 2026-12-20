@@ -11,16 +11,17 @@ from app.core.deps import require_roles
 from . import service
 
 router = APIRouter(tags=["Training"])
-booker = Depends(require_roles("owner", "staff", "learner"))
+booking_reader = Depends(require_roles("owner", "staff", "learner"))
+booker = Depends(require_roles("staff", "learner"))
 
 
 @router.get("/scheduling/enrollments")
-def booking_options(actor=booker, db=Depends(get_db)):
+def booking_options(actor=booking_reader, db=Depends(get_db)):
     return service.booking_options(db, actor)
 
 
 @router.get("/availability")
-def availability(enrollment_id: int, date: date, actor=booker, db=Depends(get_db)):
+def availability(enrollment_id: int, date: date, actor=booking_reader, db=Depends(get_db)):
     return service.get_availability(db, actor, enrollment_id, date)
 
 
@@ -59,7 +60,7 @@ def listing(date: date | None = None, instructor_id: int | None = None, vehicle_
 
 
 @router.get("/enrollments/{eid}/lesson-balance")
-def countdown(eid: int, actor=booker, db=Depends(get_db)):
+def countdown(eid: int, actor=booking_reader, db=Depends(get_db)):
     return service.balance(db, service.enrollment(db, actor, eid))
 
 
@@ -121,8 +122,8 @@ class Absence(BaseModel):
 
 
 @router.post("/instructors/{instructor_id}/absences")
-def absent(instructor_id: int, body: Absence, actor=Depends(require_roles("owner", "staff")),
+def absent(instructor_id: int, body: Absence, actor=Depends(require_roles("staff")),
            db=Depends(get_db)):
-    result = service.add_absence(db, instructor_id, **body.model_dump())
+    result = service.add_absence(db, actor, instructor_id, **body.model_dump())
     db.commit()
     return result

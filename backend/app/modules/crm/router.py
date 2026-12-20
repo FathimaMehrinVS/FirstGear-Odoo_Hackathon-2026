@@ -25,22 +25,22 @@ def get_enquiries(status_filter: str | None = Query(default=None, alias="status"
 
 
 @router.post("/enquiries", response_model=EnquiryOut, status_code=status.HTTP_201_CREATED)
-def post_enquiry(body: EnquiryCreate, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff"))):
+def post_enquiry(body: EnquiryCreate, db: Session = Depends(get_db), actor=Depends(require_roles("staff"))):
     return service.create_enquiry(db, body, actor)
 
 
 @router.patch("/enquiries/{enquiry_id}", response_model=EnquiryOut)
-def patch_enquiry(enquiry_id: int, body: EnquiryUpdate, db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
-    return service.update_enquiry(db, enquiry_id, body.model_dump(exclude_unset=True))
+def patch_enquiry(enquiry_id: int, body: EnquiryUpdate, db: Session = Depends(get_db), actor=Depends(require_roles("staff"))):
+    return service.update_enquiry(db, enquiry_id, body.model_dump(exclude_unset=True), actor)
 
 
 @router.post("/enquiries/{enquiry_id}/trial", response_model=TrialOut, status_code=status.HTTP_201_CREATED)
 def post_trial(enquiry_id: int, body: TrialRequest,
                idempotency_key: str = Header(alias="Idempotency-Key", min_length=8, max_length=64),
-               db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff"))):
+               db: Session = Depends(get_db), actor=Depends(require_roles("staff"))):
     return service.book_trial(db, enquiry_id, body, actor, idempotency_key)
 
 
 @router.post("/enquiries/{enquiry_id}/convert", response_model=ConvertOut, status_code=status.HTTP_201_CREATED)
-def post_convert(enquiry_id: int, body: ConvertRequest, db: Session = Depends(get_db), actor=Depends(require_roles("owner", "staff"))):
+def post_convert(enquiry_id: int, body: ConvertRequest, db: Session = Depends(get_db), actor=Depends(require_roles("staff"))):
     return service.convert_enquiry(db, enquiry_id, body, actor)

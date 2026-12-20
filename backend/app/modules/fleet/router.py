@@ -89,7 +89,7 @@ class VehicleView(Details):
 
 
 @router.post("", status_code=201, response_model=VehicleView)
-def register(body: VehicleInput, actor=staff, db=Depends(get_db)):
+def register(body: VehicleInput, actor=owner, db=Depends(get_db)):
     vehicle = Vehicle(**body.model_dump())
     db.add(vehicle)
     db.commit()
@@ -123,7 +123,7 @@ def detail(vehicle_id: int, actor=staff, db=Depends(get_db)):
 
 
 @router.patch("/{vehicle_id}", response_model=VehicleView)
-def edit(vehicle_id: int, body: VehicleEdit, actor=staff, db=Depends(get_db)):
+def edit(vehicle_id: int, body: VehicleEdit, actor=owner, db=Depends(get_db)):
     vehicle = get_vehicle(db, vehicle_id, lock=True)
     if body.status == "retired" or (body.vehicle_type and body.vehicle_type != vehicle.vehicle_type):
         check_unassigned(db, vehicle_id)
@@ -136,7 +136,7 @@ def edit(vehicle_id: int, body: VehicleEdit, actor=staff, db=Depends(get_db)):
 
 
 @router.patch("/{vehicle_id}/status", response_model=VehicleView)
-def change_status(vehicle_id: int, body: StatusChange, actor=staff, db=Depends(get_db)):
+def change_status(vehicle_id: int, body: StatusChange, actor=owner, db=Depends(get_db)):
     vehicle = get_vehicle(db, vehicle_id, lock=True)
     if body.status == "retired":
         check_unassigned(db, vehicle_id)

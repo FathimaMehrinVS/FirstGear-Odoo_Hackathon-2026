@@ -5,20 +5,31 @@ from sqlalchemy import select
 from app.modules.auth.models import AccessGrant, User
 
 
-def test_learner_activation(client, db, make_enrollment, make_learner, auth_headers):
+def test_learner_activation(client, db, factory, make_enrollment, make_learner, auth_headers):
+    from app.modules.billing.service import create_course_invoice
+    from app.modules.crm.models import Course, Enquiry
+    from app.modules.enrollment.models import ConversionReceipt
     learner = make_learner(email="student@example.test")
-    make_enrollment(learner)
+    enrollment = make_enrollment(learner)
+    invoice = create_course_invoice(db, learner, enrollment, db.get(Course, enrollment.course_id), commit=False)
+    enquiry = factory(Enquiry, full_name=learner.full_name, phone=learner.phone, source="call",
+                      course_id=enrollment.course_id, learner_id=learner.id, status="converted")
+    receipt = factory(ConversionReceipt, enquiry_id=enquiry.id, enrollment_id=enrollment.id,
+                      invoice_id=invoice.id, activation_state="pending", request_key="activation-receipt")
     headers = dict(auth_headers("staff"), **{"Idempotency-Key": "learner-invite"})
     owner = auth_headers("owner")
     db.commit()
     body = dict(role="learner", learner_id=learner.id, email=learner.email)
     url = "/v1/admin/invitations"
+    assert client.post(url, json=body, headers=dict(owner, **{"Idempotency-Key": "owner-learner-invite"})).status_code == 403
     invite = client.post(url, json=body, headers=headers).json()
     assert "token" not in client.post(url, json=body, headers=headers).json()
     assert not db.get(User, invite["user_id"]).is_active
     assert client.post(url, json={**body, "role":"staff"}, headers=headers).status_code == 403
     credentials = dict(password=token_urlsafe(20), token=invite["token"])
     assert client.post("/v1/auth/activate", json=credentials).status_code == 200
+    db.refresh(receipt)
+    assert receipt.activation_state == "active"
     assert client.post("/v1/auth/activate", json=credentials).status_code == 404
     login = client.post("/v1/auth/login", json=dict(email=learner.email, password=credentials["password"]))
     bearer = {"Authorization": "Bearer " + login.json()["access_token"]}
@@ -26,6 +37,68 @@ def test_learner_activation(client, db, make_enrollment, make_learner, auth_head
     assert client.patch(f"/v1/admin/users/{learner.user_id}", headers=owner,
                         json={"is_active":False}).status_code == 200
     assert client.get("/v1/auth/me", headers=bearer).status_code == 401
+
+
+def test_owner_staff_invitation_activates_as_staff(client, db, auth_headers):
+    headers = dict(auth_headers("owner"), **{"Idempotency-Key": "owner-staff-invite-role"})
+    invited = client.post("/v1/admin/invitations", headers=headers,
+                          json={"role": "staff", "email": "new.staff@example.test",
+                                "full_name": "New Staff"})
+    assert invited.status_code == 200
+    payload = invited.json()
+    user = db.get(User, payload["user_id"])
+    assert user.role == "staff"
+    password = token_urlsafe(20)
+    activated = client.post("/v1/auth/activate",
+                            json={"token": payload["token"], "password": password})
+    assert activated.status_code == 200
+    login = client.post("/v1/auth/login",
+                        json={"email": "new.staff@example.test", "password": password})
+    assert login.status_code == 200
+    profile = client.get("/v1/auth/me", headers={
+        "Authorization": "Bearer " + login.json()["access_token"]}).json()
+    assert profile["role"] == "staff"
+    assert profile["learner_id"] is None
+    assert profile["instructor_id"] is None
+
+
+def test_owner_and_staff_operational_boundaries(client, db, factory, make_learner,
+                                                 make_enrollment, make_vehicle, auth_headers):
+    from app.modules.crm.models import Course
+    learner = make_learner(email="operations@example.test")
+    enrollment = make_enrollment(learner)
+    vehicle = make_vehicle()
+    course = db.get(Course, enrollment.course_id)
+    db.commit()
+    owner, staff = auth_headers("owner"), auth_headers("staff")
+    payment_headers = {"Idempotency-Key": "role-matrix-pay"}
+    db.commit()
+    assert client.get("/v1/auth/me", headers=owner).status_code == 200
+
+    assert client.post("/v1/enrollments", headers=owner,
+                       json={"learner_id": learner.id, "course_id": enrollment.course_id}).status_code == 403
+    assert client.get("/v1/auth/me", headers=owner).status_code == 200
+    invoice_body = {"learner_id": learner.id, "enrollment_id": enrollment.id,
+                    "items": [{"item_type": "course_fee", "description": course.name,
+                               "unit_price": str(enrollment.price_snapshot), "gst_rate": str(course.gst_rate)}]}
+    assert client.post("/v1/invoices", headers=owner, json=invoice_body).status_code == 403
+    assert client.post("/v1/invoices/999/payments", headers={**owner, **payment_headers},
+                       json={"amount": "1.00", "method": "cash"}).status_code == 403
+    assert client.patch(f"/v1/learners/{learner.id}", headers=owner,
+                        json={"address": "Updated"}).status_code == 403
+    assert client.post(f"/v1/licences/enrollments/{enrollment.id}", headers=owner).status_code == 403
+
+    assert client.patch(f"/v1/vehicles/{vehicle.id}/status", headers=staff,
+                        json={"status": "breakdown"}).status_code == 403
+    assert client.post("/v1/vehicles", headers=staff,
+                       json={"registration_no": "MH12AA9901", "display_name": "Staff Car",
+                             "vehicle_type": "car"}).status_code == 403
+    assert client.patch(f"/v1/vehicles/{vehicle.id}", headers=staff,
+                        json={"display_name": "Staff Edit"}).status_code == 403
+    assert client.get(f"/v1/vehicles/{vehicle.id}", headers=staff).status_code == 200
+    assert client.patch(f"/v1/vehicles/{vehicle.id}/status", headers=owner,
+                        json={"status": "breakdown"}).status_code == 200
+    assert client.get("/v1/dues", headers=owner).status_code == 200
 
 
 def test_expiry_and_price(client, db, make_enrollment, auth_headers):

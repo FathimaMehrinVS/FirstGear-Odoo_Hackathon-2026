@@ -1,10 +1,20 @@
 from datetime import date, datetime
 from decimal import Decimal
+import re
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Source = Literal["call", "walk_in", "whatsapp"]
 EnquiryStatus = Literal["new", "contacted", "trial_scheduled", "trial_done", "converted", "lost"]
+
+
+def normalize_email(value: str | None) -> str | None:
+    if value is None:
+        return None
+    address = value.strip().lower()
+    if len(address) > 160 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
+        raise ValueError("Enter a valid email address.")
+    return address
 
 
 class CourseOut(BaseModel):
@@ -29,6 +39,7 @@ class CourseOut(BaseModel):
 class EnquiryCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     phone: str = Field(min_length=10, max_length=15)
+    email: str | None = Field(default=None, max_length=160)
     source: Source
     course_id: int | None = None
     has_learner_licence: bool = False
@@ -46,12 +57,18 @@ class EnquiryCreate(BaseModel):
             raise ValueError("Enter a valid Indian phone number.")
         return digits[-10:]
 
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str | None) -> str | None:
+        return normalize_email(value)
+
 
 class EnquiryUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, min_length=10, max_length=15)
+    email: str | None = Field(default=None, max_length=160)
     source: Source | None = None
     preferred_time: str | None = Field(default=None, max_length=40)
     follow_up_on: date | None = None
@@ -69,6 +86,11 @@ class EnquiryUpdate(BaseModel):
             raise ValueError("Enter a valid Indian phone number.")
         return digits[-10:]
 
+    @field_validator("email")
+    @classmethod
+    def validate_optional_email(cls, value: str | None) -> str | None:
+        return normalize_email(value)
+
     @field_validator("status")
     @classmethod
     def status_must_be_present(cls, value: EnquiryStatus | None) -> EnquiryStatus | None:
@@ -82,6 +104,7 @@ class EnquiryOut(BaseModel):
     id: int
     full_name: str
     phone: str
+    email: str | None
     source: str
     course_id: int | None
     has_learner_licence: bool
@@ -117,8 +140,27 @@ class TrialOut(BaseModel):
 
 
 class ConvertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     course_id: int | None = None
     primary_instructor_id: int | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    phone: str | None = Field(default=None, min_length=10, max_length=15)
+    email: str | None = Field(default=None, max_length=160)
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_conversion_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        digits = "".join(character for character in value if character.isdigit())
+        if len(digits) not in (10, 12) or (len(digits) == 12 and not digits.startswith("91")):
+            raise ValueError("Enter a valid Indian phone number.")
+        return digits[-10:]
+
+    @field_validator("email")
+    @classmethod
+    def validate_conversion_email(cls, value: str | None) -> str | None:
+        return normalize_email(value)
 
 
 class ConvertOut(BaseModel):

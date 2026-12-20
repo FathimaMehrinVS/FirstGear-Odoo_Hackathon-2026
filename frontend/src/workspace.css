@@ -1,4 +1,5 @@
 /* Shared workspace surfaces. Public pages and printed invoices retain their own theme. */
+/* Conversion and activation surfaces reuse the same warm glass workspace treatment. */
 @media screen {
   :is(.app-shell,.mobile-shell,.parent-page) {
     --orange:#ff893e;
@@ -135,6 +136,72 @@
     .app-shell .stat-grid {grid-template-columns:1fr}
   }
 }
+
+.enquiry-actions { display:grid; justify-items:start; gap:7px; min-width:150px; }
+.enquiry-actions .table-action.muted { color:#aaa3a0; font-weight:500; }
+.flow-error { margin:14px 0 0; padding:12px 14px; border:1px solid #ff856a42; border-radius:12px; background:#7b2e2418; color:#ffb2a0; font-size:12px; line-height:1.55; }
+.conversion-result-dialog { width:min(650px,100%); }
+.conversion-receipt-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.conversion-receipt-grid article { min-width:0; display:grid; gap:5px; padding:14px; border:1px solid #ffffff18; border-radius:14px; background:#10101477; }
+.conversion-receipt-grid article span,.conversion-receipt-grid article small { color:#a7a0a0; font-size:10px; }
+.conversion-receipt-grid article strong { overflow-wrap:anywhere; color:#fff4eb; font-size:13px; }
+.activation-link-panel { display:grid; gap:12px; margin-top:16px; padding:16px; border:1px solid #ff9a4938; border-radius:16px; background:linear-gradient(135deg,#ff8c2012,#171419aa); }
+.activation-link-heading { display:flex; align-items:flex-start; gap:11px; }
+.activation-link-heading>svg { flex:none; color:#ffad70; }
+.activation-link-heading>div { display:grid; gap:4px; }
+.activation-link-heading strong { color:#fff3e8; font-size:13px; }
+.activation-link-heading span { color:#afa6a0; font-size:11px; line-height:1.5; }
+.activation-link-input { font-size:11px; }
+.copy-link-button { justify-self:start; }
+.activation-public-page { width:min(620px,calc(100% - 32px)); margin:clamp(50px,12vh,130px) auto; padding:clamp(23px,5vw,42px); border:1px solid #ffffff20; border-radius:24px; background:linear-gradient(140deg,#29262a,#1a191e); box-shadow:0 25px 90px #0008; }
+.activation-public-page .activation-brand { display:flex; align-items:center; justify-content:space-between; margin-bottom:34px; }
+.activation-public-page h1 { margin:0; color:#fff8f2; font-size:clamp(28px,6vw,42px); line-height:1.1; }
+.activation-public-page>p { color:#bdb5b2; line-height:1.6; }
+.activation-public-page form { display:grid; gap:16px; margin-top:24px; }
+.activation-public-page .primary-button { width:100%; margin-top:4px; }
+.activation-public-page .public-error { padding:12px 14px; border:1px solid #ff856a42; border-radius:12px; color:#ffb2a0; background:#7b2e2418; }
+.activation-public-page .public-success { display:flex; align-items:center; gap:8px; color:#9ee2bd; }
+.activation-public-page .activation-privacy,.activation-login-success { display:flex; align-items:center; gap:8px; color:#a6d8bc; font-size:12px; }
+.activation-public-page .activation-privacy { margin:20px 0 0; line-height:1.5; }
+@media(max-width:760px){.enquiry-actions{min-width:0}.conversion-result-dialog .dialog-body{padding:15px}.conversion-receipt-grid{grid-template-columns:1fr}.activation-public-page{margin-top:40px}.activation-public-page .activation-brand{margin-bottom:25px}}
+.owner-console { display:grid; gap:18px; }
+.owner-console>.panel,.owner-console>.owner-access-panel { margin:0; }
+.owner-console>.page-header { margin-bottom:0; }
+.owner-report-panel { padding:clamp(18px,2.5vw,28px); }
+.owner-report-filters { display:flex; flex-wrap:wrap; gap:12px; max-width:520px; margin:22px 0; }
+.owner-report-filters .form-field { flex:1 1 190px; }
+.owner-report-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.owner-report-metrics article { display:grid; gap:8px; padding:16px; border:1px solid #ffffff16; border-radius:14px; background:#11101575; }
+.owner-report-metrics span { color:#aaa2a0; font-size:11px; }
+.owner-report-metrics strong { color:#fff3e9; font-size:18px; }
+.owner-subheading { margin:24px 0 10px; color:#fff1e5; font-size:15px; }
+.owner-course-breakdown { display:grid; }
+.owner-course-breakdown>div { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 2px; border-top:1px solid #ffffff15; color:#c9c1bd; font-size:12px; }
+.owner-course-breakdown strong { color:#fff1e5; }
+.owner-course-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:18px; }
+.owner-resource-card { display:grid; align-content:start; gap:12px; min-width:0; padding:18px; border:1px solid #ffffff17; border-radius:17px; background:linear-gradient(140deg,#201d20,#141318); }
+.owner-resource-heading { display:flex; align-items:start; justify-content:space-between; gap:12px; }
+.owner-resource-heading h2 { margin:0; color:#fff3e8; font-size:19px; }
+.owner-resource-card p { margin:0; color:#aaa3a0; font-size:12px; }
+.owner-course-price { color:#ffbb86; font:800 23px Manrope,sans-serif; }
+.owner-inline-form,.owner-profile-form,.owner-invite-form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-top:14px; }
+.owner-inline-form .form-field,.owner-profile-form .form-field,.owner-invite-form .form-field { flex:1 1 165px; min-width:0; }
+.owner-inline-form .form-control,.owner-profile-form .form-control,.owner-invite-form .form-control,.owner-status-select { min-width:0; }
+.owner-access-panel { padding:clamp(18px,2.5vw,28px); }
+.owner-access-panel>.panel-heading { margin-bottom:12px; }
+.owner-api-limit { display:block; max-width:650px; margin-top:16px; line-height:1.5; }
+.owner-checkbox { display:flex; align-items:center; gap:9px; min-height:40px; color:#c9c1bd; font-size:12px; }
+.owner-checkbox input { accent-color:#ff9349; }
+.owner-status-select { min-height:35px; max-width:150px; padding:5px 9px; }
+.owner-invitation-dialog { width:min(570px,calc(100% - 28px)); max-height:90dvh; overflow:auto; padding:20px; border:1px solid #ffffff25; border-radius:22px; background:linear-gradient(140deg,#29262a,#17161b); box-shadow:0 30px 90px #0009; }
+.owner-invitation-dialog>header { display:flex; justify-content:space-between; align-items:start; gap:12px; }
+.owner-invitation-dialog>header span { color:#ffad70; font-size:9px; letter-spacing:.14em; font-weight:800; }
+.owner-invitation-dialog>header h2 { margin:5px 0 0; color:#fff6ee; font-size:19px; }
+.owner-invitation-dialog>p { color:#b8afaa; font-size:12px; line-height:1.5; }
+.owner-invitation-dialog .owner-token-panel { margin:16px 0; }
+@media(max-width:760px){.owner-course-grid{grid-template-columns:1fr}.owner-report-metrics{grid-template-columns:1fr}.owner-profile-form,.owner-invite-form{align-items:stretch}.owner-profile-form .form-field,.owner-invite-form .form-field,.owner-inline-form .form-field{flex-basis:100%}.owner-console .data-table-wrap{margin-inline:-12px}}
+.licensing-readonly-note { display:inline-flex; align-items:center; gap:7px; padding:9px 12px; border:1px solid #82d8ac35; border-radius:20px; color:#a5dfbd; background:#57c78312; font-size:11px; }
+.licensing-panel { margin-top:18px; }
 
 .sharing-panel {padding:24px;margin-bottom:20px}
 .sharing-panel p {color:var(--muted);line-height:1.6}

@@ -1,15 +1,16 @@
 """Run real CRM, scheduling and billing services on disposable test records."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from itertools import count
 
 import pytest
 from sqlalchemy import Column, DateTime, Integer, String, Table, create_engine, select
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.core.db import Base
 from app.core.errors import AppError
-from app.modules.auth.models import User
+from app.modules.auth.models import AccessGrant, User
 from app.modules.billing.models import Invoice, InvoiceItem
 from app.modules.crm import service as crm
 from app.modules.crm.models import Course, Enquiry
@@ -26,7 +27,8 @@ def integrated():
     from app.modules.licensing.models import LicenceApplication  # register the receipt's optional FK target
     from app.modules.notifications.models import Notification  # register payment event storage
 
-    engine = create_engine("sqlite://")
+    engine = create_engine("sqlite://", poolclass=StaticPool,
+                           connect_args={"check_same_thread": False})
     # Keep the lightweight fallback when the fleet model isn't loaded.
     vehicle = Table("vehicles", Base.metadata, Column("id", Integer, primary_key=True),
                     Column("vehicle_type", String), Column("status", String),
@@ -35,7 +37,7 @@ def integrated():
         with engine.connect() as connection:
             numbers = count(1)
             connection.connection.driver_connection.create_function("nextval", 1, lambda _: next(numbers))
-            tables = ("users", "learners", "courses", "enquiries", "enrollments", "conversion_receipts",
+            tables = ("users", "access_grants", "learners", "courses", "enquiries", "enrollments", "conversion_receipts",
                       "licence_applications", "instructors",
                       "instructor_absences", "vehicles", "lessons", "skills", "lesson_skill_ratings",
                       "invoices", "invoice_items", "payments", "notifications")
@@ -104,11 +106,31 @@ def test_trial_to_invoice(integrated, monkeypatch):
     assert {key: replay[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")} == {
         key: result[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")
     }
-    learner_account = db.get(User, db.get(Learner, trial["learner_id"]).user_id)
-    learner_account.is_active = True
-    db.commit()
+    from fastapi.testclient import TestClient
+    from app.core.db import get_db
+    from app.core.security import create_access_token
+    from app.main import create_app
+    learner = db.get(Learner, trial["learner_id"])
+    learner_account = db.get(User, learner.user_id)
+    assert learner_account and not learner_account.is_active and learner_account.password_hash == "!"
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    http = TestClient(app)
+    staff_headers = {"Authorization": "Bearer " + create_access_token(staff.id, staff.password_hash),
+                     "Idempotency-Key": "activate-converted-prospect"}
+    invite_response = http.post("/v1/admin/invitations", headers=staff_headers,
+        json={"role": "learner", "learner_id": learner.id, "email": learner.email})
+    assert invite_response.status_code == 200
+    activation = {"token": invite_response.json()["token"],
+                  "password": "Learner-Activation-Integration-Test!"}
+    assert http.post("/v1/auth/activate", json=activation).status_code == 200
+    assert http.post("/v1/auth/activate", json=activation).status_code == 404
+    learner_login = http.post("/v1/auth/login", json={"email": learner.email, "password": activation["password"]})
+    assert learner_login.status_code == 200
+    learner_bearer = {"Authorization": "Bearer " + learner_login.json()["access_token"]}
+    assert http.get("/v1/auth/me", headers=learner_bearer).json()["learner_id"] == learner.id
     replay_after_activation = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
-    assert replay_after_activation["activation_state"] == result["activation_state"] == "pending"
+    assert replay_after_activation["activation_state"] == "active"
     from app.modules.enrollment.service import enroll
     scooter_course = Course(id=2, code="SCOOTER_BASIC", name="Scooter", vehicle_type="scooter",
                             price=Decimal("800"), lesson_minutes=30, lesson_count=1,
@@ -119,7 +141,8 @@ def test_trial_to_invoice(integrated, monkeypatch):
     db.commit()
     replay_with_other_enrollment = crm.convert_enquiry(db, enquiry.id, ConvertRequest(), staff)
     assert {key: replay_with_other_enrollment[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")} == {
-        key: result[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id", "activation_state")
+        **{key: result[key] for key in ("learner_id", "enrollment_id", "invoice_id", "licence_application_id")},
+        "activation_state": "active",
     }
     invoice = db.get(Invoice, result["invoice_id"])
     original = invoice.total_amount
@@ -191,6 +214,145 @@ def test_trial_cancel_no_show_and_retry_are_unbilled(integrated):
     assert db.scalar(select(Invoice.id).where(Invoice.learner_id == first["learner_id"])) is None
     from app.modules.enrollment.models import Enrollment
     assert db.scalar(select(Enrollment.id).where(Enrollment.learner_id == first["learner_id"])) is None
+
+
+def test_staff_to_learner_workflow_uses_real_api_routes(integrated):
+    from fastapi.testclient import TestClient
+    from app.core.db import get_db
+    from app.core.security import create_access_token
+    from app.main import create_app
+    from app.modules.enrollment.models import Enrollment
+    from app.modules.learners.models import Learner
+
+    db = integrated
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    def role_headers(role, **extra):
+        ids = {"staff": 1, "instructor": 2, "owner": 4}
+        user = db.get(User, ids[role])
+        return {"Authorization": "Bearer " + create_access_token(user.id, user.password_hash), **extra}
+
+    payload = {"full_name": "Fresh API Prospect", "phone": "9876500012",
+               "source": "call", "course_id": 1}
+    created = client.post("/v1/enquiries", headers=role_headers("staff"), json=payload)
+    assert created.status_code == 201 and created.json()["email"] is None
+    enquiry_id = created.json()["id"]
+
+    owner = User(id=4, full_name="Owner", email="owner@example.org", role="owner", password_hash="-")
+    db.add(owner)
+    db.commit()
+    assert client.get("/v1/enquiries", headers=role_headers("owner")).status_code == 200
+    assert client.post("/v1/enquiries", headers=role_headers("owner"),
+                       json={**payload, "phone": "9876500013"}).status_code == 403
+    assert client.patch(f"/v1/enquiries/{enquiry_id}", headers=role_headers("owner"),
+                        json={"email": "x@example.test"}).status_code == 403
+    assert client.post(f"/v1/enquiries/{enquiry_id}/trial",
+        headers=role_headers("owner", **{"Idempotency-Key": "owner-trial-key"}),
+        json={"starts_at": (datetime.now(LOCAL)+timedelta(days=1)).isoformat(),
+              "date_of_birth": "1999-01-01"}).status_code == 403
+    assert client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("owner"),
+                       json={"email": "x@example.test"}).status_code == 403
+    assert client.get("/v1/lessons", headers=role_headers("owner")).status_code == 200
+    assert client.post("/v1/lessons", headers=role_headers("owner", **{"Idempotency-Key": "owner-booking"}),
+                       json={"enrollment_id": 1, "starts_at": "2035-01-02T08:00:00+05:30"}).status_code == 403
+
+    starts_at = datetime.now(LOCAL).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=3)
+    trial_response = client.post(f"/v1/enquiries/{enquiry_id}/trial",
+        headers=role_headers("staff", **{"Idempotency-Key": "staff-trial-api-1"}),
+        json={"starts_at": starts_at.isoformat(), "date_of_birth": "1999-01-01"})
+    assert trial_response.status_code == 201
+    trial = trial_response.json()
+    prospect = db.get(Learner, trial["learner_id"])
+    missing_email = client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("staff"), json={})
+    assert missing_email.status_code == 422 and missing_email.json()["code"] == "CONTACT_REQUIRED"
+    invalid = client.patch(f"/v1/enquiries/{enquiry_id}", headers=role_headers("staff"),
+                           json={"email": "not-email"})
+    assert invalid.status_code == 422
+    updated = client.patch(f"/v1/enquiries/{enquiry_id}", headers=role_headers("staff"),
+                           json={"email": "Fresh.Learner@Example.test"})
+    assert updated.status_code == 200 and updated.json()["email"] == "fresh.learner@example.test"
+    assert prospect.email == "fresh.learner@example.test"
+    assert client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("staff"),
+                       json={"email": prospect.email}).status_code == 409
+
+    lesson = db.get(Lesson, trial["lesson_id"])
+    lesson.starts_at = datetime.now(timezone.utc) - timedelta(minutes=45)
+    lesson.ends_at = datetime.now(timezone.utc) - timedelta(minutes=15)
+    db.commit()
+    completed = client.post(f"/v1/lessons/{lesson.id}/complete", headers=role_headers("instructor"),
+                            json={"ratings": {"1": 4}})
+    assert completed.status_code == 200 and completed.json()["status"] == "completed"
+    assert db.get(Enquiry, enquiry_id).status == "trial_done"
+
+    identity = {"full_name": "Fresh API Prospect", "phone": "9876500012",
+                "email": "fresh.learner@example.test", "course_id": 1}
+    malformed = client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("staff"),
+                            json={**identity, "email": "bad-email"})
+    assert malformed.status_code == 422
+    converted = client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("staff"), json=identity)
+    assert converted.status_code == 201
+    result = converted.json()
+    assert result["activation_state"] == "pending"
+    assert result["balance"]["remaining"] == 1
+    replay = client.post(f"/v1/enquiries/{enquiry_id}/convert", headers=role_headers("staff"), json=identity)
+    assert replay.status_code == 201
+    assert replay.json()["enrollment_id"] == result["enrollment_id"]
+    assert replay.json()["invoice_id"] == result["invoice_id"]
+    assert db.get(Enquiry, enquiry_id).status == "converted"
+    assert db.get(Enrollment, result["enrollment_id"]).learner_id == prospect.id
+
+    forbidden_invite = client.post("/v1/admin/invitations",
+        headers=role_headers("owner", **{"Idempotency-Key": "owner-learner-inv"}),
+        json={"role": "learner", "learner_id": prospect.id, "email": prospect.email})
+    assert forbidden_invite.status_code == 403
+    invite_headers = role_headers("staff", **{"Idempotency-Key": "staff-learner-inv-1"})
+    invite = client.post("/v1/admin/invitations", headers=invite_headers,
+        json={"role": "learner", "learner_id": prospect.id, "email": prospect.email})
+    assert invite.status_code == 200
+    first_token = invite.json()["token"]
+    grant = db.scalar(select(AccessGrant).where(AccessGrant.subject == f"activate:{prospect.user_id}"))
+    grant.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    db.commit()
+    password = "Fresh-Learner-Password-123!"
+    assert client.post("/v1/auth/activate", json={"token": first_token, "password": password}).status_code == 404
+
+    reissued = client.post("/v1/admin/invitations", headers=role_headers("staff", **{"Idempotency-Key": "staff-learner-inv-2"}),
+        json={"role": "learner", "learner_id": prospect.id, "email": prospect.email})
+    assert reissued.status_code == 200
+    token = reissued.json()["token"]
+    assert token != first_token
+    assert client.post("/v1/auth/activate", json={"token": first_token, "password": password}).status_code == 404
+    assert client.post("/v1/auth/activate", json={"token": token, "password": password}).status_code == 200
+    assert client.post("/v1/auth/activate", json={"token": token, "password": password}).status_code == 404
+
+    login = client.post("/v1/auth/login", json={"email": prospect.email, "password": password})
+    assert login.status_code == 200
+    learner_headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+    me = client.get("/v1/auth/me", headers=learner_headers).json()
+    assert me["role"] == "learner" and me["learner_id"] == prospect.id
+    assert client.get(f"/v1/enrollments/{result['enrollment_id']}", headers=learner_headers).status_code == 200
+    assert client.get(f"/v1/enrollments/{result['enrollment_id']}/balance", headers=learner_headers).status_code == 200
+    invoices = client.get("/v1/invoices", headers=learner_headers,
+                          params={"learner_id": 999999}).json()
+    assert [row["id"] for row in invoices["items"]] == [result["invoice_id"]]
+    assert client.get(f"/v1/invoices/{result['invoice_id']}", headers=learner_headers).status_code == 200
+
+    lesson_day = (datetime.now(LOCAL).date() + timedelta(days=5)).isoformat()
+    options = client.get("/v1/scheduling/enrollments", headers=learner_headers).json()
+    assert [row["id"] for row in options] == [result["enrollment_id"]]
+    choices = client.get("/v1/availability", headers=learner_headers,
+                         params={"enrollment_id": result["enrollment_id"], "date": lesson_day}).json()
+    assert choices
+    booked = client.post("/v1/lessons", headers={**learner_headers, "Idempotency-Key": "learner-booking-api"},
+                         json={"enrollment_id": result["enrollment_id"], "starts_at": choices[0]["starts_at"]})
+    assert booked.status_code == 200
+    assert booked.json()["instructor_id"] == 1
+    instructor = db.get(User, 2)
+    instructor_headers = {"Authorization": "Bearer " + create_access_token(instructor.id, instructor.password_hash)}
+    lessons = client.get("/v1/lessons", headers=instructor_headers, params={"date": lesson_day}).json()
+    assert any(row["id"] == booked.json()["id"] for row in lessons)
 def test_picker_filters_active_enrollments_and_scopes_accounts(integrated):
     from app.modules.enrollment.models import Enrollment
     from app.modules.learners.models import Learner
@@ -255,8 +417,10 @@ def test_other_learner_and_financial_routes(integrated):
         for path in ("learners/8", "learners/8/progress", "enrollments/8",
                      "enrollments/8/balance", "enrollments/8/lesson-balance", "parent/invalid"):
             assert client.get("/v1/" + path).status_code == 404
-        for path in ("invoices/8", "invoices", "dues", "vehicles", "instructors"):
+        for path in ("dues", "vehicles", "instructors"):
             assert client.get("/v1/" + path).status_code == 403
+        assert client.get("/v1/invoices").status_code == 200
+        assert client.get("/v1/invoices/8").status_code == 404
         assert client.post("/v1/invoices/8/payments", headers={"Idempotency-Key":"test-only"},
                            json={"method":"cash","amount":100}).status_code == 403
         assert client.post("/v1/lessons", headers={"Idempotency-Key":"test-only"},

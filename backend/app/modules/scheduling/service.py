@@ -162,6 +162,8 @@ def billing(action, db, enr, lesson):
 
 
 def book_lesson(db, actor, req, idempotency_key, lesson_type=None):
+    require(actor.role in ("staff", "learner"),
+            "FORBIDDEN", "Only staff or the learner can book a lesson", 403)
     enr = enrollment(db, actor, req.enrollment_id, lock=True)
     existing = db.scalar(select(Lesson).where(Lesson.idempotency_key == idempotency_key))
     if existing:
@@ -265,8 +267,8 @@ def scheduled(db, actor, lid, *, allow_trial=False):
 
 
 def cancel_lesson(db, actor, lid, reason, now=None):
-    require(actor.role in ("owner", "staff", "learner"),
-            "FORBIDDEN", "Only office staff or the learner can cancel a lesson", 403)
+    require(actor.role in ("staff", "learner"),
+            "FORBIDDEN", "Only staff or the learner can cancel a lesson", 403)
     row, enr, enquiry = scheduled(db, actor, lid, allow_trial=True)
     now = now or datetime.now(UTC)
     require(utc(row.starts_at) > now, "INVALID_TRANSITION", "Lesson already started", 409)
@@ -282,6 +284,8 @@ def cancel_lesson(db, actor, lid, reason, now=None):
 
 
 def reschedule_lesson(db, actor, lid, req):
+    require(actor.role in ("staff", "learner"),
+            "FORBIDDEN", "Only staff or the learner can reschedule a lesson", 403)
     row, enr, _ = scheduled(db, actor, lid)
     require(row.version == req.version, "STALE_VERSION", "Refresh before moving", 409)
     require(utc(row.starts_at) - datetime.now(UTC) >= timedelta(hours=3),
@@ -363,7 +367,8 @@ def get_progress(db, actor, learner_id):
                                  trend=rating - previous if previous else None,
                                  remarks=lesson.instructor_remarks, date=utc(lesson.starts_at))
     return list(history.values())
-def add_absence(db, instructor_id, start, end, reason=None):
+def add_absence(db, actor, instructor_id, start, end, reason=None):
+    require(actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
     start, end = utc(start), utc(end)
     require(end > start, "VALIDATION_ERROR", "End must follow start")
     teacher = db.scalar(select(Instructor).where(Instructor.id == instructor_id).with_for_update())

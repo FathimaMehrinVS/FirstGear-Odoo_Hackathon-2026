@@ -4,7 +4,7 @@ import type { Enquiry, FrontOfficeSummary, Invoice, Learner, LearnerDue, Learner
 
 type CourseApi = { id: number; code: string; name: string; price: string; lesson_count: number | null };
 type EnquiryApi = {
-  id: number; full_name: string; phone: string; source: string; course_id: number | null;
+  id: number; full_name: string; phone: string; email: string | null; source: string; course_id: number | null;
   status: Enquiry['status']; follow_up_on: string | null; learner_id: number | null; created_at: string;
 };
 type LearnerApi = { course?: string; lessons_total?: number; lessons_completed?: number; next_lesson?: string; balance_due?: string; id: number; full_name: string; phone: string; email: string | null; status: string };
@@ -97,6 +97,7 @@ async function mapApiEnquiry(row: EnquiryApi, courses?: CourseApi[]): Promise<En
     id: row.id,
     fullName: row.full_name,
     phone: row.phone,
+    email: row.email ?? '',
     course: available.find((course) => course.id === row.course_id)?.name ?? 'Course to be selected',
     source: sourceFromApi[row.source] ?? 'Phone call',
     status: row.status,
@@ -112,7 +113,18 @@ export async function listEnquiries(search = ''): Promise<Page<Enquiry>> {
     apiClient.get<{ items: EnquiryApi[]; total: number }>('/enquiries', { params: { search } }),
     listApiCourses(),
   ]);
-  return { items: await Promise.all(data.items.map((row) => mapApiEnquiry(row, courses))), total: data.total };
+  const items = await Promise.all(data.items.map(async (row) => {
+    const enquiry = await mapApiEnquiry(row, courses);
+    if (row.learner_id && ['trial_scheduled', 'trial_done'].includes(row.status)) {
+      const lessons = await apiClient.get<{ lesson_type: string; status: string; starts_at: string }[]>(
+        '/lessons', { params: { learner_id: row.learner_id } },
+      );
+      const trial = lessons.data.find((lesson) => lesson.lesson_type === 'trial');
+      if (trial) { enquiry.trialAt = trial.starts_at; enquiry.trialStatus = trial.status; }
+    }
+    return enquiry;
+  }));
+  return { items, total: data.total };
 }
 
 export async function createEnquiry(input: Omit<Enquiry, 'id' | 'createdAt'>): Promise<Enquiry> {
@@ -121,12 +133,20 @@ export async function createEnquiry(input: Omit<Enquiry, 'id' | 'createdAt'>): P
   const { data } = await apiClient.post<EnquiryApi>('/enquiries', {
     full_name: input.fullName,
     phone: input.phone,
+    email: input.email.trim() || null,
     source: sourceToApi[input.source],
     course_id: course?.id ?? null,
     wants_trial: false,
     follow_up_on: input.followUpAt?.slice(0, 10) ?? null,
   });
   return mapApiEnquiry(data, courses);
+}
+
+export async function updateEnquiryContact(id: number, identity: Pick<Enquiry, 'fullName' | 'phone' | 'email'>): Promise<Enquiry> {
+  const { data } = await apiClient.patch<EnquiryApi>(`/enquiries/${id}`, {
+    full_name: identity.fullName, phone: identity.phone, email: identity.email.trim() || null,
+  });
+  return mapApiEnquiry(data);
 }
 
 export async function updateEnquiryStatus(id: number, status: Enquiry['status']): Promise<Enquiry> {
@@ -192,19 +212,43 @@ export async function bookTrial(id: number, trialAt: string, pickupAddress: stri
   return { ...scheduled, status: 'trial_scheduled', trialAt, pickupAddress };
 }
 
-export async function convertEnquiry(id: number): Promise<Learner> {
-  const { data } = await apiClient.post<{ learner_id: number; enrollment_id: number; invoice_id: number; balance: { total: number; consumed: number } }>(`/enquiries/${id}/convert`, {});
-  const learner = (await apiClient.get<Record<string, unknown>>(`/learners/${data.learner_id}`)).data;
+export type ConversionInput = { full_name: string; phone: string; email: string; course_id: number };
+export type ConversionResult = {
+  learner: Learner;
+  enrollmentId: number;
+  invoice: Invoice;
+  activationState: string;
+  balance: { total: number; consumed: number; booked: number; remaining: number };
+};
+
+export async function convertEnquiry(id: number, input: ConversionInput): Promise<ConversionResult> {
+  const { data } = await apiClient.post<{
+    learner_id: number; enrollment_id: number; invoice_id: number; activation_state: string;
+    balance: { total: number; consumed: number; booked: number; remaining: number };
+  }>(`/enquiries/${id}/convert`, {
+    full_name: input.full_name.trim(), phone: input.phone.trim(), email: input.email.trim(), course_id: input.course_id,
+  });
+  const learner = (await apiClient.get<LearnerApi>(`/learners/${data.learner_id}`)).data;
   const [enrollmentResponse, invoiceResponse, courses] = await Promise.all([
     apiClient.get<{ course_id: number }>('/enrollments/' + data.enrollment_id),
     apiClient.get<InvoiceApi>(`/invoices/${data.invoice_id}`),
     listApiCourses(),
   ]);
   const course = courses.find((item) => item.id === enrollmentResponse.data.course_id);
+  const invoice = await mapApiInvoice(invoiceResponse.data, learner.full_name);
   return {
-    id: Number(learner.id), fullName: String(learner.full_name), phone: String(learner.phone),
-    email: String(learner.email ?? ''), course: course?.name ?? 'Course enrolled', status: 'active',
-    lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total,
-    balanceDue: amount(invoiceResponse.data.total_amount) - amount(invoiceResponse.data.amount_paid),
+    learner: {
+      ...mapApiLearner(learner), course: course?.name ?? 'Course enrolled',
+      lessonsCompleted: data.balance.consumed, lessonsTotal: data.balance.total,
+      balanceDue: invoice.total - invoice.paid,
+    },
+    enrollmentId: data.enrollment_id, invoice, activationState: data.activation_state, balance: data.balance,
   };
+}
+
+export async function issueLearnerInvitation(learnerId: number, email: string): Promise<{ token: string; userId: number }> {
+  const { data } = await apiClient.post<{ token: string; user_id: number }>('/admin/invitations', {
+    role: 'learner', learner_id: learnerId, email: email.trim(),
+  }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+  return { token: data.token, userId: data.user_id };
 }

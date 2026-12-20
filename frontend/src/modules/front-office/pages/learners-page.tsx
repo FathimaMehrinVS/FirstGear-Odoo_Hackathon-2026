@@ -10,8 +10,10 @@ import { ErrorCard } from '@/shared/components/error-card';
 import { Money } from '@/shared/components/money';
 import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { useAuth } from '@/shared/auth/auth-context';
 
 export function LearnersPage() {
+  const { user } = useAuth();
   const [page, setPage] = useState(0);
   const size = 25;
   const [search, setSearch] = useState('');
@@ -29,7 +31,7 @@ export function LearnersPage() {
   ];
 
   return <div>
-    <PageHeader eyebrow="FRONT OFFICE" title="Learners" description="Search learner records, course progress and outstanding balances." action={<Link className="secondary-button" to="/enquiries"><UserRoundPlus /> Start from an enquiry</Link>} />
+    <PageHeader eyebrow={user?.role === 'owner' ? 'OWNER OVERSIGHT' : 'FRONT OFFICE'} title="Learners" description="Search learner records, course progress and outstanding balances." action={user?.role === 'staff' ? <Link className="secondary-button" to="/enquiries"><UserRoundPlus /> Start from an enquiry</Link> : undefined} />
     <section className="panel">
       <div className="panel-toolbar"><div className="toolbar-left"><label className="search-field search-field-wide"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" aria-label="Search learners" /></label></div><span className="table-secondary">{query.data?.total ?? 0} learner records</span></div>
       {query.isError ? <ErrorCard message="Learners could not be loaded." onRetry={() => void query.refetch()} /> : query.isLoading ? <div className="loading-row">Loading learner records…</div> : rows.length ? <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} /> : <EmptyState title="No learners found" description="Try a different name or phone number." compact />}

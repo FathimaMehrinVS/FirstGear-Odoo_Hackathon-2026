@@ -12,6 +12,7 @@ import { Money } from '@/shared/components/money';
 import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { formatDateTime } from '@/shared/lib/format';
+import { useAuth } from '@/shared/auth/auth-context';
 
 function downloadCsv(filename: string, rows: Record<string, string | number>[]) {
   if (!rows.length) return;
@@ -26,6 +27,7 @@ function downloadCsv(filename: string, rows: Record<string, string | number>[]) 
 type BillingTab = 'Invoices' | 'Dues';
 
 export function BillingPage() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<BillingTab>('Invoices');
   const [search, setSearch] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -49,7 +51,7 @@ export function BillingPage() {
     { key: 'total', header: 'Total', render: (row) => <Money amount={row.total} /> },
     { key: 'balance', header: 'Balance', render: (row) => <Money amount={row.total - row.paid} muted={row.total === row.paid} /> },
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-    { key: 'action', header: '', render: (row) => row.status !== 'void' && row.total > row.paid ? <button className="table-action" type="button" onClick={() => setSelectedInvoice(row)}>Record payment</button> : <span className="muted-text">{row.status === 'void' ? 'Voided' : 'Settled'}</span> },
+    { key: 'action', header: '', render: (row) => user?.role === 'owner' ? <span className="muted-text">Read only</span> : row.status !== 'void' && row.total > row.paid ? <button className="table-action" type="button" onClick={() => setSelectedInvoice(row)}>Record payment</button> : <span className="muted-text">{row.status === 'void' ? 'Voided' : 'Settled'}</span> },
   ];
   const dueColumns: DataColumn<LearnerDue>[] = [
     { key: 'learner', header: 'Learner', render: (row) => <><Link className="table-link table-primary" to={`/learners/${row.learnerId}`}>{row.fullName}</Link><span className="table-secondary">{row.phone}</span></> },
@@ -67,14 +69,14 @@ export function BillingPage() {
   }
 
   return <div>
-    <PageHeader eyebrow="FRONT OFFICE" title="Billing" description="Invoices, recorded payments and learner dues in one place." action={<Link className="secondary-button" to="/learners"><CircleDollarSign /> Learner accounts</Link>} />
+    <PageHeader eyebrow={user?.role === 'owner' ? 'FINANCE OVERVIEW' : 'FRONT OFFICE'} title={user?.role === 'owner' ? 'Finance' : 'Billing'} description={user?.role === 'owner' ? 'School-wide invoices, collections and outstanding learner balances.' : 'Invoices, recorded payments and learner dues in one place.'} action={user?.role === 'owner' ? undefined : <Link className="secondary-button" to="/learners"><CircleDollarSign /> Learner accounts</Link>} />
     <section className="summary-strip"><article className="summary-tile"><span>Outstanding dues</span><strong><Money amount={duesQuery.data?.items.reduce((sum, row) => sum + row.due, 0) ?? dueTotal} /></strong><small>{duesQuery.data?.total ?? outstanding.length} learners with a balance</small></article><article className="summary-tile"><span>Payments recorded</span><strong><Money amount={collected} /></strong><small>Across listed invoices</small></article><article className="summary-tile"><span>Invoice count</span><strong>{allRows.length}</strong><small>Current invoice records</small></article></section>
     <section className="panel billing-panel">
       <div className="tabs-row billing-tabs" role="tablist" aria-label="Billing views">{(['Invoices','Dues'] as BillingTab[]).map((tab) => <button className={`tab-button${activeTab === tab ? ' active' : ''}`} key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}{tab === 'Dues' && (duesQuery.data?.total ?? outstanding.length) > 0 && <span className="tab-count">{duesQuery.data?.total ?? outstanding.length}</span>}</button>)}</div>
       <div className="panel-toolbar"><label className="search-field search-field-wide"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeTab === 'Dues' ? 'Search learner or phone' : 'Search learner or invoice number'} aria-label="Search billing" /></label><button className="secondary-button" type="button" onClick={exportRows}><ArrowDownToLine /> Export CSV</button></div>
       {activeTab === 'Dues' ? duesQuery.isError ? <ErrorCard message="Outstanding balances could not be loaded." onRetry={() => void duesQuery.refetch()} /> : duesQuery.isLoading ? <div className="loading-row">Loading learner dues…</div> : dues.length ? <DataTable columns={dueColumns} rows={dues} rowKey={(row) => row.learnerId} /> : <EmptyState title="No outstanding dues" description="All learner balances are settled." compact /> : query.isError ? <ErrorCard message="Billing records could not be loaded." onRetry={() => void query.refetch()} /> : query.isLoading ? <div className="loading-row">Loading billing records…</div> : rows.length ? <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} /> : <EmptyState title="No invoices found" description="Try another search." compact />}
     </section>
-    <div className="demo-note">Government fees remain separate from school fees on invoice details. Mock payments are held in memory until the page is refreshed.</div>
+    {user?.role !== 'owner' && <div className="demo-note">Government fees remain separate from school fees on invoice details.</div>}
     {selectedInvoice && <RecordPaymentDialog invoice={selectedInvoice} open onOpenChange={(open) => { if (!open) setSelectedInvoice(null); }} />}
   </div>;
 }

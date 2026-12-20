@@ -39,9 +39,9 @@ export function InstructorPanel({ day }: {day: string}) {
     {roster.data?.map(i=><div className="fg-teacher" key={i.id}>
       <div className="actions">
         <div><strong>{i.full_name} · #{i.id}</strong><br/>{hours[i.shift]} · {[i.can_teach_car && "Car",i.can_teach_scooter && "Scooter"].filter(Boolean).join(" / ")}</div>
-        <button disabled={save.isPending} aria-expanded={active===i.id} onClick={()=>{
+        {user?.role === 'staff' && <button disabled={save.isPending} aria-expanded={active===i.id} onClick={()=>{
           save.reset(); setActive(active===i.id?null:i.id)
-        }}>{active===i.id?"Close":"Record absence"}</button>
+        }}>{active===i.id?"Close":"Record absence"}</button>}
       </div>
       {active===i.id && <form onSubmit={event=>{
         event.preventDefault()

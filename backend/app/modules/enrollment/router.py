@@ -11,7 +11,7 @@ router = APIRouter(tags=["enrollment"])
 
 
 @router.post("/enrollments", response_model=EnrollmentOut, status_code=status.HTTP_201_CREATED)
-def post_enrollment(body: EnrollmentCreate, db: Session = Depends(get_db), _actor=Depends(require_roles("owner", "staff"))):
+def post_enrollment(body: EnrollmentCreate, db: Session = Depends(get_db), _actor=Depends(require_roles("staff"))):
     return service.enroll(db, body.learner_id, body.course_id, body.primary_instructor_id)
 
 

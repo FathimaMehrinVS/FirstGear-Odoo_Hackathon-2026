@@ -65,4 +65,4 @@ export function useAuth() {
   if (!value) throw new Error('Mount AuthProvider inside QueryClientProvider');
   return value;
 }
-export function home(role: Role) { return role === 'learner' ? '/m/home' : role === 'instructor' ? '/m/today' : '/overview'; }
+export function home(role: Role) { return role === 'learner' ? '/m/home' : role === 'instructor' ? '/m/today' : role === 'owner' ? '/owner/dashboard' : '/overview'; }

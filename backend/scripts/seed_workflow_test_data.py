@@ -524,7 +524,7 @@ def _historical_lessons(db, owner, instructor_users, profiles, learners, enrollm
     return rows
 
 
-def _future_lessons(db, owner, learners, enrollments, p):
+def _future_lessons(db, staff, learners, enrollments, p):
     from app.modules.scheduling.router import Booking
     rows, inserted = [], []
     for i in range(COMPLETED_COUNT+1, REGULAR_LESSON_COUNT+1):
@@ -534,7 +534,7 @@ def _future_lessons(db, owner, learners, enrollments, p):
             rows.append(existing); continue
         n = (i-1) % len(learners)
         day = datetime.now(LOCAL).date()+timedelta(days=i)
-        slots = scheduling.get_availability(db, owner, enrollments[n].id, day)
+        slots = scheduling.get_availability(db, staff, enrollments[n].id, day)
         if not slots: raise RuntimeError(f"No valid booking slot for synthetic lesson {i} on {day}")
         preferred_instructor = enrollments[n].primary_instructor_id
         slot = next((candidate for candidate in slots
@@ -543,7 +543,7 @@ def _future_lessons(db, owner, learners, enrollments, p):
                          else slot["instructor_ids"][0])
         request = Booking(enrollment_id=enrollments[n].id, starts_at=slot["starts_at"],
                           instructor_id=instructor_id, vehicle_id=slot["vehicle_ids"][0])
-        row = scheduling.book_lesson(db, owner, request, key)
+        row = scheduling.book_lesson(db, staff, request, key)
         rows.append(row)
         inserted.append(row)
     return rows, inserted
@@ -570,16 +570,19 @@ def _payments(db, owner, invoices, new_invoice_ids):
 
 def _absences(db, lessons):
     """Create two future absences on scheduled lessons, invoking reassignment."""
+    staff = db.scalar(select(User).where(User.role == "staff").order_by(User.id))
+    if staff is None:
+        raise RuntimeError("A staff account is required to seed instructor absences")
     scheduled_rows = [row for row in lessons if row.status == "scheduled"]
     existing = list(db.scalars(select(InstructorAbsence).where(InstructorAbsence.reason.like("FG seed absence %"))))
     for i, row in enumerate(scheduled_rows[:2], 1):
         reason = f"FG seed absence {i:02d}"
         if any(a.reason == reason for a in existing): continue
-        outcome = scheduling.add_absence(db, row.instructor_id, row.starts_at, row.ends_at, reason)
+        outcome = scheduling.add_absence(db, staff, row.instructor_id, row.starts_at, row.ends_at, reason)
         print(f"Absence scenario {i}: reassigned={outcome['reassigned']} needs_attention={outcome['needs_attention']}")
 
 
-def _licensing(db, enrollments, p, owner):
+def _licensing(db, enrollments, p, staff):
     if not p["licensing_course"]: return 0
     from app.modules.licensing.service import create_application
     eligible = []
@@ -620,9 +623,9 @@ def _licensing(db, enrollments, p, owner):
         enrollment = next(item for item in eligible if item.id == row.enrollment_id)
         for offset in range(45, 90):
             day = datetime.now(LOCAL).date() + timedelta(days=offset)
-            slots = scheduling.get_availability(db, owner, enrollment.id, day)
+            slots = scheduling.get_availability(db, staff, enrollment.id, day)
             if slots:
-                licensing.schedule_test(db, owner, row.id, slots[0]["starts_at"],
+                licensing.schedule_test(db, staff, row.id, slots[0]["starts_at"],
                                         f"fg-seed-dl-test-{row.id}")
                 break
     db.flush()
@@ -634,13 +637,14 @@ def seed(db, p, allow_supabase=False):
     if p["conflicts"]: raise RuntimeError("Synthetic identity conflicts: " + "; ".join(p["conflicts"]))
     created, instructor_users, profiles = _accounts(db, p)
     owner = _get_or_create_user(db, "owner@demo.test", "owner", created, p["users"])
+    staff = _get_or_create_user(db, "staff@demo.test", "staff", created, p["users"])
     learners, enrollments, invoices, new_invoice_ids = _learners_enrollments_invoices(db, p, created, profiles)
     enquiries = _enquiries_and_trials(db, p, owner, instructor_users, profiles)
     completed = _historical_lessons(db, owner, instructor_users, profiles, learners, enrollments, p)
-    upcoming, inserted_upcoming = _future_lessons(db, owner, learners, enrollments, p)
+    upcoming, inserted_upcoming = _future_lessons(db, staff, learners, enrollments, p)
     _payments(db, owner, invoices, new_invoice_ids)
     _absences(db, inserted_upcoming)
-    licence_count = _licensing(db, enrollments, p, owner)
+    licence_count = _licensing(db, enrollments, p, staff)
     db.flush()
     return {"users": len(created), "learners": len(learners), "enquiries": len(enquiries),
             "completed_lessons": len(completed), "upcoming_lessons": len(upcoming),

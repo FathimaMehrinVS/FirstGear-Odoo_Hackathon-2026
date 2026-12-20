@@ -47,7 +47,9 @@ class Pricing(BaseModel):
 @admin.post("/admin/invitations")
 def invite(body: Invitation, response: Response, actor=office, db=Depends(get_db),
            key: str = Header(alias="Idempotency-Key", min_length=8, max_length=64)):
-    require(actor.role == "owner" or body.role == "learner", "FORBIDDEN", "Owner required", 403)
+    require((actor.role == "owner" and body.role != "learner")
+            or (actor.role == "staff" and body.role == "learner"),
+            "FORBIDDEN", "Staff invite learners; owner manages staff and instructors", 403)
     response.headers["Cache-Control"] = "no-store"
     request_key = f"{actor.id}:{key}"
     learner = None
@@ -96,9 +98,16 @@ def activate(body: Activation, db=Depends(get_db)):
     require(user and not user.deleted_at and not user.is_active and user.password_hash == "!",
             "INVALID_INVITE", "Invalid invitation", 409)
     if user.role == "learner":
-        require(db.scalar(select(Learner.id).where(Learner.user_id == uid, Learner.deleted_at.is_(None),
-                Learner.status == "active", Learner.email == user.email)),
+        learner_id = db.scalar(select(Learner.id).where(Learner.user_id == uid, Learner.deleted_at.is_(None),
+                Learner.status == "active", Learner.email == user.email))
+        require(learner_id,
                 "INVALID_INVITE", "Contact changed", 409)
+        from app.modules.enrollment.models import ConversionReceipt, Enrollment
+        enrollment_ids = select(Enrollment.id).where(Enrollment.learner_id == learner_id)
+        receipts = db.scalars(select(ConversionReceipt).where(
+            ConversionReceipt.enrollment_id.in_(enrollment_ids)).with_for_update()).all()
+        for receipt in receipts:
+            receipt.activation_state = "active"
     user.password_hash = hash_password(password)
     user.is_active = True
     db.commit()

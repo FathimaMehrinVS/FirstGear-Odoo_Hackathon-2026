@@ -41,6 +41,8 @@ def list_courses(db: Session) -> list[Course]:
 
 
 def create_enquiry(db: Session, body: EnquiryCreate, actor=None) -> Enquiry:
+    from app.core.errors import require
+    require(actor is not None and actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
     if body.course_id is not None:
         get_course(db, body.course_id)
     enquiry = Enquiry(**body.model_dump(), created_by=getattr(actor, "id", None))
@@ -58,7 +60,7 @@ def list_enquiries(db: Session, status: str | None = None, source: str | None = 
         statement = statement.where(Enquiry.source == source)
     if search and search.strip():
         term = f"%{search.strip()}%"
-        statement = statement.where(or_(Enquiry.full_name.ilike(term), Enquiry.phone.ilike(term)))
+        statement = statement.where(or_(Enquiry.full_name.ilike(term), Enquiry.phone.ilike(term), Enquiry.email.ilike(term)))
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
     items = list(db.scalars(statement.order_by(Enquiry.created_at.desc()).offset(offset).limit(limit)).all())
     return {"items": items, "total": total}
@@ -117,11 +119,13 @@ def front_office_summary(db: Session) -> dict:
     }
 
 
-def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
-    enquiry = db.get(Enquiry, enquiry_id)
+def update_enquiry(db: Session, enquiry_id: int, changes: dict, actor=None) -> Enquiry:
+    from app.core.errors import require
+    require(actor is not None and actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
+    enquiry = db.scalar(select(Enquiry).where(Enquiry.id == enquiry_id).with_for_update())
     if enquiry is None:
         raise _error(404, "NOT_FOUND", "Enquiry was not found.")
-    allowed_fields = {"full_name", "phone", "source", "preferred_time", "follow_up_on",
+    allowed_fields = {"full_name", "phone", "email", "source", "preferred_time", "follow_up_on",
                       "lost_reason", "notes", "status"}
     if set(changes) - allowed_fields:
         raise _error(422, "VALIDATION_ERROR", "Only contact, follow-up, and lost fields can be edited.")
@@ -133,6 +137,13 @@ def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
     lost_reason = changes.get("lost_reason", enquiry.lost_reason)
     if requested_status == "lost" and not (lost_reason and lost_reason.strip()):
         raise _error(422, "VALIDATION_ERROR", "A reason is required when marking an enquiry lost.")
+    if "email" in changes and enquiry.learner_id is not None:
+        learner = db.scalar(select(Learner).where(Learner.id == enquiry.learner_id,
+            Learner.deleted_at.is_(None)).with_for_update())
+        if learner and learner.user_id:
+            raise _error(409, "ACCOUNT_CONFLICT", "Use account recovery to change a linked login email.")
+        if learner:
+            learner.email = changes["email"]
     for key, value in changes.items():
         setattr(enquiry, key, value)
     db.commit()
@@ -141,8 +152,11 @@ def update_enquiry(db: Session, enquiry_id: int, changes: dict) -> Enquiry:
 
 
 def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None, idempotency_key: str | None = None) -> dict:
+    from app.core.errors import require
     from app.modules.scheduling.models import Lesson
     from app.modules.scheduling.service import utc
+
+    require(actor is not None and actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
 
     enquiry = db.scalar(select(Enquiry).where(Enquiry.id == enquiry_id).with_for_update())
     if enquiry is None:
@@ -168,10 +182,16 @@ def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None, ide
     if learner and learner.status != "prospect":
         raise _error(409, "DUPLICATE_LEARNER", "A learner with this phone number already exists.", {"learner_id": learner.id})
     if learner is None:
-        learner = Learner(full_name=enquiry.full_name, phone=enquiry.phone, date_of_birth=body.date_of_birth, pickup_address=body.pickup_address or enquiry.pickup_address, prefers_female_instructor=body.prefers_female_instructor, status="prospect")
+        learner = Learner(full_name=enquiry.full_name, phone=enquiry.phone, email=enquiry.email,
+            date_of_birth=body.date_of_birth, pickup_address=body.pickup_address or enquiry.pickup_address,
+            prefers_female_instructor=body.prefers_female_instructor, status="prospect")
         db.add(learner)
         db.flush()
     enquiry.learner_id = learner.id
+    if enquiry.email and learner.email and enquiry.email.strip().lower() != learner.email.strip().lower():
+        raise _error(409, "ACCOUNT_CONFLICT", "Enquiry email differs from linked prospect email.")
+    if enquiry.email and not learner.email:
+        learner.email = enquiry.email
     enquiry.wants_trial = True
     enquiry.status = "trial_scheduled"
     if enquiry.course_id is None:
@@ -202,7 +222,10 @@ def book_trial(db: Session, enquiry_id: int, body: TrialRequest, actor=None, ide
 
 
 def convert_enquiry(db: Session, enquiry_id: int, body: ConvertRequest, actor=None) -> dict:
+    from app.core.errors import require
     from app.modules.enrollment.service import activate_and_enroll
+
+    require(actor is not None and actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
 
     enquiry = db.scalar(select(Enquiry).where(Enquiry.id == enquiry_id).with_for_update())
     if enquiry is None:
@@ -213,12 +236,27 @@ def convert_enquiry(db: Session, enquiry_id: int, body: ConvertRequest, actor=No
     if enquiry.learner_id is None:
         raise _error(409, "INVALID_TRANSITION", "A linked trial learner is required before conversion.")
     get_course(db, course_id)
+    learner = db.scalar(select(Learner).where(Learner.id == enquiry.learner_id,
+        Learner.deleted_at.is_(None)).with_for_update())
+    if learner is None:
+        raise _error(404, "NOT_FOUND", "Linked prospect was not found.")
+    identity = {
+        "full_name": body.full_name or enquiry.full_name,
+        "phone": body.phone or enquiry.phone,
+        "email": body.email or enquiry.email or learner.email,
+    }
+    if not identity["email"]:
+        raise _error(422, "CONTACT_REQUIRED", "Confirm learner email before conversion.")
     try:
         result = activate_and_enroll(
             db, actor, enquiry.id, enquiry.learner_id, course_id,
             key=f"enquiry-conversion-{enquiry.id}",
             primary_instructor_id=body.primary_instructor_id,
+            identity=identity,
         )
+        enquiry.full_name = identity["full_name"].strip()
+        enquiry.phone = identity["phone"]
+        enquiry.email = identity["email"].strip().lower()
         enquiry.status = "converted"
         db.flush()
         db.commit()

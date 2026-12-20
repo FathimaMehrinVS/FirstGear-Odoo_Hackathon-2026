@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Clock3, FileText, UserRound } from 'lucide-react';
+import { ArrowLeft, Clock3, UserRound } from 'lucide-react';
 import { createParentLink, getLearner, getLearnerHistory, listInvoices } from '../services/front-office';
 import type { Invoice, LearnerHistoryItem } from '../types';
 import { DataTable, type DataColumn } from '@/shared/components/data-table';
@@ -13,11 +13,13 @@ import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { formatDateTime } from '@/shared/lib/format';
 import { LessonsTab, ProgressTab } from '@/modules/training/Training';
+import { useAuth } from '@/shared/auth/auth-context';
 
-type DetailTab = 'Overview' | 'Billing' | 'Timeline' | 'Lessons' | 'Progress' | 'Licence';
-const tabs: DetailTab[] = ['Overview', 'Billing', 'Timeline', 'Lessons', 'Progress', 'Licence'];
+type DetailTab = 'Overview' | 'Billing' | 'Timeline' | 'Lessons' | 'Progress';
+const tabs: DetailTab[] = ['Overview', 'Billing', 'Timeline', 'Lessons', 'Progress'];
 
 export function LearnerDetailPage() {
+  const { user } = useAuth();
   const { id = '' } = useParams();
   const learnerId = Number(id);
   const [activeTab, setActiveTab] = useState<DetailTab>('Overview');
@@ -41,7 +43,7 @@ export function LearnerDetailPage() {
   return <div>
     <div className="back-row"><Link className="back-link" to="/learners"><ArrowLeft /> Learners</Link></div>
     <PageHeader eyebrow="LEARNER RECORD" title={learner.fullName} description={`${learner.course} · Learner #${learner.id}`} action={<div className="header-actions"><StatusBadge status={learner.status} /></div>} />
-    <ParentSharing key={learnerId} learnerId={learnerId} />
+    {user?.role === 'staff' && <ParentSharing key={learnerId} learnerId={learnerId} />}
     <section className="panel detail-hero"><span className="detail-avatar">{learner.fullName.split(' ').map((part) => part[0]).slice(0,2).join('')}</span><div><h2>{learner.fullName}</h2><p>{learner.phone} · {learner.email}</p></div></section>
     <section className="detail-metrics metric-gap"><div className="detail-metric"><span>Course progress</span><strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined ? `${learner.lessonsCompleted} / ${learner.lessonsTotal} lessons` : 'Not available'}</strong>{learner.lessonsCompleted !== undefined && learner.lessonsTotal !== undefined && <div className="progress-track progress-spaced"><span style={{ width: `${learner.lessonsTotal ? Math.min(100, Math.round(learner.lessonsCompleted / learner.lessonsTotal * 100)) : 0}%` }} /></div>}</div><div className="detail-metric"><span>Balance due</span><strong>{learner.balanceDue === undefined ? 'Not available' : <Money amount={learner.balanceDue} />}</strong><small className="table-secondary">Across open invoices</small></div><div className="detail-metric"><span>Next lesson</span><strong>{learner.nextLesson ? formatDateTime(learner.nextLesson) : 'Not available'}</strong></div></section>
     <section className="panel detail-panel">
@@ -51,7 +53,6 @@ export function LearnerDetailPage() {
       {activeTab === 'Timeline' && (historyQuery.isError ? <ErrorCard title="Timeline unavailable" message="Learner activity could not be loaded." onRetry={() => void historyQuery.refetch()} /> : historyQuery.isLoading ? <div className="loading-row">Loading learner activity…</div> : historyQuery.data?.length ? <div className="timeline-list">{historyQuery.data.map((item: LearnerHistoryItem, index) => <div className="timeline-entry" key={`${item.kind}-${item.occurredAt}-${index}`}><span className="timeline-dot" /><div><strong>{item.title}</strong><p>{item.detail ? `${item.detail} · ` : ''}{formatDateTime(item.occurredAt)}</p></div></div>)}</div> : <div className="integration-placeholder"><Clock3 /><strong>No activity recorded yet.</strong><p>Enquiries, lessons, invoices and payments will appear here as the learner journey progresses.</p></div>)}
       {activeTab === 'Lessons' && <div className="fg-training"><LessonsTab learnerId={learnerId} /></div>}
       {activeTab === 'Progress' && <div className="fg-training"><ProgressTab learnerId={learnerId} /></div>}
-      {activeTab === 'Licence' && <div className="integration-placeholder"><FileText /><strong>Licence tab is reserved for Compliance.</strong><p>Member 3’s licence component will plug into this learner record.</p></div>}
     </section>
   </div>;
 }

@@ -1,11 +1,11 @@
 import type { Enquiry, Invoice, Learner } from '../types';
 
 export const demoEnquiries: Enquiry[] = [
-  { id: 101, fullName: 'Aisha Khan', phone: '+91 98765 43210', course: 'Car Learner Course', source: 'WhatsApp', status: 'trial_scheduled', createdAt: '2026-12-19T04:45:00Z', followUpAt: '2026-12-20T05:00:00Z' },
-  { id: 102, fullName: 'Rohan Mehta', phone: '+91 98220 11223', course: 'Two-Wheeler Course', source: 'Walk-in', status: 'new', createdAt: '2026-12-19T05:45:00Z' },
-  { id: 103, fullName: 'Sara Patel', phone: '+91 97654 21098', course: 'Car Learner Course', source: 'Phone call', status: 'contacted', createdAt: '2026-12-18T09:15:00Z', followUpAt: '2026-12-20T04:30:00Z' },
-  { id: 104, fullName: 'Kabir Desai', phone: '+91 98810 33002', course: 'Refresher Lesson', source: 'Phone call', status: 'trial_done', createdAt: '2026-12-17T08:00:00Z' },
-  { id: 105, fullName: 'Mira Joshi', phone: '+91 98123 40055', course: 'Car Learner Course', source: 'Phone call', status: 'new', createdAt: '2026-12-16T07:30:00Z' },
+  { id: 101, fullName: 'Aisha Khan', phone: '+91 98765 43210', email: '', course: 'Car Learner Course', source: 'WhatsApp', status: 'trial_scheduled', createdAt: '2026-12-19T04:45:00Z', followUpAt: '2026-12-20T05:00:00Z' },
+  { id: 102, fullName: 'Rohan Mehta', phone: '+91 98220 11223', email: '', course: 'Two-Wheeler Course', source: 'Walk-in', status: 'new', createdAt: '2026-12-19T05:45:00Z' },
+  { id: 103, fullName: 'Sara Patel', phone: '+91 97654 21098', email: '', course: 'Car Learner Course', source: 'Phone call', status: 'contacted', createdAt: '2026-12-18T09:15:00Z', followUpAt: '2026-12-20T04:30:00Z' },
+  { id: 104, fullName: 'Kabir Desai', phone: '+91 98810 33002', email: '', course: 'Refresher Lesson', source: 'Phone call', status: 'trial_done', createdAt: '2026-12-17T08:00:00Z' },
+  { id: 105, fullName: 'Mira Joshi', phone: '+91 98123 40055', email: '', course: 'Car Learner Course', source: 'Phone call', status: 'new', createdAt: '2026-12-16T07:30:00Z' },
 ];
 
 export const demoLearners: Learner[] = [

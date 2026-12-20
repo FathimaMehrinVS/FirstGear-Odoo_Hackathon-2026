@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+import re
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -109,7 +110,49 @@ def sign_enrollment(db: Session, enrollment_id: int, signed_name: str, actor=Non
     return enrollment
 
 
-def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, primary_instructor_id=None):
+def _conversion_identity(db, learner, values, *, apply: bool):
+    """Validate contact details supplied by the CRM owner of the outer conversion transaction."""
+    from app.core.errors import require
+    from app.modules.auth.models import User
+
+    require(isinstance(values, dict) and set(values) == {"full_name", "phone", "email"},
+            "INVALID_PROFILE", "Provide learner full_name, phone and email", 422)
+    full_name = values["full_name"].strip() if isinstance(values["full_name"], str) else ""
+    email = values["email"].strip().lower() if isinstance(values["email"], str) else ""
+    raw_phone = values["phone"] if isinstance(values["phone"], str) else ""
+    phone = "".join(character for character in raw_phone if character.isdigit())
+    if len(phone) == 12 and phone.startswith("91"):
+        phone = phone[2:]
+    require(2 <= len(full_name) <= 120, "INVALID_PROFILE", "Enter a valid learner name", 422)
+    require(len(email) <= 160 and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email),
+            "INVALID_EMAIL", "Provide a valid learner email", 422)
+    require(len(phone) == 10, "INVALID_PHONE", "Provide a valid Indian mobile number", 422)
+
+    other_user = db.scalar(select(User.id).where(func.lower(User.email) == email,
+        User.id != learner.user_id if learner.user_id is not None else True))
+    other_learner = db.scalar(select(Learner.id).where(Learner.id != learner.id,
+        Learner.deleted_at.is_(None), func.lower(Learner.email) == email))
+    other_phone = db.scalar(select(Learner.id).where(Learner.id != learner.id,
+        Learner.phone == phone))
+    require(not other_user and not other_learner, "ACCOUNT_CONFLICT",
+            "Email already belongs to another account or learner", 409)
+    require(not other_phone, "DUPLICATE_LEARNER", "Phone already belongs to another learner", 409)
+
+    linked_user = db.get(User, learner.user_id, with_for_update=True) if learner.user_id else None
+    if linked_user:
+        require(not linked_user.deleted_at and linked_user.role == "learner"
+                and linked_user.email.strip().lower() == email,
+                "ACCOUNT_CONFLICT", "Supplied email does not match the linked learner account", 409)
+    if apply:
+        learner.full_name, learner.phone, learner.email = full_name, phone, email
+    else:
+        require((learner.full_name, learner.phone, (learner.email or "").strip().lower())
+                == (full_name, phone, email), "IDEMPOTENCY_CONFLICT",
+                "Conversion identity differs from the original request", 409)
+
+
+def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key,
+                        primary_instructor_id=None, identity=None):
     """C3. Caller owns the enquiry status change and the outer transaction."""
     from app.core.errors import require
     from app.modules.auth.models import User
@@ -119,7 +162,7 @@ def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, prima
     from app.modules.licensing.service import create_application
     from app.modules.scheduling.models import Lesson
 
-    require(actor.role in ("owner", "staff"), "FORBIDDEN", "Office access required", 403)
+    require(actor.role == "staff", "FORBIDDEN", "Staff access required", 403)
     require(key and len(key) <= 64, "INVALID_KEY", "Provide a conversion key")
     enquiry = db.get(Enquiry, enquiry_id, with_for_update=True)
     require(enquiry and enquiry.learner_id == learner_id, "NOT_FOUND", "Prospect not found", 404)
@@ -127,6 +170,8 @@ def activate_and_enroll(db, actor, enquiry_id, learner_id, course_id, key, prima
     learner = db.scalar(select(Learner).where(Learner.id == learner_id,
                         Learner.deleted_at.is_(None)).with_for_update())
     require(learner, "NOT_FOUND", "Prospect not found", 404)
+    if identity is not None:
+        _conversion_identity(db, learner, identity, apply=receipt is None)
     request_key = f"{actor.id}:{key}"
     if receipt:
         enrollment = get_enrollment(db, receipt.enrollment_id)

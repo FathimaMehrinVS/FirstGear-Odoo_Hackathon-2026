@@ -50,6 +50,7 @@ class Enquiry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone: Mapped[str] = mapped_column(String(15), nullable=False, index=True)
+    email: Mapped[str | None] = mapped_column(String(160))
     source: Mapped[str] = mapped_column(String(15), nullable=False)
     course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="RESTRICT"))
     has_learner_licence: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")

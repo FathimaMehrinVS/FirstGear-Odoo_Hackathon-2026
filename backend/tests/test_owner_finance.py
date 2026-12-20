@@ -12,6 +12,30 @@ from app.modules.learners.models import Learner
 from app.modules.scheduling.models import Lesson
 
 
+def test_learner_invoice_reads_are_self_scoped(client, db, make_user, make_learner, make_enrollment):
+    from app.core.security import create_access_token
+    from app.modules.billing.service import create_course_invoice
+    from app.modules.crm.models import Course
+
+    user = make_user("learner")
+    learner = make_learner(user_id=user.id, email=user.email)
+    enrollment = make_enrollment(learner)
+    course = db.get(Course, enrollment.course_id)
+    invoice = create_course_invoice(db, learner, enrollment, course, commit=False)
+    other = make_learner(email="private-invoice@example.test")
+    other_enrollment = make_enrollment(other)
+    other_invoice = create_course_invoice(db, other, other_enrollment,
+                                          db.get(Course, other_enrollment.course_id), commit=False)
+    db.commit()
+    headers = {"Authorization": "Bearer " + create_access_token(user.id, user.password_hash)}
+
+    listed = client.get("/v1/invoices", headers=headers,
+                        params={"learner_id": other.id}).json()
+    assert [item["id"] for item in listed["items"]] == [invoice.id]
+    assert client.get(f"/v1/invoices/{invoice.id}", headers=headers).status_code == 200
+    assert client.get(f"/v1/invoices/{other_invoice.id}", headers=headers).status_code == 404
+
+
 def test_scope_and_credits(client, db, factory, make_instructor, make_enrollment, auth_headers):
     teacher = make_instructor()
     enr = make_enrollment()
@@ -92,17 +116,39 @@ def test_conversion_handoff(db, make_enrollment, make_learner, make_user, make_i
     factory(Lesson, instructor_id=make_instructor().id, learner_id=prospect.id, starts_at=now-timedelta(hours=1),
             ends_at=now, status="completed", lesson_type="trial", idempotency_key=f"trial-enquiry-{enquiry.id}")
     db.commit()
+    verified_email = prospect.email
+    prospect.email = None  # New CRM prospects currently have no email capture field.
+    db.commit()
+    with pytest.raises(AppError) as missing_email:
+        activate_and_enroll(*args)
+    assert missing_email.value.status == 422
+    assert missing_email.value.code == "CONTACT_REQUIRED"
+    assert prospect.status == "prospect" and prospect.user_id is None
+    prospect.email = verified_email
+    db.commit()
+    collision = make_learner(email="already-used@example.test")
+    identity = {"full_name": prospect.full_name, "phone": prospect.phone,
+                "email": prospect.email}
+    with pytest.raises(AppError) as duplicate_identity:
+        activate_and_enroll(*args, identity={**identity, "email": collision.email})
+    assert duplicate_identity.value.status == 409
+    assert prospect.status == "prospect" and prospect.user_id is None
+    owner = make_user("owner")
+    with pytest.raises(AppError) as owner_denied:
+        activate_and_enroll(db, owner, enquiry.id, prospect.id, course_id, "owner-convert")
+    assert owner_denied.value.status == 403
+    assert prospect.user_id is None
     with monkeypatch.context() as patch:
         def fail(*args, **kwargs):
             raise RuntimeError("Invoice failure")
         patch.setattr(service, "create_course_invoice", fail)
         with pytest.raises(RuntimeError):
-            activate_and_enroll(*args)
+            activate_and_enroll(*args, identity=identity)
         db.rollback()
         assert prospect.user_id is None and db.get(ConversionReceipt, enquiry.id) is None
-    result = activate_and_enroll(*args)
+    result = activate_and_enroll(*args, identity=identity)
     assert result["activation_state"] == "pending"
     enquiry.status = "converted"
     db.commit()
     make_enrollment(prospect)
-    assert activate_and_enroll(*args) == result
+    assert activate_and_enroll(*args, identity=identity) == result

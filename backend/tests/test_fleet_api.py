@@ -51,19 +51,22 @@ def test_vehicle_lifecycle(api):
     assert client.post(URL, json=CAR).status_code == 201
     assert client.get(URL, params={"page_size": 1, "page": 2}).json()["items"][0]["id"] == 2
     actor.role = "staff"
-    assert client.post(URL, json=dict(CAR, registration_no="MH12XY2222")).status_code == 201
-    assert client.patch(url, json={"display_name": "Scooter 2"}).status_code == 200
+    assert client.post(URL, json=dict(CAR, registration_no="MH12XY2222")).status_code == 403
+    assert client.patch(url, json={"display_name": "Scooter 2"}).status_code == 403
     assert client.delete(url).status_code == 403
-    assert client.patch(url + "/status", json={"status": "in_service"}).status_code == 200
+    assert client.patch(url + "/status", json={"status": "in_service"}).status_code == 403
+    assert client.get(url).status_code == 200
     result = client.get(URL, params={"status": "in_service", "vehicle_type": "scooter"}).json()
-    assert result["total"] == 1 and result["items"][0]["id"] == 1
+    assert result["total"] == 0
+    actor.role = "owner"
+    assert client.patch(url + "/status", json={"status": "in_service"}).status_code == 200
     actor.role = "learner"
     assert client.get(URL).status_code == 403
     assert client.get(URL + "/availability", params=SLOT).status_code == 403
     actor.role = "owner"
     assert client.delete(url).status_code == 204
     assert client.get(url).status_code == client.delete(url).status_code == 404
-    assert client.get(URL).json()["total"] == 2
+    assert client.get(URL).json()["total"] == 1
     with Session(engine) as db:
         assert db.get(Vehicle, 1).deleted_at is not None
 
@@ -111,13 +114,14 @@ def test_availability_and_assigned_vehicle_guards(api):
     with engine.begin() as conn:
         conn.execute(text("UPDATE lessons SET status='completed' WHERE id=8"))
     assert free() == []
+    assert client.patch(url + "/status", json={"status": "breakdown"}).status_code == 403
+    actor.role = "owner"
     assert client.patch(url + "/status", json={"status": "breakdown"}).status_code == 200
     assert free(exclude_lesson_id=7) == []
 
 
 def test_paper_and_service_flags(api):
     client, actor, _ = api
-    actor.role = "staff"
     today = datetime.now(LOCAL).date()
 
     def due(days):
@@ -139,6 +143,9 @@ def test_paper_and_service_flags(api):
     assert updated["status"] == "in_service"
     assert updated["due_flags"]["insurance_expires_on"] is None
     assert updated["due_flags"]["puc_expires_on"] == "red"
+    actor.role = "staff"
+    assert client.post(URL, json=dict(data, registration_no="MH12AA9988")).status_code == 403
+    assert client.patch(URL + "/1", json={"status": "active"}).status_code == 403
     actor.role = "instructor"
     assert client.post(URL, json=data).status_code == 403
     assert client.patch(URL + "/1", json={"status": "active"}).status_code == 403

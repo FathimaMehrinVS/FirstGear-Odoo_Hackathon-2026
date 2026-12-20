@@ -1,6 +1,6 @@
 import { RecoveryButton } from './account-menu';
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ArrowRight, CalendarDays, CarFront, CreditCard, ShieldCheck, UsersRound } from 'lucide-react';
 import { home, useAuth } from './auth-context';
@@ -10,6 +10,7 @@ import './login-depth.css';
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -28,6 +29,7 @@ export function LoginPage() {
       <section className="login-card">
         <span className="login-kicker"><span />YOUR FIRSTGEAR WORKSPACE</span>
         <h2>Welcome back.</h2><p>Sign in and put your day in motion.</p>
+        {location.state?.activationSuccess && <p className="activation-login-success" role="status"><ShieldCheck size={16} />Your account is active. Sign in with your new password.</p>}
         <form onSubmit={async event => {
           event.preventDefault();
           if (submitting.current) return;

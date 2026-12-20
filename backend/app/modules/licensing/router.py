@@ -16,7 +16,7 @@ from . import service
 from .models import LicenceApplication, LicenceTestAttempt
 
 router = APIRouter(prefix="/licences", tags=["Licensing"])
-office = Depends(require_roles("staff", "owner"))
+office = Depends(require_roles("staff"))
 reader = Depends(require_roles("learner", "staff", "owner"))
 
 

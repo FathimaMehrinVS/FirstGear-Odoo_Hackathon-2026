@@ -5,12 +5,14 @@ export type Enquiry = {
   id: number;
   fullName: string;
   phone: string;
+  email: string;
   course: string;
   source: EnquirySource;
   status: EnquiryStatus;
   createdAt: string;
   followUpAt?: string;
   trialAt?: string;
+  trialStatus?: string;
   pickupAddress?: string;
   convertedLearnerId?: number;
 };
