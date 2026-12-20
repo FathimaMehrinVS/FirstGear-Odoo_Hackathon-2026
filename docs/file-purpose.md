@@ -63,6 +63,23 @@ Paths are relative to the repository root.
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |
 | `docs/action-log.md` | Records completed work, test results and main synchronization history. |
 
+## Instructor attendance
+
+| File | Purpose |
+| --- | --- |
+| `backend/app/modules/instructors/models.py` | Stores daily instructor attendance separately from scheduling leave. |
+| `backend/app/modules/instructors/service.py` | Resolves an instructor's own daily status, records it, and returns the staff attendance roster. |
+| `backend/app/modules/instructors/router.py` | Exposes instructor self-attendance and month-bounded history endpoints plus read-only staff attendance. |
+| `backend/alembic/versions/0012_instructor_attendance.py` | Creates the unique daily attendance table and status constraints. Not yet applied to any database. |
+| `frontend/src/modules/training/InstructorAttendance.tsx` | Lets an instructor record or update their own present/absent status for today. |
+| `frontend/src/modules/training/instructor-attendance.css` | Styles the instructor attendance page and status badges. |
+| `frontend/src/modules/training/InstructorTabs.tsx` | Provides shared My Day and Attendance navigation for the instructor portal. |
+| `frontend/src/modules/training/instructor-tabs.css` | Styles the instructor portal tabs. |
+| `frontend/src/App.tsx` | Registers the instructor attendance route and exposes it in the mobile navigation. |
+| `frontend/src/modules/training/InstructorPanel.tsx` | Shows daily attendance read-only in the staff instructor roster and keeps instructor registration for owners. |
+| `frontend/src/modules/training/routes.tsx` | Adds the instructor-only `/m/attendance` route. |
+| `frontend/src/modules/training/Training.tsx` | Adds the shared instructor tabs above the My Day view. |
+
 The ignored `backend/.venv/` directory contains local Python dependencies. Temporary migration test files are removed after the check.
 
 ## Team references received from M2

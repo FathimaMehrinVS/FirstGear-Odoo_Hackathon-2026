@@ -168,3 +168,13 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 1. Added Vercel static output and SPA fallback configuration in `frontend/vercel.json`; API base URL remains a Vercel environment variable so the Render origin is not hard-coded.
 2. Added `docs/deployment.md` with Render service commands, required production variables, Vercel settings and database preflight steps. No production migration or seed was run.
 3. Pulled the latest 16 commits from `origin/main`, including parking practice functionality and migration `0010_parking_attempts`. Updated the deployment guide to the new Alembic head. No test suite was run at the user's request; no database seed or migration was run.
+
+## Instructor attendance – backend foundation
+
+1. Added a daily attendance table with one present/absent status per instructor and school date. Instructor self-service is restricted to recording the current date; staff can read the roster for a selected date.
+2. Kept the absence scheduling API separate from daily attendance. The staff roster UI no longer offers a status/absence recording control; instructors will record their own daily status on the instructor portal.
+3. Added Alembic revision `0012_instructor_attendance` after the main branch's `0011_merge_enquiry_and_parking` revision. It has not been applied to Supabase. No tests or migrations were run in this step.
+4. Added an instructor-only My attendance page and read-only attendance status to the training operations instructor list. Staff roster shows Present, Absent or Not recorded for the selected schedule date.
+5. Added a bounded instructor-owned attendance history endpoint for calendar month views.
+6. Reworked the instructor navigation into My Day and Attendance tabs. Attendance includes Mark Attendance for today and a month calendar with green present days and red absent days; prior dates are view-only.
+7. Registered `/m/attendance` in the main `App.tsx` router after finding the tab destination was not registered there. Added Attendance to the instructor mobile navigation as well.
