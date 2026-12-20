@@ -128,3 +128,9 @@ Frontend files listed in `FRONTEND_HANDOFF.md`; this log and that handoff were u
 - Updated Owner dashboard/report cards, report panel, filters and course breakdown to use the FirstGear orange accent consistently. Existing live API data and report interactions are unchanged.
 - Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory.
 
+# 2026-12-19 — Themed Owner report date controls
+
+- Replaced the two native browser date inputs in the Owner business report with a custom calendar popover matching FirstGear's dark/orange styling. It supports month navigation, selection, today shortcut, outside-click and Escape dismissal, and reports the same `YYYY-MM-DD` values to the unchanged reports API.
+- Made the report panel's orange top accent and border more visible. No metrics or API behavior changed.
+- Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory. Browser visual inspection remains unavailable in this session.
+
