@@ -2,7 +2,7 @@ from decimal import Decimal
 from datetime import date, time
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -54,6 +54,11 @@ class AvailabilityUpdate(BaseModel):
     overrides: list[DateOverride] = Field(default_factory=list, max_length=365)
 
 
+class AttendanceUpdate(BaseModel):
+    date: date
+    status: Literal["present", "absent"]
+
+
 @router.get("/me/availability")
 def my_availability(actor=Depends(require_roles("instructor")), db=Depends(get_db)):
     return service.get_windows(db, actor)
@@ -64,6 +69,38 @@ def update_my_availability(body: AvailabilityUpdate,
                            actor=Depends(require_roles("instructor")), db=Depends(get_db)):
     values = body.model_dump(mode="json")
     return service.set_windows(db, actor, values["weekly"], values["overrides"], body.version)
+
+
+@router.get("/me/attendance")
+def my_attendance(attendance_date: date = Query(alias="date"),
+                  actor=Depends(require_roles("instructor")), db=Depends(get_db)):
+    return service.get_my_attendance(db, actor, attendance_date)
+
+
+@router.get("/me/attendance/history")
+def my_attendance_history(from_date: date = Query(alias="from"),
+                          to_date: date = Query(alias="to"),
+                          actor=Depends(require_roles("instructor")), db=Depends(get_db)):
+    require(from_date <= to_date, "VALIDATION_ERROR", "Attendance date range is invalid")
+    require((to_date - from_date).days < 31, "VALIDATION_ERROR",
+            "Attendance history can be requested for one calendar month at a time")
+    return service.attendance_history(db, actor, from_date, to_date)
+
+
+@router.put("/me/attendance")
+def record_my_attendance(body: AttendanceUpdate,
+                         actor=Depends(require_roles("instructor")), db=Depends(get_db)):
+    today = service.LOCAL.now().date()
+    require(body.date == today, "VALIDATION_ERROR", "Attendance can only be recorded for today")
+    result = service.record_my_attendance(db, actor, body.date, body.status)
+    db.commit()
+    return result
+
+
+@router.get("/attendance")
+def attendance_roster(attendance_date: date = Query(alias="date"), actor=staff,
+                      db=Depends(get_db)):
+    return service.attendance_roster(db, attendance_date)
 
 
 @router.post("", status_code=201)
