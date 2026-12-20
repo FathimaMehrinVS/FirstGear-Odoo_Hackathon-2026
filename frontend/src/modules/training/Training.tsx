@@ -1,5 +1,5 @@
 import { AccountMenu } from '@/shared/auth/account-menu'
-import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, Gauge, Sparkles, UserRound, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, Sparkles, UserRound, X } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
 import { useEffect, useId, useRef, useState } from "react"
@@ -12,6 +12,8 @@ type Slot = { starts_at:string; instructor_ids:number[]; vehicle_ids:number[] }
 type Progress = { skill_id:number; name:string; rating:number; trend:number|null; remarks:string|null }
 type Balance = { remaining:number; booked:number; consumed:number }
 type EnrollmentOption = { id:number; learner:string; course:string }
+type LearnerPayment = { id:number; amount:string; method:string; reference_no:string|null; paid_at:string }
+type LearnerInvoice = { id:number; invoice_no:string; issue_date:string; total_amount:string; amount_paid:string; balance_due:string; status:string; payments:LearnerPayment[] }
 const zone = "Asia/Kolkata"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: zone })
 const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zone, dateStyle:"medium",timeStyle:"short" })
@@ -93,6 +95,31 @@ export function LessonsTab({learnerId}:{learnerId:number}) {
   return <section><h2>Lesson history</h2>{q.error?.message || (q.isPending ? "Loading…" : !q.data?.length && "No lessons")}
     {q.data?.map(l=><p key={l.id}>{time(l.starts_at)} · {l.status}</p>)}</section>
 }
+
+function LearnerAccounts({learnerId,api}:{learnerId:number;api:<T,>(path:string,init?:RequestInit)=>Promise<T>}) {
+  const invoices=useQuery({queryKey:["learner-fees",learnerId],queryFn:async()=>{
+    const first=await api<{items:LearnerInvoice[];total:number}>("/invoices?limit=100&offset=0")
+    const pages=await Promise.all(Array.from({length:Math.max(0,Math.ceil(first.total/100)-1)},(_,index)=>api<{items:LearnerInvoice[];total:number}>(`/invoices?limit=100&offset=${(index+1)*100}`)))
+    return {total:first.total,items:[...first.items,...pages.flatMap(page=>page.items)]}
+  }})
+  const rows=invoices.data?.items??[]
+  const activeInvoices=rows.filter(invoice=>invoice.status!=="void")
+  const paid=activeInvoices.reduce((sum,invoice)=>sum+Number(invoice.amount_paid),0)
+  const due=activeInvoices.reduce((sum,invoice)=>sum+Number(invoice.balance_due),0)
+  const money=(value:string|number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(value)||0)
+  return <section className="learner-panel learner-accounts-panel" aria-labelledby="learner-accounts-title">
+    <div className="learner-panel-heading"><div><span className="learner-kicker">YOUR FEES, IN ONE PLACE</span><h2 id="learner-accounts-title">Accounts &amp; payments.</h2><p className="learner-muted">Review invoices, amounts paid and every payment recorded by your school.</p></div><span className="learner-heading-icon"><ReceiptText/></span></div>
+    {invoices.isPending?<p className="learner-muted">Loading fee history…</p>:invoices.isError?<div className="learner-fees-error"><p role="alert">Fee history could not be loaded. Please try again.</p><button type="button" onClick={()=>void invoices.refetch()}>Try again</button></div>:<>
+      <div className="learner-fee-summary"><article><span><CreditCard/> Paid on valid invoices</span><strong>{money(paid)}</strong></article><article><span><ReceiptText/> Balance due</span><strong>{money(due)}</strong></article><article><span>Invoices</span><strong>{invoices.data?.total??rows.length}</strong></article></div>
+      {rows.length===0?<div className="learner-empty learner-fees-empty"><ReceiptText/><p>No invoices have been issued to your account yet.</p></div>:<div className="learner-invoice-list">{rows.map(invoice=><article className="learner-invoice-card" key={invoice.id}>
+        <header><div><span className="learner-kicker">INVOICE {invoice.invoice_no}</span><strong>Issued {new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:zone}).format(new Date(`${invoice.issue_date}T12:00:00+05:30`))}</strong></div><span className={`learner-invoice-status ${invoice.status}`}>{invoice.status.replaceAll("_"," ")}</span></header>
+        <div className="learner-invoice-totals"><span>Total<strong>{money(invoice.total_amount)}</strong></span><span>Paid<strong>{money(invoice.amount_paid)}</strong></span><span>Due<strong>{money(invoice.status==="void"?0:invoice.balance_due)}</strong></span></div>
+        {invoice.payments.length>0&&<div className="learner-payment-history"><h3>Payment history</h3>{invoice.payments.slice().sort((a,b)=>Date.parse(b.paid_at)-Date.parse(a.paid_at)).map(payment=><div className="learner-payment-row" key={payment.id}><span className="learner-payment-mark"><CreditCard/></span><div><strong>{money(payment.amount)}</strong><small>{time(payment.paid_at)} · {payment.method.toUpperCase()}{payment.reference_no?` · Ref ${payment.reference_no}`:""}</small></div><span className="learner-payment-confirmed">Recorded</span></div>)}</div>}
+        {invoice.payments.length===0&&<p className="learner-no-payments">No payments recorded for this invoice yet.</p>}
+      </article>)}</div>}
+    </>}
+  </section>
+}
 // Phone browsers on a local network may not expose randomUUID.
 function bookingKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
@@ -136,7 +163,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
       api(path,{method,body:JSON.stringify(body),headers:path==="/lessons"?{"Idempotency-Key":key}:{}}),
     onSuccess:async()=>{
       setMoving(null);setCancelLesson(null);setSelected("");setKey(bookingKey())
-      await Promise.all(["lessons","availability","balance","learner","my-day","progress"].map(k=>cache.invalidateQueries({queryKey:[k]})))
+      await Promise.all(["lessons","availability","balance","learner","my-day","progress","learner-fees"].map(k=>cache.invalidateQueries({queryKey:[k]})))
     }
   })
   const cancelConfirmRef = useRef<HTMLButtonElement>(null)
@@ -174,6 +201,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
     {learner && <>
       <section className="learner-hero-card"><div className="learner-hero-copy"><span className="learner-kicker"><i /> READY FOR THE ROAD AHEAD</span><h2>{next ? "Your next drive is on the calendar." : "Your next chapter starts here."}</h2><p>{next ? "Next lesson · " + time(next.starts_at) : "Pick a time that works for you and book your next lesson."}</p><a className="learner-hero-cta" href="#book-lesson">Plan your next lesson <ArrowRight size={17} /></a></div><div className="learner-hero-visual" aria-hidden="true"><span className="learner-hero-orbit" /><span className="learner-hero-platform" /><CarFront /></div><div className="learner-hero-glint" aria-hidden="true" /></section>
       <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong className={!eid ? "learner-stat-small" : undefined}>{balance.data ? balance.data.remaining : !eid ? "Choose a course" : balance.isError ? "Unavailable" : "Loading…"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>BOOKED</small><strong>{balance.data ? balance.data.booked : summaryLessons ? summaryLessons.filter(l=>l.status==="scheduled").length : "—"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{summaryLessons ? summaryLessons.filter(l=>l.status==="completed").length : "—"}</strong></div></article></section>
+      {!previewLearner&&currentUser?.learner_id&&<LearnerAccounts learnerId={currentUser.learner_id} api={api}/>}
     </>}
     {!learner && counts && <div className="drive-numbers">{counts.map(([label,value])=>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>}
@@ -239,7 +267,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
           <span>{l.lesson_type==="test_day"?"Driving test":options.data?.find(o=>o.id===l.enrollment_id)?.course || (l.enrollment_id ? "Driving lesson" : "Trial")}</span>
         </div>
         {l.needs_attention && <strong role="alert">Lesson #{l.id} needs a substitute</strong>}
-        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null) && (instructor?
+        {!previewLearner && l.status==="scheduled" && l.lesson_type!=="test_day" && (instructor || l.enrollment_id != null || l.lesson_type==="trial") && (instructor?
           <form onSubmit={e=>{
             e.preventDefault()
             const data=new FormData(e.currentTarget)
@@ -251,13 +279,13 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
             <button disabled={action.isPending}>Complete</button>
             <button type="button" disabled={action.isPending} onClick={()=>{if(confirm("Mark learner absent?"))action.mutate({path:path+"/no-show"})}}>No-show</button>
           </form>:left>0 && <div className="actions">
-            <button disabled={action.isPending||left<10800000} onClick={()=>{setMoving(l);setEid(String(l.enrollment_id));setSelected("");window.scrollTo(0,0)}}>Move</button>
+            {l.enrollment_id != null && <button disabled={action.isPending||left<10800000} onClick={()=>{setMoving(l);setEid(String(l.enrollment_id));setSelected("");window.scrollTo(0,0)}}>Move</button>}
             <button disabled={action.isPending} onClick={()=>setCancelLesson(l)}>Cancel</button>
           </div>)}
       </article>
     })}
     </div>
-    {cancelLesson&&<div className="dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!action.isPending)setCancelLesson(null)}}><section className="form-dialog lesson-cancel-dialog" role="alertdialog" aria-modal="true" aria-labelledby="cancel-lesson-title" aria-describedby="cancel-lesson-description"><header className="dialog-header"><div><span className="eyebrow">SCHEDULE UPDATE</span><h2 id="cancel-lesson-title">Cancel this lesson?</h2><p>{time(cancelLesson.starts_at)}</p></div><button className="icon-button" aria-label="Close dialog" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}><X/></button></header><div className="dialog-body"><p id="cancel-lesson-description">{Date.parse(cancelLesson.starts_at)-Date.now()<10800000?"This lesson starts within three hours. Cancelling now will count it as a used lesson.":"The lesson will be removed from the schedule and its booking credit will be returned according to the cancellation policy."}</p>{Date.parse(cancelLesson.starts_at)-Date.now()<10800000&&<p className="cancel-policy-note"><Clock3 size={16}/> Less than three hours’ notice</p>}</div><footer className="dialog-footer"><button className="secondary-button" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}>Keep lesson</button><button ref={cancelConfirmRef} className="primary-button cancel-confirm-button" type="button" disabled={action.isPending} onClick={()=>action.mutate({path:"/lessons/"+cancelLesson.id+"/cancel",body:{}})}>{action.isPending?"Cancelling…":"Confirm cancellation"}</button></footer></section></div>}
+    {cancelLesson&&<div className="dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!action.isPending)setCancelLesson(null)}}><section className="form-dialog lesson-cancel-dialog" role="alertdialog" aria-modal="true" aria-labelledby="cancel-lesson-title" aria-describedby="cancel-lesson-description"><header className="dialog-header"><div><span className="eyebrow">SCHEDULE UPDATE</span><h2 id="cancel-lesson-title">Cancel this lesson?</h2><p>{time(cancelLesson.starts_at)}</p></div><button className="icon-button" aria-label="Close dialog" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}><X/></button></header><div className="dialog-body"><p id="cancel-lesson-description">{cancelLesson.lesson_type==="trial"?"Cancel this trial? The enquiry will return to Contacted so staff can follow up or book another trial.":Date.parse(cancelLesson.starts_at)-Date.now()<10800000?"This lesson starts within three hours. Cancelling now will count it as a used lesson.":"The lesson will be removed from the schedule and its booking credit will be returned according to the cancellation policy."}</p>{Date.parse(cancelLesson.starts_at)-Date.now()<10800000&&<p className="cancel-policy-note"><Clock3 size={16}/> Less than three hours’ notice</p>}</div><footer className="dialog-footer"><button className="secondary-button" type="button" disabled={action.isPending} onClick={()=>setCancelLesson(null)}>Keep lesson</button><button ref={cancelConfirmRef} className="primary-button cancel-confirm-button" type="button" disabled={action.isPending} onClick={()=>action.mutate({path:"/lessons/"+cancelLesson.id+"/cancel",body:{}})}>{action.isPending?"Cancelling…":"Confirm cancellation"}</button></footer></section></div>}
     {learner && currentUser?.learner_id && <ProgressTab learnerId={currentUser.learner_id} preview={previewLearner}/>}
   </div>
 }

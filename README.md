@@ -1,196 +1,224 @@
 # FirstGear Driving School Management System
 
-FirstGear DSMS is a web application for managing a driving school's learner journey, staff operations, teaching schedule, fleet, billing, licensing and learner practice. It combines an operations workspace with a learner workspace and a browser based 3D driving game.
+**Live application:** [first-gear-odoo-hackathon-2026.vercel.app](https://first-gear-odoo-hackathon-2026.vercel.app)
 
-> **Project status:** This repository contains an integrated prototype. Frontend compilation and selected backend checks have been run, but live Supabase connectivity, complete browser workflows and production deployment need verification in the target environment. Road Rush feedback is for practice and is not a driving licence assessment.
+FirstGear is a role-based web application for managing driving-school operations and learner training. It brings enquiries, enrolments, lesson scheduling, instructor feedback, billing, vehicle operations, licensing and learner practice into one application.
 
-## Contents
+The web client is deployed on Vercel. Its API is a FastAPI service backed by PostgreSQL; PostgreSQL can be hosted by Supabase. The browser communicates with the API and does not connect directly to the database.
 
-- [Product flows](#product-flows)
-- [Architecture](#architecture)
-- [Technology](#technology)
-- [Repository map](#repository-map)
-- [Run locally on Linux](#run-locally-on-linux)
-- [Database and demo data](#database-and-demo-data)
-- [Road Rush game](#road-rush-game)
-- [API and security](#api-and-security)
-- [Verification](#verification)
-- [Further documentation](#further-documentation)
+## Product areas
 
-## Product flows
+### Public access and accounts
 
-### Staff and owner: enquiry to learner
+- The public landing page introduces the service and links to sign-in.
+- Sign-in returns a signed bearer token. The client uses it for authenticated API requests.
+- Backend role checks protect staff, owner, instructor and learner routes.
 
-1. Staff or an owner opens **Overview** to see front office activity and quick actions.
-2. They record an enquiry with the learner's contact and course interest.
-3. They can schedule a trial lesson. A completed trial advances the enquiry for conversion.
-4. They convert an eligible enquiry into a learner and active course enrollment. Conversion can create the corresponding invoice and licensing application where the selected course includes licensing.
-5. They review the learner record, lesson history, balances and billing details.
+### Staff front office
 
-Frontend routes include `/overview`, `/enquiries`, `/learners`, `/learners/:id`, `/billing` and `/billing/invoices/:id`.
+- **Operations overview:** enquiry, lesson and payment summaries with common actions.
+- **Enquiries:** create and manage prospective learner records, schedule trial lessons and convert eligible enquiries.
+- **Learners:** find learner records and view learner details, history and linked training information.
+- **Schedule and instructors:** manage lessons, availability, instructor assignment and lesson outcomes.
+- **Billing:** review invoices and dues, inspect invoice details and record payments.
+- **Licensing:** manage licensing applications and attempts.
 
-### Learner: account to training
+### Owner workspace
 
-1. The learner signs in. The browser stores a bearer access token and requests their profile.
-2. **My training** loads the learner's lessons, active course enrollments, lesson balance and instructor feedback.
-3. The learner selects a date and course enrollment, checks open lesson times, then selects an instructor and vehicle when the chosen slot offers them.
-4. The learner can review upcoming or past lessons and move or cancel eligible bookings.
-5. Completed lesson feedback appears under progress. The instructor records ratings and remarks after a lesson.
-6. **Road Rush** offers City Run and Parking Practice (details below).
+Owners have access to business summaries, course and pricing administration, staff access, instructors, fleet, finance and reports.
 
-Learner pages: `/m/home` for training and `/m/road-rush` for practice. The routes require the learner role unless running local preview mode.
+### Instructor workspace
 
-### Instructor: daily lessons to feedback
+Instructors open **My Day** to see assigned lessons. They can record lesson completion with skill ratings and feedback, record no-shows, manage availability and report absences. Scheduling checks instructor and vehicle availability when booking or moving lessons.
 
-1. An instructor signs in and opens `/m/today`.
-2. The page loads the instructor's assigned lessons for the day.
-3. After a lesson, the instructor records skill ratings and notes, or records a no-show. The backend validates the lesson state and updates learner progress.
-4. An instructor can manage availability and report an absence; scheduling checks availability before a booking or move.
+### Learner workspace
 
-### Billing and fleet operations
+Learners open **My Training** to review lessons, course enrollments, lesson balance and instructor feedback. They can choose an enrollment and date, check available slots, book lessons and move or cancel eligible bookings. Completed lesson feedback is shown in their progress view.
 
-1. Staff and owners review invoices and outstanding dues in **Billing**.
-2. A payment is recorded against an invoice; billing rules calculate tax and update its balance.
-3. Staff and owners manage vehicle records and availability through fleet endpoints and the workspace.
-4. Owners can review operational and financial summaries through reports.
+Learners can also open **Road Rush**, which includes a city driving exercise and a parking exercise.
 
-### Parent view
+## Main workflows
 
-Staff or owners can issue a time-limited parent share link. A parent sees a restricted learner summary using the link token. Parent sharing is disabled by default and must be deliberately enabled in backend settings. Treat the link as a private bearer credential.
+### Enquiry to learner
 
-### End-to-end request flow
+1. Staff records an enquiry and the learner's course interest.
+2. Staff schedules and records a trial lesson.
+3. An eligible enquiry is converted into a learner and course enrollment.
+4. The conversion flow creates associated invoice and licensing records when required by the selected course.
+5. Staff can review the learner record, training, billing and licensing information.
+
+### Lesson scheduling and progress
+
+1. The learner chooses an enrollment and date.
+2. The API returns available lesson slots based on course, learner balance, instructor availability and vehicle availability.
+3. The learner books a slot and can manage eligible upcoming bookings.
+4. The instructor records the lesson outcome, skills and written feedback.
+5. The learner's lesson history and progress reflect the recorded outcome.
+
+### Billing
+
+1. Staff reviews an invoice and current balance.
+2. A payment is recorded against the invoice.
+3. Backend billing rules update the invoice balance and payment history.
+
+### Road Rush
+
+1. The learner reads the city-run rules and chooses a car or two-wheeler.
+2. The learner drives the 3D route and responds to the speed and STOP checkpoints.
+3. Checkpoint results are recorded by the API; the finished session provides a score and review.
+4. The learner can alternatively open Parking Practice, read its instructions and steer or reverse into a marked bay.
+5. A completed parking attempt can be saved to the learner's account.
+
+## Technical architecture
 
 ```mermaid
 flowchart LR
-    Browser[React workspace] -->|HTTP JSON and bearer token| Router[FastAPI router]
-    Router --> Auth[Authenticate account and role]
-    Auth --> Service[Module service and business rules]
-    Service --> ORM[SQLAlchemy session]
-    ORM --> DB[(PostgreSQL / Supabase)]
-    Service --> Response[Pydantic response]
-    Response --> Browser
-    Game[Three.js game] -->|checkpoint and attempt data| Router
-    Coach[Optional Groq coach] -. optional text .-> Service
+    Browser[React and Three.js client] -->|HTTPS JSON and bearer token| API[FastAPI application]
+    API --> Auth[Authentication and role checks]
+    Auth --> Domain[Domain modules and business rules]
+    Domain --> ORM[SQLAlchemy]
+    ORM --> DB[(PostgreSQL hosted by Supabase)]
+    Domain -. optional AI text .-> Groq[Groq API]
 ```
 
-The frontend calls FastAPI. The router validates input, authentication and role; a module service applies business rules and reads or writes PostgreSQL through SQLAlchemy. Alembic manages schema changes. The frontend does not connect directly to Supabase.
+The backend is a modular monolith. `backend/app/main.py` discovers module routers and mounts them under `/v1`. Each domain module contains route handlers and service logic, with schemas and SQLAlchemy models for its API and data. Shared backend code handles configuration, database sessions, authentication, validation errors, login limits and request logging.
 
-## Architecture
+The frontend is a React single-page application. React Router defines public and role-protected routes. TanStack Query manages server data and cache updates. Axios sends requests to `/v1` by default and attaches the stored bearer token. Three.js renders Road Rush scenes in the browser.
 
-The backend is a **modular monolith**. `backend/app/main.py` discovers each module's router and mounts it below `/v1`. Modules own route handlers, Pydantic schemas, SQLAlchemy models and domain services. Shared code under `backend/app/core` provides configuration, database sessions, authentication, errors, request logging and login limits.
-
-The frontend is a **React single page application**. `frontend/src/App.tsx` defines public, staff, instructor and learner routes. React Query manages asynchronous server data and cache invalidation. Axios adds the bearer token and uses `/v1` by default. During Vite development, requests to `/v1` proxy to `http://127.0.0.1:8000`.
-
-The database is PostgreSQL. The repository accepts a PostgreSQL connection string, including a Supabase PostgreSQL connection string. Supabase hosts the database; the app's authentication is its own user table and JWT flow, not Supabase Auth.
+Alembic migrations define and version the PostgreSQL schema. The application uses its own user records and JWT authentication; it does not use Supabase Auth.
 
 ## Technology
 
-| Area | Technologies |
+| Layer | Technology |
 | --- | --- |
-| Frontend | React 18, TypeScript, Vite, React Router, TanStack Query, Axios, Lucide, Three.js |
-| Backend | Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic, Psycopg, PyJWT, bcrypt |
-| Data | PostgreSQL; Supabase can host PostgreSQL |
-| Optional language model | Groq API, called from the backend only |
-| Interface | Dark FirstGear theme with orange accents; responsive learner and staff workspaces |
+| Web client | React 18, TypeScript, Vite, React Router, TanStack Query, Axios |
+| 3D practice | Three.js |
+| Backend API | Python 3.12, FastAPI, Pydantic, SQLAlchemy 2 |
+| Database | PostgreSQL; Supabase can host the database |
+| Schema changes | Alembic |
+| Authentication | bcrypt password hashes and signed JWT bearer tokens |
+| Optional AI | Groq API called from the backend |
 
-## Repository map
+## Routes and API areas
+
+| Workspace | Frontend routes | API responsibilities |
+| --- | --- | --- |
+| Public | `/`, `/login`, `/activate` | Authentication and account activation |
+| Staff | `/overview`, `/enquiries`, `/learners`, `/learners/:id`, `/schedule`, `/billing`, `/billing/invoices/:id`, `/licensing` | Front-office summary, enquiries, learner records, scheduling, billing and licensing |
+| Owner | `/owner/*` | Business dashboard, courses, staff, instructors, fleet, finance and reports |
+| Instructor | `/m/today` | Assigned lessons, lesson outcomes, skills, availability and absences |
+| Learner | `/m/home`, `/m/road-rush` | Enrollments, lessons, availability, progress and Road Rush |
+| Parent | `/p/:token` | Restricted learner summary through an issued, time-limited link |
+
+All application endpoints are prefixed with `/v1`. The interactive OpenAPI interface is available at `/docs` when the backend is not configured for production.
+
+## Data and persistence
+
+The backend connects to PostgreSQL through `DATABASE_URL`; the same setting accepts a Supabase PostgreSQL connection string. Supabase is the database host in the configured deployment. All application reads and writes pass through FastAPI services and SQLAlchemy.
+
+Core relationships include:
+
+- A user account has a role and may link to a learner or instructor profile.
+- Enquiries can lead to trial lessons and course enrollments.
+- Lessons reference the learner enrollment and can be assigned an instructor and vehicle.
+- Enrollments track course credits used by scheduling and billing rules.
+- Lesson outcomes store completion state, skill ratings and instructor feedback.
+- Road Rush city sessions store checkpoint events; parking attempts store parking telemetry and scoring.
+- Invoices and payments track charges and remaining balances.
+
+## Road Rush implementation
+
+### City Run
+
+- Fixed practice checks are a speed checkpoint at **30 km/h or below** and a STOP checkpoint at **1.5 km/h or below**.
+- The learner uses the displayed keyboard or touch controls to drive the route.
+- Session creation, checkpoint events, score finalization and review use authenticated API endpoints.
+- The backend calculates checkpoint scoring from submitted checkpoint speeds and stores the recorded outcomes.
+
+### Parking Practice
+
+- Controls: **W / Up** forward, **S / Down** reverse, **A / D** or arrow keys to steer, and **Space** to brake. Touch controls are also available.
+- The car must fit inside the marked bay, be within 12 degrees of straight, and remain at or below 0.5 km/h for two seconds.
+- Each distinct cone or boundary contact deducts 10 points from a 100-point practice score.
+- The browser simulates movement and sends completed telemetry to the backend. The backend validates the submitted values and calculates the stored score, but does not replay the 3D movement. Parking results are practice feedback and are not tamper-resistant assessments.
+
+### Groq integration
+
+When enabled and configured, Groq can produce the pre-drive briefing, the City Run review summary and responses for the role-scoped assistant. The backend constrains prompts to application rules and recorded game checks. Fixed rule text and advice remain available as fallbacks when AI is disabled or unavailable. AI does not set driving thresholds, checkpoint outcomes or learner eligibility. Road Rush does not use RAG.
+
+## Repository structure
 
 ```text
 backend/
   app/
-    core/                 Settings, DB sessions, security, errors, middleware
-    modules/              auth, CRM, learners, enrollment, scheduling, billing,
-                          fleet, instructors, licensing, notifications, reports,
-                          assistant and game
-  alembic/versions/       Schema migrations
-  scripts/                Demo and test-data seed scripts
-  tests/                  Backend tests
+    core/                 Configuration, database, security, errors and logging
+    modules/              Authentication, CRM, learners, enrollment, scheduling,
+                          billing, fleet, instructors, licensing, notifications,
+                          reports, assistant and Road Rush
+  alembic/versions/       PostgreSQL schema migrations
+  scripts/                Database maintenance and initialization scripts
+  tests/                  Backend test suite
 frontend/
   src/
-    App.tsx               Route and role entry points
-    shared/               API client, authentication, layouts and shared UI
-    modules/front-office/ Staff dashboards and Road Rush screens
-    modules/landing/      Public FirstGear landing page
+    App.tsx               Public and role-protected application routes
+    modules/landing/      Public landing page
+    modules/front-office/ Staff and owner screens, Road Rush UI and 3D scenes
     modules/training/     Learner and instructor training workspace
-docs/                     Integration, workflow, testing and game notes
+    shared/               API client, authentication, layouts and shared UI
 ```
 
-## Run locally on Linux
+## Local development
 
 ### Requirements
 
-- Python 3.12 and `venv`
+- Python 3.12
 - Node.js and npm
-- PostgreSQL connection details for a disposable development database
+- PostgreSQL database credentials
 
-### Configure environment
+### Configure the backend
 
-Copy the example and generate a private signing key:
+From the repository root, create the local environment file and a JWT signing key:
 
 ```bash
 cp .env.example .env
 python -c 'import secrets; print(secrets.token_hex(32))'
 ```
 
-Set `DATABASE_URL` to the intended PostgreSQL database and `JWT_SECRET` to the generated value. Keep `.env` out of Git. Do not use the example database URL for Supabase; use the connection string supplied by your project administrator.
+Set `DATABASE_URL` to the PostgreSQL database you intend to use and set `JWT_SECRET` to the generated value. Keep environment files private and out of version control. Settings load the repository `.env` and `backend/.env`; exported process environment variables take precedence. Check for duplicate or empty settings in `backend/.env` when changing values in the root file.
 
-Settings load the repository root `.env`, then `backend/.env`; process environment variables have the highest priority. Later files can override earlier values. If the backend connects to `localhost` unexpectedly, check for an exported `DATABASE_URL` and a conflicting entry in `backend/.env`. To show the host the current configuration resolves to, run from `backend` with the virtual environment active:
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL or Supabase PostgreSQL connection string |
+| `JWT_SECRET` | Private signing secret of at least 32 characters |
+| `JWT_EXPIRE_MINUTES` | JWT lifetime; defaults to 480 minutes |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `TIMEZONE` | Application timezone; defaults to `Asia/Kolkata` |
+| `GST_RATE` | Billing tax rate; defaults to 18 |
+| `AI_ENABLED` | Enables optional Groq features when set to `true` |
+| `GROQ_API_KEY` | Server-only Groq credential; never expose through a `VITE_` variable |
+| `GROQ_MODEL` | Groq chat model name |
 
-```bash
-python -c 'from app.core.config import settings; from urllib.parse import urlsplit; print(urlsplit(settings.database_url).hostname)'
-```
-
-`AI_ENABLED` defaults to false. To enable the optional Groq features, set `AI_ENABLED=true`, set `GROQ_API_KEY` in a backend-only environment file, and restart FastAPI. Never use a `VITE_` variable for this key. Do not leave empty values in `backend/.env` for settings that should come from root `.env`.
-
-### Install and prepare the backend
-
-From the repository root:
+### Install dependencies and prepare the database
 
 ```bash
 cd backend
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-```
-
-Use an isolated, disposable PostgreSQL database. Review its target and current schema before applying migrations. Then, from `backend`:
-
-```bash
 python -m alembic upgrade head
 ```
 
-The current migration head is `0010_parking_attempts`, which adds saved parking attempts. This command changes the configured database schema; check the target `DATABASE_URL` before running it.
+`alembic upgrade head` changes the database schema. Confirm that `DATABASE_URL` points to the intended database before running it.
 
-### Seed an isolated local demo database
+### Start the API and web client
 
-`python -m scripts.seed` populates course, training and fleet demo data. Run seed scripts only against an isolated disposable local database; do not point them at shared or production Supabase data.
-
-Role seeding requires `APP_ENV=local` or `test`, a database hosted on `127.0.0.1` named `firstgear_demo` or `firstgear_test`, `FIRSTGEAR_SEED_ROLES=1`, and `FIRSTGEAR_DEMO_PASSWORD` set privately (12 to 72 UTF-8 bytes). These guards apply to role seeding; keep all seed activity isolated.
-
-Example after verifying the configured database is the intended disposable local database:
-
-```bash
-export APP_ENV=local
-export FIRSTGEAR_SEED_ROLES=1
-read -rsp 'Demo password: ' FIRSTGEAR_DEMO_PASSWORD; echo
-export FIRSTGEAR_DEMO_PASSWORD
-python -m scripts.seed
-unset FIRSTGEAR_DEMO_PASSWORD
-```
-
-The script creates owner, staff and learner demo accounts if enabled and absent. It does not print a default password. See [test data inventory](docs/testing/TEST_DATA_INVENTORY.md) for additional seed details.
-
-### Start backend and frontend
-
-Terminal 1, from `backend` with `.venv` active:
+In a terminal from `backend` with the virtual environment active:
 
 ```bash
 python -m uvicorn app.main:app --reload
 ```
 
-API health check: `http://127.0.0.1:8000/health`. In local mode, interactive API docs are at `http://127.0.0.1:8000/docs`. Health checks database connectivity; it does not migrate schema or create accounts.
-
-Terminal 2, from the repository root:
+In another terminal from the repository root:
 
 ```bash
 cd frontend
@@ -198,95 +226,19 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. The frontend calls `/v1` and Vite proxies it to the local backend. `VITE_API_BASE_URL` can be set when using a different API origin; configure the matching backend `CORS_ORIGINS` too.
+Open `http://localhost:5173`. Vite proxies `/v1` to `http://127.0.0.1:8000`. To use a separately hosted API, set `VITE_API_BASE_URL` for the frontend and allow the frontend origin in backend `CORS_ORIGINS`.
 
-To inspect learner and Road Rush screens without signing in, start Vite in development and open `/m/home?preview=1` or `/m/road-rush?preview=1`. Preview uses sample data and does not save to the database. This switch is development-only.
+The API health endpoint is `http://127.0.0.1:8000/health`; it checks database connectivity. In local mode, API documentation is at `http://127.0.0.1:8000/docs`.
 
-## Database and demo data
-
-Alembic migrations define the relational schema. Files are in `backend/alembic/versions/`; `0009_merge_heads.py` joins the earlier game, conversion and instructor availability branches before the parking migration.
-
-Important relationships include:
-
-- A `User` has a role and may link to a learner or instructor profile.
-- Enquiries can create trial lessons and convert into learner enrollments.
-- Lessons reference an enrollment, learner, instructor and vehicle where assigned.
-- Enrollments track course credits; booking and billing services validate the balance.
-- Lesson completion records progress ratings and remarks.
-- Road Rush sessions and checkpoint events store City Run results; parking attempts store parking telemetry and scoring.
-
-Seed scripts are not migrations. `backend/scripts/reset_demo.py` is destructive; never run it against shared data.
-
-## Road Rush game
-
-Road Rush is a Three.js browser game for learner practice. It currently has two stages.
-
-### City Run
-
-- The learner reads a briefing, chooses a car or two-wheeler, and starts a 3D city route.
-- The speed checkpoint accepts at or below 30 km/h.
-- The STOP checkpoint accepts 1.5 km/h or below at the line; feedback describes a complete stop.
-- The backend stores session and checkpoint results and awards points from submitted checkpoint speeds.
-- After a finished run, `/v1/game/sessions/{session_id}/review` returns recorded checks and advice. When AI is enabled, Groq writes a constrained summary based on those checks. Deterministic advice is the fallback.
-
-### Parking Practice
-
-- The learner chooses **Parking practice**, reads instructions, then drives or reverses into a marked bay.
-- Keyboard: W/Up forward, S/Down reverse, A/D/Left/Right steering, Space brake. Touch controls are included.
-- The whole car must fit in the bay, align within 12 degrees, and stay at or below 0.5 km/h for two seconds.
-- Each distinct cone or boundary contact deducts 10 practice points from 100.
-- Completed attempts can be saved with `POST /v1/game/parking-attempts` after migration `0010_parking_attempts` is applied.
-
-### AI boundaries and prototype limits
-
-Groq is optional and runs on the backend for the pre-drive briefing, the City Run review summary and the role-scoped assistant. AI text does not determine checkpoints or scores, and Road Rush does not use RAG. When Groq is disabled or unavailable, fixed rules and advice are used.
-
-Parking movement, contacts, speed and hold duration come from the browser. The backend validates ranges and recalculates bay position and score from that telemetry, but does not independently replay the 3D movement. This is suitable for practice, not tamper-resistant scoring. Game results do not issue licences or replace instructor assessment.
-
-See [Road Rush parking details and review checklist](docs/ROAD_RUSH_PARKING.md).
-
-## API and security
-
-All application endpoints are mounted at `/v1`. In non-production mode, FastAPI serves interactive docs at `/docs` and OpenAPI JSON at `/openapi.json`; production configuration disables these routes.
-
-| Feature | Example routes |
-| --- | --- |
-| Authentication | `POST /v1/auth/login`, `GET /v1/auth/me` |
-| Front office | `/v1/front-office/summary`, `/v1/enquiries`, `/v1/courses` |
-| Learners and enrollment | `/v1/learners`, `/v1/enrollments`, `/v1/scheduling/enrollments` |
-| Scheduling and progress | `/v1/availability`, `/v1/lessons`, `/v1/learners/{id}/progress` |
-| Billing | `/v1/invoices`, `/v1/dues`, `/v1/invoices/{id}/payments` |
-| Fleet and instructor | `/v1/vehicles`, `/v1/instructors`, `/v1/instructors/me/availability` |
-| Licensing and reports | `/v1/licences`, `/v1/reports/summary`, `/v1/reports/operations` |
-| Road Rush | `/v1/game/briefing`, `/v1/game/sessions`, `/v1/game/parking-attempts` |
-
-Protected endpoints use signed bearer tokens. Role checks are enforced in the backend, and learner and instructor services scope data to the signed-in identity. Passwords use bcrypt hashes. Login requests are rate limited. Parent links are bearer tokens and should be handled privately. Error responses use a shared JSON format.
-
-## Verification
-
-Frontend production build:
+### Build the web client
 
 ```bash
 cd frontend
 npm run build
 ```
 
-Backend tests (configure an appropriate isolated test environment first):
+## Deployment configuration
 
-```bash
-cd backend
-source .venv/bin/activate
-python -m pytest
-```
+The live web client is hosted at [first-gear-odoo-hackathon-2026.vercel.app](https://first-gear-odoo-hackathon-2026.vercel.app). The frontend needs a reachable API URL through its Vercel environment configuration. The backend needs its own deployment with PostgreSQL connection settings, a private JWT signing secret and CORS configured for the deployed frontend origin. Optional Groq credentials belong only in the backend environment.
 
-Database-backed tests may need PostgreSQL and isolated test configuration. Never run tests, migrations, seeds or resets against production or shared data. See [test results](docs/testing/TEST_RESULTS.md), [workflow test guide](docs/testing/WORKFLOW_TEST_GUIDE.md) and [integration testing](docs/final-integration/INTEGRATION_AND_TESTING.md) for coverage and known limits.
-
-## Further documentation
-
-- [Project file guide](docs/file-purpose.md)
-- [Front office and revenue](docs/front-office.md)
-- [Training API reference](docs/training/API_REFERENCE.md)
-- [Training setup notes](docs/training/README.md)
-- [Supabase connection notes](docs/testing/SUPABASE_CONNECTION.md)
-- [Road Rush parking guide](docs/ROAD_RUSH_PARKING.md)
-- [Team ownership](docs/team-ownership.md)
+Do not put database credentials, JWT secrets or Groq keys in frontend environment variables, source control or client-side code.

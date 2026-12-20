@@ -36,11 +36,11 @@ def game_briefing() -> dict:
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": "Bearer " + key},
             json={"model": settings.groq_model, "temperature": 0.2,
-                  "max_completion_tokens": 120,
+                  "max_completion_tokens": 512,
                   "response_format": {"type": "json_object"},
                   "messages": [{"role": "system", "content": instructions},
                                {"role": "user", "content": "Give me my pre-drive briefing."}]},
-            timeout=httpx.Timeout(4, connect=2),
+            timeout=httpx.Timeout(8, connect=3),
         )
         response.raise_for_status()
         payload = json.loads(response.json()["choices"][0]["message"]["content"])
@@ -204,7 +204,7 @@ def session_review(db: Session, actor, session_id: int) -> dict:
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": "Bearer " + key},
             json={"model": settings.groq_model, "temperature": 0.2,
-                  "max_completion_tokens": 200, "response_format": {"type": "json_object"},
+                  "max_completion_tokens": 512, "response_format": {"type": "json_object"},
                   "messages": [
                       {"role": "system", "content": (
                           "You coach a browser driving practice game. Return JSON with one summary string, "
@@ -215,7 +215,7 @@ def session_review(db: Session, actor, session_id: int) -> dict:
                           "These are game observations, not a real-world driving assessment.")},
                       {"role": "user", "content": json.dumps({"checks": checks})},
                   ]},
-            timeout=httpx.Timeout(4, connect=2),
+            timeout=httpx.Timeout(8, connect=3),
         )
         response.raise_for_status()
         payload = json.loads(response.json()["choices"][0]["message"]["content"])

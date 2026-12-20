@@ -11,6 +11,7 @@ export type Enquiry = {
   status: EnquiryStatus;
   createdAt: string;
   followUpAt?: string;
+  lostReason?: string;
   trialAt?: string;
   trialStatus?: string;
   pickupAddress?: string;

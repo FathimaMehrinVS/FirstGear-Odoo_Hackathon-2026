@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.errors import require
 from app.modules.crm.models import Course
 from app.modules.enrollment.models import Enrollment
+from app.modules.learners.models import Learner
 from app.modules.notifications.service import notify_learner
 from app.modules.scheduling import service as slots
 from app.modules.scheduling.models import Lesson
@@ -43,9 +44,54 @@ def lookup(db, aid, actor, lock=True):
 def summary(row):
     today = datetime.now(slots.LOCAL).date()
     days = (row.ll_expires_on - today).days if row.ll_expires_on else None
-    return {"id": row.id, "stage": row.stage, "eligible_from": row.dl_eligible_from,
+    return {"id": row.id, "stage": row.stage, "ll_number": row.ll_number,
+            "ll_issued_on": row.ll_issued_on, "eligible_from": row.dl_eligible_from,
             "expires_on": row.ll_expires_on, "expired": days is not None and days < 0,
             "expiry_warning": days is not None and 0 <= days <= 14}
+
+
+def list_applications(db, actor):
+    statement = (select(LicenceApplication, Enrollment, Learner, Course)
+        .join(Enrollment, Enrollment.id == LicenceApplication.enrollment_id)
+        .join(Learner, Learner.id == Enrollment.learner_id)
+        .join(Course, Course.id == Enrollment.course_id))
+    if actor.role == "learner":
+        statement = statement.where(Enrollment.learner_id == actor.learner_id)
+    records = db.execute(statement.order_by(LicenceApplication.id)).all()
+    application_ids = [row.id for row, _, _, _ in records]
+    attempts_by_application = {application_id: [] for application_id in application_ids}
+    if application_ids:
+        attempts = db.scalars(select(LicenceTestAttempt).where(
+            LicenceTestAttempt.licence_application_id.in_(application_ids),
+            LicenceTestAttempt.test_type == "dl",
+        ).order_by(LicenceTestAttempt.attempt_no)).all()
+        for attempt in attempts:
+            attempts_by_application[attempt.licence_application_id].append({
+                "id": attempt.id,
+                "attempt_no": attempt.attempt_no,
+                "test_date": attempt.test_date,
+                "result": attempt.result,
+                "lesson_id": attempt.lesson_id,
+                "vehicle_id": attempt.vehicle_id,
+            })
+    return [{
+        **summary(row),
+        "enrollment_id": enrollment.id,
+        "learner_id": learner.id,
+        "learner_name": learner.full_name,
+        "course_name": course.name,
+        "attempts": attempts_by_application[row.id],
+    } for row, enrollment, learner, course in records]
+
+
+def update_stage(db, application_id, actor, stage):
+    row, _ = lookup(db, application_id, actor)
+    allowed = {"docs_pending": "docs_collected", "docs_collected": "ll_applied"}
+    require(allowed.get(row.stage) == stage, "INVALID_TRANSITION",
+            "Complete the current licensing step before moving to the next one", 409)
+    row.stage = stage
+    db.flush()
+    return row
 
 
 def get_licence_summary(db, learner_id):

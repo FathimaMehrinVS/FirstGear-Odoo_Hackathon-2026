@@ -29,6 +29,10 @@ class Booking(BaseModel):
     starts_at: AwareDatetime
 
 
+class StageUpdate(BaseModel):
+    stage: Literal["docs_collected", "ll_applied"]
+
+
 class Outcome(BaseModel):
     result: Literal["passed", "failed"]
 
@@ -44,17 +48,22 @@ def create(eid: int, actor=office, db=Depends(get_db)):
 
 @router.get("")
 def applications(actor=reader, db=Depends(get_db)):
-    from app.modules.enrollment.models import Enrollment
-    query = select(LicenceApplication).join(Enrollment)
-    if actor.role == "learner":
-        query = query.where(Enrollment.learner_id == actor.learner_id)
-    return [service.summary(a) for a in db.scalars(query.order_by(LicenceApplication.id))]
+    return service.list_applications(db, actor)
+
+
+@router.patch("/{aid}/stage")
+def update_stage(aid: int, body: StageUpdate, actor=office, db=Depends(get_db)):
+    row = service.update_stage(db, aid, actor, body.stage)
+    db.commit()
+    db.refresh(row)
+    return service.summary(row)
 
 
 @router.patch("/{aid}/issue")
 def issue(aid: int, body: Issue, actor=office, db=Depends(get_db)):
     row, enrollment = service.lookup(db, aid, actor)
-    require(not row.ll_issued_on, "INVALID_TRANSITION", "Already issued", 409)
+    require(row.stage == "ll_applied" and not row.ll_issued_on,
+            "INVALID_TRANSITION", "Record the learner licence application before issuing it", 409)
     require(body.number.strip() and body.issued_on <= datetime.now(slots.LOCAL).date(),
             "INVALID_ISSUE", "Provide a valid issued licence")
     row.ll_number, row.ll_issued_on = body.number.strip(), body.issued_on
