@@ -166,4 +166,5 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 ## Vercel and Render deployment preparation
 
 1. Added Vercel static output and SPA fallback configuration in `frontend/vercel.json`; API base URL remains a Vercel environment variable so the Render origin is not hard-coded.
-2. Added `docs/deployment.md` with Render service commands, required production variables, Vercel settings and database preflight steps. The current migration head is `0009_merge_heads`; no production migration or seed was run.
+2. Added `docs/deployment.md` with Render service commands, required production variables, Vercel settings and database preflight steps. No production migration or seed was run.
+3. Pulled the latest 16 commits from `origin/main`, including parking practice functionality and migration `0010_parking_attempts`. Updated the deployment guide to the new Alembic head. No test suite was run at the user's request; no database seed or migration was run.
