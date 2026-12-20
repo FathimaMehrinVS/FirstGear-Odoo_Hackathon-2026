@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { CalendarDays, Gamepad2 } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, Gamepad2 } from 'lucide-react';
 import { StaffLayout } from '@/shared/layouts/staff-layout';
 import { MobileLayout } from '@/shared/layouts/mobile-layout';
 import { frontOfficeRoutes } from '@/modules/front-office/routes';
@@ -10,6 +10,7 @@ import '@/modules/training/training.css';
 const ParentViewPage = lazy(() => import('@/modules/front-office/pages/parent-view-page').then(module => ({ default: module.ParentViewPage })));
 const RoadRushPage = lazy(() => import('@/modules/front-office/pages/road-rush-page').then(module => ({ default: module.RoadRushPage })));
 const Training = lazy(() => import('@/modules/training/Training').then(module => ({ default: module.Training })));
+const InstructorAttendance = lazy(() => import('@/modules/training/InstructorAttendance').then(module => ({ default: module.InstructorAttendance })));
 const LoginPage = lazy(() => import('@/shared/auth/login-page').then(module => ({ default: module.LoginPage })));
 const ActivationPage = lazy(() => import('@/shared/auth/activation-page').then(module => ({ default: module.ActivationPage })));
 const LandingPage = lazy(() => import('@/modules/landing/landing-page').then(module => ({ default: module.LandingPage })));
@@ -46,7 +47,8 @@ export default function App() {
     <Route path="/p/:token" element={<ParentViewPage />} />
     <Route path="/m/road-rush" element={localPreview ? <RoadRushPage /> : <RequireRole roles={['learner']}><RoadRushPage /></RequireRole>} />
     <Route path="/m/home" element={localPreview ? <MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush?preview=1', icon: Gamepad2 }]}><Training previewLearner /></MobileLayout> : <RequireRole roles={['learner']}><MobileLayout className="learner-training-shell" showAssistant navItems={[{ label: 'My training', path: '/m/home', icon: CalendarDays }, { label: 'Road Rush', path: '/m/road-rush', icon: Gamepad2 }]}><Training /></MobileLayout></RequireRole>} />
-    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/today" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }, { label: 'Attendance', path: '/m/attendance', icon: ClipboardCheck }]}><Training /></MobileLayout></RequireRole>} />
+    <Route path="/m/attendance" element={<RequireRole roles={['instructor']}><MobileLayout showAssistant navItems={[{ label: 'My day', path: '/m/today', icon: CalendarDays }, { label: 'Attendance', path: '/m/attendance', icon: ClipboardCheck }]}><InstructorAttendance /></MobileLayout></RequireRole>} />
     <Route path="*" element={<StaffRoutes />} />
   </Routes></Suspense>;
 }
