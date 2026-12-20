@@ -337,6 +337,38 @@
   line-height: 1.6;
 }
 .learner-empty > svg { flex: none; width: 19px; color: #ffaa64; }
+.learner-accounts-panel { margin-top: 20px !important; }
+.learner-fee-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:19px 0; }
+.learner-fee-summary article { display:grid; gap:9px; min-width:0; padding:14px 15px; border:1px solid #ffffff17; border-radius:14px; background:#11101475; }
+.learner-fee-summary article>span { display:flex; align-items:center; gap:7px; color:#b9aeb7; font-size:10px; }
+.learner-fee-summary svg { width:14px; height:14px; color:#ffa45d; }
+.learner-fee-summary strong { color:#fff5ef; font:800 20px Manrope,sans-serif; overflow-wrap:anywhere; }
+.learner-invoice-list { display:grid; gap:12px; }
+.learner-invoice-card { min-width:0; padding:16px; border:1px solid #ffffff19; border-radius:15px; background:linear-gradient(145deg,#242127,#17151b); }
+.learner-invoice-card>header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.learner-invoice-card>header>div { display:grid; gap:5px; min-width:0; }
+.learner-invoice-card>header strong { color:#f8eee6; font-size:12px; }
+.learner-invoice-status { padding:5px 9px; border:1px solid #ffffff20; border-radius:20px; color:#d0c4bc; font-size:9px; text-transform:capitalize; white-space:nowrap; }
+.learner-invoice-status.paid { color:#a5dfbd; border-color:#82d8ac40; background:#57c78312; }
+.learner-invoice-status.partially_paid { color:#ffc18b; border-color:#ffad7040; background:#ff8c2c12; }
+.learner-invoice-status.void { color:#c8a3a3; }
+.learner-invoice-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
+.learner-invoice-totals>span { display:grid; gap:4px; color:#9f9796; font-size:9px; }
+.learner-invoice-totals strong { color:#f6eae2; font-size:12px; }
+.learner-payment-history { padding-top:12px; border-top:1px solid #ffffff12; }
+.learner-payment-history h3 { margin:0 0 9px; color:#e9ddd5; font-size:11px; }
+.learner-payment-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid #ffffff0d; }
+.learner-payment-mark { display:grid; flex:none; place-items:center; width:30px; height:30px; border:1px solid #ffad7040; border-radius:10px; background:#ff8c2c12; color:#ffad70; }
+.learner-payment-mark svg { width:14px; }
+.learner-payment-row>div { display:grid; gap:3px; min-width:0; }
+.learner-payment-row>div strong { color:#fff3e9; font-size:11px; }
+.learner-payment-row small { color:#a59c99; font-size:9px; overflow-wrap:anywhere; }
+.learner-payment-confirmed { margin-left:auto; color:#a5dfbd; font-size:9px; white-space:nowrap; }
+.learner-no-payments { margin:0; color:#aaa2a0; font-size:10px; }
+.learner-fees-empty { justify-content:center; }
+.learner-fees-error { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; color:#ffc0b1; font-size:11px; }
+.learner-fees-error p { margin:0; }
+.learner-fees-error button { padding:8px 11px; }
 .learner-lessons-panel { padding-bottom: 22px !important; }
 .learner-lesson-card {
   display: flex;
@@ -633,4 +665,12 @@
 }
 @media (max-width: 899px) {
   .learner-training .learner-agenda-panel { margin: 28px 0; }
+}
+@media (max-width: 560px) {
+  .learner-fee-summary { grid-template-columns:1fr 1fr; }
+  .learner-fee-summary article:last-child { grid-column:1/-1; }
+  .learner-invoice-card { padding:13px; }
+  .learner-invoice-totals { gap:5px; }
+  .learner-invoice-totals strong { font-size:10px; }
+  .learner-payment-confirmed { display:none; }
 }
