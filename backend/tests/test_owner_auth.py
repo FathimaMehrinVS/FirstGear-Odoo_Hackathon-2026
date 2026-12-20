@@ -26,7 +26,7 @@ def test_learner_activation(client, db, factory, make_enrollment, make_learner, 
     assert "token" not in client.post(url, json=body, headers=headers).json()
     assert not db.get(User, invite["user_id"]).is_active
     assert client.post(url, json={**body, "role":"staff"}, headers=headers).status_code == 403
-    credentials = dict(password=token_urlsafe(20), token=invite["token"])
+    credentials = dict(email=learner.email, password=token_urlsafe(20), token=invite["token"])
     assert client.post("/v1/auth/activate", json=credentials).status_code == 200
     db.refresh(receipt)
     assert receipt.activation_state == "active"
@@ -50,7 +50,7 @@ def test_owner_staff_invitation_activates_as_staff(client, db, auth_headers):
     assert user.role == "staff"
     password = token_urlsafe(20)
     activated = client.post("/v1/auth/activate",
-                            json={"token": payload["token"], "password": password})
+                            json={"email": "new.staff@example.test", "token": payload["token"], "password": password})
     assert activated.status_code == 200
     login = client.post("/v1/auth/login",
                         json={"email": "new.staff@example.test", "password": password})
@@ -60,6 +60,44 @@ def test_owner_staff_invitation_activates_as_staff(client, db, auth_headers):
     assert profile["role"] == "staff"
     assert profile["learner_id"] is None
     assert profile["instructor_id"] is None
+
+
+def test_owner_instructor_invitation_registers_profile_and_login(client, db, auth_headers):
+    from app.modules.instructors.models import Instructor
+    email = "new.instructor@example.test"
+    invited = client.post("/v1/admin/invitations",
+        headers=dict(auth_headers("owner"), **{"Idempotency-Key": "owner-instructor-invite-profile"}),
+        json={"role": "instructor", "email": email, "full_name": "New Instructor",
+              "instructor_profile": {"gender": "female", "shift": "morning",
+                                     "hourly_rate": "850.00", "can_teach_car": True,
+                                     "can_teach_scooter": False}})
+    assert invited.status_code == 200
+    payload = invited.json()
+    user = db.get(User, payload["user_id"])
+    profile = db.scalar(select(Instructor).where(Instructor.user_id == user.id))
+    assert user.role == "instructor" and not user.is_active
+    assert profile and profile.shift == "morning" and profile.can_teach_car
+    password = token_urlsafe(20)
+    assert client.post("/v1/auth/activate", json={"email": email, "token": payload["token"],
+                                                    "password": password}).status_code == 200
+    login = client.post("/v1/auth/login", json={"email": email, "password": password})
+    assert login.status_code == 200
+    current = client.get("/v1/auth/me", headers={
+        "Authorization": "Bearer " + login.json()["access_token"]}).json()
+    assert current["role"] == "instructor" and current["instructor_id"] == profile.id
+    assert current["learner_id"] is None
+
+
+def test_activation_email_must_match_invitation_without_consuming_token(client, auth_headers):
+    invite = client.post("/v1/admin/invitations",
+        headers=dict(auth_headers("owner"), **{"Idempotency-Key": "owner-email-check-invite"}),
+        json={"role": "staff", "email": "correct.staff@example.test", "full_name": "Staff"}).json()
+    bad = client.post("/v1/auth/activate", json={"email": "wrong.staff@example.test",
+        "token": invite["token"], "password": token_urlsafe(20)})
+    assert bad.status_code == 409
+    good = client.post("/v1/auth/activate", json={"email": "correct.staff@example.test",
+        "token": invite["token"], "password": token_urlsafe(20)})
+    assert good.status_code == 200
 
 
 def test_owner_and_staff_operational_boundaries(client, db, factory, make_learner,
@@ -108,7 +146,7 @@ def test_expiry_and_price(client, db, make_enrollment, auth_headers):
     invite = client.post("/v1/admin/invitations", json=body, headers=h).json()
     db.scalar(select(AccessGrant)).expires_at = datetime.now(timezone.utc)-timedelta(hours=1)
     db.commit()
-    result = client.post("/v1/auth/activate", json=dict(token=invite["token"],password=token_urlsafe(20)))
+    result = client.post("/v1/auth/activate", json=dict(email="office@example.test",token=invite["token"],password=token_urlsafe(20)))
     assert result.status_code == 404
     pricing = dict(price=8000, lesson_count=22, lesson_minutes=45)
     url = f"/v1/admin/courses/{enr.course_id}"

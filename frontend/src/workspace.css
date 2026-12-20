@@ -250,4 +250,11 @@
 
 .breadcrumb a {display:inline-flex;align-items:center;min-height:40px;color:#ffad70;font-weight:600}
 .breadcrumb a:hover {text-decoration:underline}
+.lesson-cancel-dialog {width:min(460px,100%)}
+.lesson-cancel-dialog .dialog-body {color:#c9c4c0;font-size:13px;line-height:1.65}
+.lesson-cancel-dialog .dialog-body p {margin:0}
+.lesson-cancel-dialog .dialog-header .eyebrow {display:block;margin-bottom:7px;color:#ffad70;font-size:9px;font-weight:750;letter-spacing:.16em}
+.lesson-cancel-dialog .cancel-policy-note {display:flex;align-items:center;gap:8px;margin-top:15px;padding:11px 12px;border:1px solid #ffad7045;border-radius:10px;background:#ffad7010;color:#ffc08f;font-size:11px}
+.lesson-cancel-dialog .cancel-confirm-button {background:linear-gradient(110deg,#d84c36,#ff6e42);box-shadow:0 8px 22px #d84c3638}
+.lesson-cancel-dialog .cancel-confirm-button:hover {filter:brightness(1.08)}
 @media(max-width:760px){.app-shell .breadcrumb .crumb-slash {display:inline}.app-shell .breadcrumb {gap:6px}}

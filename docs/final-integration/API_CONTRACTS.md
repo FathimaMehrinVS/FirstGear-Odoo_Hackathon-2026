@@ -61,15 +61,21 @@ Staff may invite a linked, active, enrolled learner with matching email. Owner m
 {"role":"learner","learner_id":42,"email":"asha@example.test"}
 ```
 
+An Owner instructor invitation includes profile details; creating the pending User and Instructor profile happens in one transaction. This ensures that after activation the instructor passes `/auth/me` profile checks and can log in:
+
+```json
+{"role":"instructor","email":"instructor@example.test","full_name":"Alex Demo","instructor_profile":{"gender":"female","shift":"morning","hourly_rate":"850.00","can_teach_car":true,"can_teach_scooter":false}}
+```
+
 Initial response: `{"user_id":58,"state":"pending","token":"<one-time-token>"}`. A repeated request key returns pending state without returning the raw token. Reissuing with a new key invalidates the previous invitation. The token digest and expiry are stored; no email delivery integration exists.
 
 ### `POST /auth/activate`
 
 ```json
-{"token":"<one-time-token>","password":"a privately chosen 12+ character password"}
+{"email":"asha@example.test","token":"<one-time-token>","password":"a privately chosen 12+ character password"}
 ```
 
-Public possession-token endpoint; password is at least 12 characters and no more than 72 UTF-8 bytes. Success is `{"state":"active"}`. Expired, revoked or used token is rejected. Activation stores a bcrypt hash and updates linked conversion receipts to `active`; the learner then authenticates through `POST /auth/login`.
+Public one-time-token endpoint. The submitted email must match the invitation before the token is consumed. Password is at least 12 characters and no more than 72 UTF-8 bytes. Success is `{"state":"active"}`. Expired, revoked, used or mismatched-email links are rejected. Activation stores a bcrypt hash and updates linked conversion receipts for Learners; then the account authenticates through `POST /auth/login`.
 
 ## Related learner reads
 

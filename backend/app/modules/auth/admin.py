@@ -11,6 +11,7 @@ from app.core.errors import require
 from app.core.security import hash_password
 from app.modules.crm.models import Course
 from app.modules.enrollment.models import Enrollment
+from app.modules.instructors.models import Instructor
 from app.modules.learners.models import Learner
 from .grants import issue, provision, resolve, revoke
 from .models import AccessGrant, User
@@ -20,15 +21,25 @@ owner = Depends(require_roles("owner"))
 office = Depends(require_roles("owner", "staff"))
 
 
+class InstructorInvitationProfile(BaseModel):
+    gender: Literal["female", "male", "other"]
+    shift: Literal["morning", "evening", "both"]
+    hourly_rate: Decimal = Field(ge=0, max_digits=8, decimal_places=2)
+    can_teach_car: bool = True
+    can_teach_scooter: bool = True
+
+
 class Invitation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["instructor", "staff", "learner"]
     email: str = Field(max_length=160)
     full_name: str = Field(default="", max_length=120)
     learner_id: int | None = None
+    instructor_profile: InstructorInvitationProfile | None = None
 
 
 class Activation(BaseModel):
+    email: str = Field(min_length=3, max_length=160)
     token: SecretStr
     password: SecretStr
 
@@ -50,6 +61,8 @@ def invite(body: Invitation, response: Response, actor=office, db=Depends(get_db
     require((actor.role == "owner" and body.role != "learner")
             or (actor.role == "staff" and body.role == "learner"),
             "FORBIDDEN", "Staff invite learners; owner manages staff and instructors", 403)
+    require((body.role == "instructor") == (body.instructor_profile is not None),
+            "INVALID_PROFILE", "Instructor invitations must include profile details", 422)
     response.headers["Cache-Control"] = "no-store"
     request_key = f"{actor.id}:{key}"
     learner = None
@@ -69,6 +82,12 @@ def invite(body: Invitation, response: Response, actor=office, db=Depends(get_db
         require(user and user.role == body.role and user.email == body.email.strip().lower()
                 and (not learner or learner.user_id == user.id),
                 "IDEMPOTENCY_CONFLICT", "Key already used", 409)
+        if body.role == "instructor":
+            profile = db.scalar(select(Instructor).where(Instructor.user_id == user.id))
+            require(profile is not None and all(
+                getattr(profile, field) == value
+                for field, value in body.instructor_profile.model_dump().items()),
+                "IDEMPOTENCY_CONFLICT", "Invitation profile changed", 409)
         return {"user_id": user.id, "state": "pending"}
     user = db.get(User, learner.user_id, with_for_update=True) if learner and learner.user_id else None
     if not learner:
@@ -81,6 +100,15 @@ def invite(body: Invitation, response: Response, actor=office, db=Depends(get_db
         user = provision(db, learner.full_name if learner else body.full_name, body.email, body.role)
         if learner:
             learner.user_id = user.id
+    if body.role == "instructor":
+        profile = db.scalar(select(Instructor).where(Instructor.user_id == user.id).with_for_update())
+        if profile is None:
+            db.add(Instructor(user_id=user.id, **body.instructor_profile.model_dump()))
+            db.flush()
+        else:
+            require(all(getattr(profile, field) == value
+                        for field, value in body.instructor_profile.model_dump().items()),
+                    "ACCOUNT_EXISTS", "Instructor profile already exists with different details", 409)
     if learner:
         learner.email = user.email
     token = issue(db, f"activate:{user.id}", request_key)
@@ -93,10 +121,12 @@ def activate(body: Activation, db=Depends(get_db)):
     password = body.password.get_secret_value()
     require(len(password) >= 12 and len(password.encode()) <= 72, "INVALID_PASSWORD",
             "Use at least 12 characters and at most 72 bytes")
-    uid = resolve(db, body.token.get_secret_value(), "activate", consume=True)
+    uid = resolve(db, body.token.get_secret_value(), "activate")
     user = db.get(User, uid, with_for_update=True)
-    require(user and not user.deleted_at and not user.is_active and user.password_hash == "!",
+    require(user and not user.deleted_at and not user.is_active and user.password_hash == "!"
+            and user.email == body.email.strip().lower(),
             "INVALID_INVITE", "Invalid invitation", 409)
+    resolve(db, body.token.get_secret_value(), "activate", consume=True)
     if user.role == "learner":
         learner_id = db.scalar(select(Learner.id).where(Learner.user_id == uid, Learner.deleted_at.is_(None),
                 Learner.status == "active", Learner.email == user.email))
