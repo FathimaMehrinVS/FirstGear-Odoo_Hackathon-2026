@@ -96,6 +96,80 @@ def get_windows(db, actor):
             "overrides": instructor.availability_overrides}
 
 
+def _active_instructor(db, user_id, *, lock=False):
+    from .models import Instructor
+
+    query = select(Instructor).where(
+        Instructor.user_id == user_id, Instructor.is_active, Instructor.deleted_at.is_(None))
+    if lock:
+        query = query.with_for_update()
+    instructor = db.scalar(query)
+    require(instructor, "NOT_FOUND", "Instructor profile not found", 404)
+    return instructor
+
+
+def attendance_for_day(db, instructor_id, attendance_date):
+    from .models import InstructorAttendance
+
+    record = db.scalar(select(InstructorAttendance).where(
+        InstructorAttendance.instructor_id == instructor_id,
+        InstructorAttendance.attendance_date == attendance_date))
+    return {"date": attendance_date, "status": record.status if record else None,
+            "recorded_at": record.recorded_at if record else None}
+
+
+def get_my_attendance(db, actor, attendance_date):
+    instructor = _active_instructor(db, actor.id)
+    return attendance_for_day(db, instructor.id, attendance_date)
+
+
+def attendance_history(db, actor, start_date, end_date):
+    from .models import InstructorAttendance
+
+    instructor = _active_instructor(db, actor.id)
+    records = db.scalars(select(InstructorAttendance).where(
+        InstructorAttendance.instructor_id == instructor.id,
+        InstructorAttendance.attendance_date >= start_date,
+        InstructorAttendance.attendance_date <= end_date,
+    ).order_by(InstructorAttendance.attendance_date)).all()
+    return [{"date": row.attendance_date, "status": row.status,
+             "recorded_at": row.recorded_at} for row in records]
+
+
+def record_my_attendance(db, actor, attendance_date, status):
+    from .models import InstructorAttendance
+
+    instructor = _active_instructor(db, actor.id, lock=True)
+    record = db.scalar(select(InstructorAttendance).where(
+        InstructorAttendance.instructor_id == instructor.id,
+        InstructorAttendance.attendance_date == attendance_date).with_for_update())
+    if record is None:
+        record = InstructorAttendance(instructor_id=instructor.id,
+                                      attendance_date=attendance_date, status=status)
+        db.add(record)
+    else:
+        record.status = status
+        record.recorded_at = datetime.now(timezone.utc)
+    db.flush()
+    return {"date": attendance_date, "status": record.status,
+            "recorded_at": record.recorded_at}
+
+
+def attendance_roster(db, attendance_date):
+    from app.modules.auth.models import User
+    from .models import Instructor, InstructorAttendance
+
+    query = select(Instructor.id.label("instructor_id"), User.full_name,
+                   InstructorAttendance.status, InstructorAttendance.recorded_at).join(
+        User, User.id == Instructor.user_id).outerjoin(
+        InstructorAttendance,
+        (InstructorAttendance.instructor_id == Instructor.id)
+        & (InstructorAttendance.attendance_date == attendance_date)
+    ).where(Instructor.is_active, Instructor.deleted_at.is_(None),
+            User.is_active, User.deleted_at.is_(None), User.role == "instructor")
+    return db.execute(query.order_by(User.full_name, Instructor.id)).mappings().all()
+
+
 def set_windows(db, actor, weekly, overrides, version):
     from app.modules.scheduling.models import Lesson
     from .models import Instructor

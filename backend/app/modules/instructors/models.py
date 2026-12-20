@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, BigInteger, Integer, CheckConstraint, DateTime, ForeignKey, Numeric, String, func, true
+from sqlalchemy import JSON, BigInteger, Integer, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, UniqueConstraint, func, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,3 +44,16 @@ class InstructorAbsence(Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     reason: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class InstructorAttendance(Base):
+    __tablename__ = "instructor_attendance"
+    __table_args__ = (
+        UniqueConstraint("instructor_id", "attendance_date", name="uq_instructor_attendance_day"),
+        CheckConstraint("status IN ('present','absent')", name="ck_instructor_attendance_status"),
+    )
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    instructor_id: Mapped[int] = mapped_column(ForeignKey("instructors.id", ondelete="RESTRICT"), nullable=False)
+    attendance_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -21,7 +21,11 @@
 .mobile-content > .fg-training { padding:24px 18px 100px; }
 @media(max-width:640px) { .fg-training form { flex-direction:column; align-items:stretch; }.fg-training label { flex:auto; width:100%; }.fg-training .actions { align-items:stretch; }.fg-training .actions>button { flex:1; } }
 .fg-training .fg-roster { margin: 1rem 0; }
-.fg-training .fg-teacher { padding: 1rem 0; border-top: 1px solid var(--line); }
+.fg-training .fg-teacher { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 0; border-top:1px solid var(--line); }
 .fg-training .fg-teacher .actions { justify-content: space-between; align-items: center; }
 .fg-training .fg-roster form label { min-width: 0; }
 .fg-training .fg-roster input { min-width: 0; }
+.fg-training .attendance-status { align-self:center; display:inline-flex; min-width:100px; justify-content:center; padding:7px 11px; border-radius:999px; font-size:12px; font-weight:650; text-transform:capitalize; }
+.fg-training .attendance-status.present { background:#153d2e; color:#a7edc6; }
+.fg-training .attendance-status.absent,.fg-training .attendance-status.unavailable { background:#512b2b; color:#ffb5a6; }
+.fg-training .attendance-status.unrecorded,.fg-training .attendance-status.loading { background:#ffffff12; color:#c4bcb6; }

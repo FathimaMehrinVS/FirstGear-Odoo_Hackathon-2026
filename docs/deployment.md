@@ -33,7 +33,7 @@ Do not put `DATABASE_URL`, `JWT_SECRET`, a database password, or any provider ke
 ## Before enabling production traffic
 
 1. Commit and push the intended code. Local uncommitted changes are not available to Git-connected deployments.
-2. Inspect the live Supabase schema and `alembic current`, compare them with the repository head, and take a backup. This repository's current migration head is `0011_merge_enquiry_and_parking`, joining `0010_enquiry_email` and `0010_parking_attempts`. Do not run `alembic upgrade head` until the live schema has been checked against the migration chain.
+2. Inspect the live Supabase schema and `alembic current`, compare them with the repository head, and take a backup. The repository migration head is `0012_instructor_attendance`, following `0011_merge_enquiry_and_parking`; it adds the daily instructor attendance table. Do not run `alembic upgrade head` until the live schema has been checked against the migration chain.
 3. Apply only approved migrations once, as a pre-deploy operation. Do not run demo seeds, `reset_demo.py`, or the synthetic workflow seed against production.
 4. Confirm Render `/health`, then test a protected endpoint and a real login. Confirm Vercel login and client-side deep links, and inspect browser network errors for CORS or API URL mistakes.
 5. Keep demo credentials out of production. The demo seed password is for disposable demo accounts only.
