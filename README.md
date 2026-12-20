@@ -144,7 +144,19 @@ Core relationships include:
 
 ### Groq integration
 
-When enabled and configured, Groq can produce the pre-drive briefing, the City Run review summary and responses for the role-scoped assistant. The backend constrains prompts to application rules and recorded game checks. Fixed rule text and advice remain available as fallbacks when AI is disabled or unavailable. AI does not set driving thresholds, checkpoint outcomes or learner eligibility. Road Rush does not use RAG.
+When enabled and configured, Groq can produce the pre-drive briefing, the City Run review summary and responses for the role-scoped assistant. The assistant classifies a question into an allowed topic, retrieves a small set of matching facts through role-scoped backend queries, then gives Groq the sanitized question and only that retrieved context to phrase an answer. It cannot run SQL, access unrelated records or change data. A database-derived fallback is used when Groq is disabled or unavailable. Road Rush briefing and review prompts are separately constrained to application rules and recorded game checks. AI does not set driving thresholds, checkpoint outcomes or learner eligibility.
+
+## Team and contributions
+
+The project was built by three members. This summary follows the authored commit history and groups related work by product area; commits include shared integration and fixes across module boundaries.
+
+| Team member | Main contributions |
+| --- | --- |
+| **Member 1 — Athira V** | Built the React and TypeScript UI foundation, shared components, premium FirstGear styling, public landing and login experiences. Implemented front-office enquiry and learner pages, trial and conversion UI, billing and payment screens, parent views, and learner dashboard improvements. Built Road Rush City Run and Parking Practice, including 3D controls, checkpoints, scoring, saved attempts, results and coaching. Contributed licensing screens and UI refinements. |
+| **Member 2 — Asiya Muhammed Sali Thachavallath** | Established the FastAPI and SQLAlchemy runtime, JWT authentication and role guards. Implemented instructor management, shifts and absences, lesson availability, booking and conflict validation, cancellations, rescheduling, outcomes, skill ratings and learner progress. Integrated training with CRM conversion, enrollment, billing, fleet and learner activation. Connected role-aware frontend flows and assistant UI to real APIs. Implemented a read-only, role-scoped RAG-style assistant that retrieves permitted database facts and uses Groq to answer from that context; it cannot run arbitrary SQL or modify records. Added workflow/security tests, seed protections and integration documentation. |
+| **Member 3 — Fathima Mehrin V S** | Built shared database infrastructure, Alembic migrations and model registration, PostgreSQL support and GiST scheduling constraints. Implemented fleet and vehicle management, vehicle availability/allocation, licensing and renewal details, fleet events, fines and recovery. Added instructor-availability persistence and shared models such as notifications, audit events and learner licensing. Developed migration, scheduling-conflict, availability, recovery, concurrency and integration tests; added shared fixtures and idempotent demo fleet setup. Documented database setup, integration contracts and deployment. |
+
+These areas summarize the authored commit history and are not exclusive boundaries: the team coordinated shared contracts and cross-module fixes. To inspect individual changes, run `git log --all --author="<name or email>"`.
 
 ## Repository structure
 
