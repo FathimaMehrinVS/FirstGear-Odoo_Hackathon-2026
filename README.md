@@ -159,7 +159,7 @@ Use an isolated, disposable PostgreSQL database. Review its target and current s
 python -m alembic upgrade head
 ```
 
-The current migration head is `0010_parking_attempts`, which adds saved parking attempts. This command changes the configured database schema; check the target `DATABASE_URL` before running it.
+The current migration head is `0011_merge_enquiry_and_parking`. It joins the nullable enquiry email migration and saved parking attempts migration; both feature migrations run before the merge revision. This command changes the configured database schema; check the target `DATABASE_URL` before running it.
 
 ### Seed an isolated local demo database
 
