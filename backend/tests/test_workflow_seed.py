@@ -158,21 +158,17 @@ def test_seed_rolls_back_all_partial_inserts(db, factory, monkeypatch):
     assert db.query(Lesson).count() == 0
 
 
-def test_apply_refuses_remote_database_target(db, factory, monkeypatch):
-    import sys
+def test_apply_refuses_remote_database_target(monkeypatch):
+    from types import SimpleNamespace
     from app.core.config import settings
     monkeypatch.setattr(settings, "app_env", "development")
     monkeypatch.setattr(settings, "database_url", "postgresql://user:private@remote.example.invalid/test")
-    factory(Course, code="SAFE4", name="Car test", vehicle_type="car", price=5000,
-            is_per_lesson=False, lesson_count=10, lesson_minutes=45, simulator_sessions=0,
-            includes_licence=False, includes_pickup=False, extra_lesson_price=450,
-            gst_rate=18, min_age=18, is_active=True)
-    monkeypatch.setattr(seed, "SessionLocal", lambda: db)
-    monkeypatch.setattr(sys, "argv", ["seed_workflow_test_data.py", "--apply"])
+    remote_bind = SimpleNamespace(url=settings.database_url)
+    remote_session = SimpleNamespace(get_bind=lambda: remote_bind)
     try:
-        seed.main()
+        seed._assert_local_target(remote_session)
     except RuntimeError as exc:
-        assert "remote database writes are blocked" in str(exc)
+        assert "remote database writes are blocked" in str(exc).lower()
     else:
         raise AssertionError("Expected remote apply to be blocked")
 

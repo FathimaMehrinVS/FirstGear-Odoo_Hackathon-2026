@@ -8,7 +8,7 @@ The test dataset is now in Supabase. The local API and Vite frontend have been s
 
 ## Demo logins
 
-Password for every seeded account: `preview123`.
+To create workflow demo accounts with `First Gear-123`, set `$env:FIRSTGEAR_DEMO_PASSWORD = "First Gear-123"` before running the guarded workflow seed. The existing Supabase demo accounts were seeded earlier with `preview123`; seed reruns preserve their passwords, so update those account hashes before using the new password there.
 
 | Role | Login |
 | --- | --- |
@@ -48,7 +48,7 @@ Do not rerun the seed to start the app. The seed has already been applied; no lo
 
 ## Suggested learner demo from login
 
-1. Log in as `learner@demo.test` / `preview123`. Show the learner’s dashboard and assigned upcoming lessons.
+1. Log in as `learner@demo.test` / `First Gear-123` after updating that existing Supabase account. Show the learner’s dashboard and assigned upcoming lessons.
 2. Open lesson history/progress. The dataset includes 15 completed course lessons with skill ratings; a learner sees only their linked records.
 3. Open invoices and payments. The dataset contains course invoices and five partial payments, so balances remain due.
 4. Show the licence section. Three applications are at `docs_collected`; no licensing test attempts have been created.

@@ -30,7 +30,7 @@ Instructor availability comes from shift and qualification fields plus current l
 
 ## Demo accounts
 
-All new accounts use password `preview123`. All 15 passwords were checked, and live API login plus `/v1/auth/me` succeeded for owner, staff, instructor, and learner. Existing passwords were not changed.
+The dataset previously applied to Supabase used password `preview123`; all 15 passwords were checked then, and live API login plus `/v1/auth/me` succeeded for owner, staff, instructor, and learner. Regular local seed scripts now default to `First Gear-123`; the guarded workflow seed uses the explicit `FIRSTGEAR_DEMO_PASSWORD` value. Existing passwords are intentionally not overwritten by a rerun, so the already-applied Supabase records retain their prior password until manually updated.
 
 | Role | Email |
 | --- | --- |

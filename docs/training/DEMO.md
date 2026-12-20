@@ -2,7 +2,7 @@
 
 19 December 2026 · Integration commit e395d6b · Private PostgreSQL demo
 
-Open [Login](http://127.0.0.1:5183/login), [Health](http://127.0.0.1:8023/health) and [Swagger](http://127.0.0.1:8023/docs). Use this exact browser origin. For restart commands see [Testing](TESTING.md#local-postgresql-preview). The shared seed creates instructor accounts only. The four demo accounts below were linked separately. Use the private password supplied outside Git. Sign out between roles or use separate browser profiles.
+Open [Login](http://127.0.0.1:5183/login), [Health](http://127.0.0.1:8023/health) and [Swagger](http://127.0.0.1:8023/docs). Use this exact browser origin. For restart commands see [Testing](TESTING.md#local-postgresql-preview). Regular local demo seed accounts use `First Gear-123`; the guarded workflow seed requires setting `FIRSTGEAR_DEMO_PASSWORD` to that value explicitly. Reseeding does not change existing account passwords; the previously applied Supabase demo accounts still use `preview123` until their hashes are manually updated. Sign out between roles or use separate browser profiles.
 
 | Account | Start here | Demonstrate |
 |---|---|---|

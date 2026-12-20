@@ -50,6 +50,14 @@ Paths are relative to the repository root.
 | `backend/tests/test_lesson_summaries.py` | Checks authorized lesson labels and same-transaction completion/no-show notifications. |
 | `backend/tests/training_postgres.py` | Runs concurrency and PostgreSQL exclusion-constraint acceptance checks on a dedicated local test cluster; it includes the concurrent absence/breakdown recovery scenario. |
 | `backend/tests/test_migrations.py` | Also checks the instructor availability schema upgrade, defaults and downgrade. |
+| `backend/scripts/demo_credentials.py` | Supplies the default First Gear demo password to regular local seed scripts and validates environment overrides. The guarded synthetic workflow seed keeps its explicit environment-password requirement. |
+| `backend/scripts/seed_training.py` | Seeds missing instructor profiles and training skills, using the shared demo password only when creating new accounts. |
+| `backend/scripts/seed_workflow_test_data.py` | Plans and applies synthetic workflow demo rows; new accounts use the shared demo password and existing hashes are preserved. |
+| `backend/tests/test_training_seed.py` | Verifies the shared default password, isolated override, seed idempotency and preservation of existing account hashes. |
+| `backend/tests/test_workflow_seed.py` | Verifies synthetic workflow seed idempotency, demo login, account-password preservation and remote-write guards. |
+| `frontend/vercel.json` | Configures Vercel's Vite build output and SPA fallback; the API origin is supplied through a Vercel environment variable. |
+| `docs/deployment.md` | Lists the Vercel and Render setup, production environment variables and migration/traffic preflight. |
+| `docs/testing/API_TEST_PAYLOADS.md` | Provides Swagger login and request examples, including the new seed default and legacy Supabase password note. |
 | `frontend/src/modules/front-office/pages/enquiries-page.tsx` | Lists and manages front-office enquiries; trial completion is shown as awaiting the instructor instead of offering a staff completion action. |
 | `docs/action-log.md` | Records M3 work, verification results and pending integration tasks. |
 | `docs/file-purpose.md` | Explains each M3 file for later reference. |

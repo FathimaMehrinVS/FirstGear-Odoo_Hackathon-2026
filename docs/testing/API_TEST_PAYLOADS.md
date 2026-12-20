@@ -7,10 +7,10 @@ Use Swagger at `http://127.0.0.1:8000/docs`. The synthetic data is now seeded in
 `POST /v1/auth/login`
 
 ```json
-{"email":"staff@demo.test","password":"preview123"}
+{"email":"staff@demo.test","password":"First Gear-123"}
 ```
 
-Use the returned access token with Swagger's **Authorize** button. All seeded `@demo.test` accounts use `preview123`; pre-existing accounts were not changed. Check `GET /v1/auth/me` after login to confirm the role.
+Use the returned access token with Swagger's **Authorize** button. Regular local seed-created accounts use `First Gear-123` by default; the guarded workflow seed requires `FIRSTGEAR_DEMO_PASSWORD` to be set explicitly to that value. Reseeding preserves existing passwords. The previously applied Supabase dataset still uses `preview123` until its demo account hashes are reset. Check `GET /v1/auth/me` after login to confirm the role.
 
 ## Booking and cancellation
 

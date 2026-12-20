@@ -9,14 +9,13 @@ def seed_roles(db):
     from app.core.security import hash_password
     from app.modules.auth.models import User
     from app.modules.learners.models import Learner
+    from scripts.demo_credentials import get_demo_password
 
     url = db.get_bind().url
     if (os.getenv("APP_ENV") not in {"local", "test"} or url.host != "127.0.0.1"
             or url.database not in {"firstgear_demo", "firstgear_test"}):
         raise RuntimeError("Use a disposable local database only")
-    password = os.environ["FIRSTGEAR_DEMO_PASSWORD"]
-    if not 12 <= len(password.encode()) <= 72:
-        raise ValueError("Use 12 to 72 password bytes")
+    password = get_demo_password()
     for role in ("owner", "staff", "learner"):
         email = role + "@demo.test"
         user = db.scalar(select(User).where(User.email == email))

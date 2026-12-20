@@ -154,3 +154,16 @@ The availability endpoint returns HTTP 503 until the lessons table exists. M2 st
 1. Lesson summaries and mutation responses now include instructor and vehicle display labels alongside IDs, after existing role and assignment scoping has selected the authorized lesson rows.
 2. Instructor completion and no-show write deduplicated learner notifications in the same transaction as lesson status and skill feedback. Existing assigned-instructor, start-time, skill type and duplicate-transition guards remain active.
 3. Added integration tests for labels, completion/no-show events and duplicate completion. The full SQLite backend suite passed: 112 passed with one existing Starlette deprecation warning. The frontend production build (`tsc -b && vite build`) passed. The PostgreSQL concurrency scenario remains unrun because the configured database did not match the dedicated local test cluster guard (127.0.0.1:55483, APP_ENV=test).
+
+## Demo password alignment
+
+1. Confirmed bcrypt salts are expected to be random per hash; bcrypt verification should remain deterministic for the same password and stored hash. A random salt does not explain intermittent login results by itself.
+2. Added `backend/scripts/demo_credentials.py` as the default for regular local demo seeds: `First Gear-123`. Applied it to owner/staff/learner role seeds and training instructor seeds. The guarded synthetic workflow seed keeps its explicit FIRSTGEAR_DEMO_PASSWORD requirement; set that variable to the same fixed password when seeding those synthetic accounts.
+3. Updated demo and testing guidance. Added tests for the fixed default, the isolated override, and preserving an existing password hash during idempotent reseeding.
+4. The current Supabase dataset was seeded earlier with `preview123`; the seeds intentionally do not change existing account passwords. The user must update those demo account hashes in Supabase before the new password works on existing records. No Supabase changes, commits or pushes were made in this step.
+5. Focused training and workflow seed tests passed before the latest main sync (7 tests) and again after restoring changes on the updated main (10 tests), with one existing Starlette deprecation warning.
+
+## Vercel and Render deployment preparation
+
+1. Added Vercel static output and SPA fallback configuration in `frontend/vercel.json`; API base URL remains a Vercel environment variable so the Render origin is not hard-coded.
+2. Added `docs/deployment.md` with Render service commands, required production variables, Vercel settings and database preflight steps. The current migration head is `0009_merge_heads`; no production migration or seed was run.

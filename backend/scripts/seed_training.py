@@ -1,6 +1,4 @@
 """Demo-only training records. The caller owns the transaction."""
-import os
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +7,7 @@ from app.core.security import hash_password
 from app.modules.auth.models import User
 from app.modules.instructors.models import Instructor
 from app.modules.scheduling.models import Skill
+from scripts.demo_credentials import get_demo_password
 
 TEACHERS = (
     ("Anita", "female", "both", "both"),
@@ -36,9 +35,7 @@ def seed_master(db: Session) -> None:
         email = f"instructor{number:02d}@firstgear.test"
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
-            password = os.environ.get("FIRSTGEAR_DEMO_PASSWORD")
-            if not password or len(password) < 12:
-                raise ValueError("Set FIRSTGEAR_DEMO_PASSWORD for new demo accounts (12+ characters)")
+            password = get_demo_password()
             user = User(full_name=name, email=email, role="instructor",
                         password_hash=hash_password(password))
             db.add(user)
