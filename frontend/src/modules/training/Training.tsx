@@ -1,5 +1,5 @@
 import { AccountMenu } from '@/shared/auth/account-menu'
-import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, Sparkles, UserRound, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gauge, ReceiptText, ShieldCheck, Sparkles, UserRound, X } from 'lucide-react'
 import { FirstGearBrand } from '../../shared/components/firstgear-brand'
 import { InstructorPanel } from './InstructorPanel'
 import { useEffect, useId, useRef, useState } from "react"
@@ -14,9 +14,11 @@ type Balance = { remaining:number; booked:number; consumed:number }
 type EnrollmentOption = { id:number; learner:string; course:string }
 type LearnerPayment = { id:number; amount:string; method:string; reference_no:string|null; paid_at:string }
 type LearnerInvoice = { id:number; invoice_no:string; issue_date:string; total_amount:string; amount_paid:string; balance_due:string; status:string; payments:LearnerPayment[] }
+type LearnerLicence = { id:number; learner_id:number; stage:string; ll_number:string|null; ll_issued_on:string|null; eligible_from:string|null; expires_on:string|null; expired:boolean; expiry_warning:boolean; attempts:{id:number;attempt_no:number;test_date:string;result:string}[] }
 const zone = "Asia/Kolkata"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: zone })
 const time = (iso:string) => new Date(iso).toLocaleString("en-IN", { timeZone:zone, dateStyle:"medium",timeStyle:"short" })
+const licenceStageNames:Record<string,string>={docs_pending:'Documents pending',docs_collected:'Documents collected',ll_applied:'Learner licence application filed',ll_issued:'Learner licence issued',dl_test_booked:'Driving test booked',dl_passed:'Driving licence passed',dl_failed:'Driving test needs retry'}
 
 function dateOnly(value:string) {
   const [year,month,day] = value.split("-").map(Number)
@@ -120,6 +122,27 @@ function LearnerAccounts({learnerId,api}:{learnerId:number;api:<T,>(path:string,
     </>}
   </section>
 }
+
+function LearnerLicensing({api,learnerId}:{api:<T,>(path:string,init?:RequestInit)=>Promise<T>;learnerId?:number}) {
+  const applications=useQuery({queryKey:['learner-licences',learnerId],queryFn:()=>api<LearnerLicence[]>('/licences')})
+  const linked=applications.data?.filter(application=>learnerId===undefined||application.learner_id===learnerId)
+  const latest=linked && linked[linked.length-1]
+  const date=(value:string)=>new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:zone}).format(new Date(`${value.slice(0,10)}T12:00:00+05:30`))
+  const stage=(value:string)=>licenceStageNames[value]??value.replaceAll('_',' ')
+  return <section className="learner-panel learner-accounts-panel" aria-labelledby="learner-licence-title">
+    <div className="learner-panel-heading"><div><span className="learner-kicker">LICENSING JOURNEY</span><h2 id="learner-licence-title">Your licence progress.</h2><p className="learner-muted">See the latest licensing stage and driving test updates recorded by your school.</p></div><span className="learner-heading-icon"><ShieldCheck/></span></div>
+    {applications.isPending?<p className="learner-muted">Loading licence details…</p>:applications.isError?<div className="learner-fees-error"><p role="alert">Licence details could not be loaded.</p><button type="button" onClick={()=>void applications.refetch()}>Try again</button></div>:!latest?<div className="learner-empty"><ShieldCheck/><p>No licence application is linked to your active training yet. Contact the school office if you expect to see one here.</p></div>:<>
+      <div className="learner-fee-summary"><article><span><ShieldCheck/> Current stage</span><strong>{stage(latest.stage)}</strong></article>{latest.ll_number&&<article><span>Learner licence number</span><strong>{latest.ll_number}</strong></article>}{latest.expires_on&&<article><span>{latest.expired?'Learner licence expired':latest.expiry_warning?'Renewal attention':'Learner licence valid until'}</span><strong>{date(latest.expires_on)}</strong></article>}{latest.eligible_from&&<article><span>Driving test eligibility</span><strong>From {date(latest.eligible_from)}</strong></article>}</div>
+      {latest.expired&&<p className="learner-licence-alert" role="status">This learner licence has expired. Please contact the school office about the next step.</p>}{!latest.expired&&latest.expiry_warning&&<p className="learner-licence-alert" role="status">This learner licence expires soon. Please contact the school office.</p>}
+      {latest.attempts.length>0&&<div className="learner-payment-history"><h3>Driving test attempts</h3>{latest.attempts.map(attempt=><div className="learner-payment-row" key={attempt.id}><span className="learner-payment-mark"><CalendarDays/></span><div><strong>Attempt {attempt.attempt_no}</strong><small>{date(attempt.test_date)}</small></div><span className={`learner-invoice-status ${attempt.result}`}>{attempt.result.replaceAll('_',' ')}</span></div>)}</div>}
+    </>}
+  </section>
+}
+
+export function LicensingTab({learnerId}:{learnerId:number}) {
+  const {api}=useAuth()
+  return <LearnerLicensing api={api} learnerId={learnerId}/>
+}
 // Phone browsers on a local network may not expose randomUUID.
 function bookingKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
@@ -202,6 +225,7 @@ export function Training({previewLearner=false}:{previewLearner?:boolean}={}) {
       <section className="learner-hero-card"><div className="learner-hero-copy"><span className="learner-kicker"><i /> READY FOR THE ROAD AHEAD</span><h2>{next ? "Your next drive is on the calendar." : "Your next chapter starts here."}</h2><p>{next ? "Next lesson · " + time(next.starts_at) : "Pick a time that works for you and book your next lesson."}</p><a className="learner-hero-cta" href="#book-lesson">Plan your next lesson <ArrowRight size={17} /></a></div><div className="learner-hero-visual" aria-hidden="true"><span className="learner-hero-orbit" /><span className="learner-hero-platform" /><CarFront /></div><div className="learner-hero-glint" aria-hidden="true" /></section>
       <section className="learner-stats" aria-label="Lesson summary"><article><span className="learner-stat-icon"><CalendarDays /></span><div><small>LESSONS LEFT</small><strong className={!eid ? "learner-stat-small" : undefined}>{balance.data ? balance.data.remaining : !eid ? "Choose a course" : balance.isError ? "Unavailable" : "Loading…"}</strong></div></article><article><span className="learner-stat-icon"><Clock3 /></span><div><small>BOOKED</small><strong>{balance.data ? balance.data.booked : summaryLessons ? summaryLessons.filter(l=>l.status==="scheduled").length : "—"}</strong></div></article><article><span className="learner-stat-icon"><Gauge /></span><div><small>LESSONS COMPLETED</small><strong>{summaryLessons ? summaryLessons.filter(l=>l.status==="completed").length : "—"}</strong></div></article></section>
       {!previewLearner&&currentUser?.learner_id&&<LearnerAccounts learnerId={currentUser.learner_id} api={api}/>}
+      {!previewLearner&&<LearnerLicensing api={api} learnerId={currentUser?.learner_id??undefined}/>}
     </>}
     {!learner && counts && <div className="drive-numbers">{counts.map(([label,value])=>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>}

@@ -12,11 +12,11 @@ import { Money } from '@/shared/components/money';
 import { PageHeader } from '@/shared/components/page-header';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { formatDateTime } from '@/shared/lib/format';
-import { LessonsTab, ProgressTab } from '@/modules/training/Training';
+import { LessonsTab, LicensingTab, ProgressTab } from '@/modules/training/Training';
 import { useAuth } from '@/shared/auth/auth-context';
 
-type DetailTab = 'Overview' | 'Billing' | 'Timeline' | 'Lessons' | 'Progress';
-const tabs: DetailTab[] = ['Overview', 'Billing', 'Timeline', 'Lessons', 'Progress'];
+type DetailTab = 'Overview' | 'Billing' | 'Timeline' | 'Lessons' | 'Progress' | 'Licensing';
+const tabs: DetailTab[] = ['Overview', 'Billing', 'Timeline', 'Lessons', 'Progress', 'Licensing'];
 
 export function LearnerDetailPage() {
   const { user } = useAuth();
@@ -53,6 +53,7 @@ export function LearnerDetailPage() {
       {activeTab === 'Timeline' && (historyQuery.isError ? <ErrorCard title="Timeline unavailable" message="Learner activity could not be loaded." onRetry={() => void historyQuery.refetch()} /> : historyQuery.isLoading ? <div className="loading-row">Loading learner activity…</div> : historyQuery.data?.length ? <div className="timeline-list">{historyQuery.data.map((item: LearnerHistoryItem, index) => <div className="timeline-entry" key={`${item.kind}-${item.occurredAt}-${index}`}><span className="timeline-dot" /><div><strong>{item.title}</strong><p>{item.detail ? `${item.detail} · ` : ''}{formatDateTime(item.occurredAt)}</p></div></div>)}</div> : <div className="integration-placeholder"><Clock3 /><strong>No activity recorded yet.</strong><p>Enquiries, lessons, invoices and payments will appear here as the learner journey progresses.</p></div>)}
       {activeTab === 'Lessons' && <div className="fg-training"><LessonsTab learnerId={learnerId} /></div>}
       {activeTab === 'Progress' && <div className="fg-training"><ProgressTab learnerId={learnerId} /></div>}
+      {activeTab === 'Licensing' && <div className="fg-training"><LicensingTab learnerId={learnerId} /></div>}
     </section>
   </div>;
 }

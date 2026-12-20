@@ -369,6 +369,7 @@
 .learner-fees-error { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; color:#ffc0b1; font-size:11px; }
 .learner-fees-error p { margin:0; }
 .learner-fees-error button { padding:8px 11px; }
+.learner-licence-alert { margin:12px 0; padding:11px 13px; border:1px solid #ffad7040; border-radius:12px; background:#ff8c2c12; color:#ffc18b; font-size:10px; line-height:1.55; }
 .learner-lessons-panel { padding-bottom: 22px !important; }
 .learner-lesson-card {
   display: flex;

@@ -33,7 +33,7 @@ Instructors open **My Day** to see assigned lessons. They can record lesson comp
 
 ### Learner workspace
 
-Learners open **My Training** to review lessons, course enrollments, lesson balance and instructor feedback. They can choose an enrollment and date, check available slots, book lessons and move or cancel eligible bookings. Completed lesson feedback is shown in their progress view.
+Learners open **My Training** to review lessons, course enrollments, lesson balance and instructor feedback. They can choose an enrollment and date, check available slots, book lessons and move or cancel eligible bookings. Completed lesson feedback and skill ratings appear in the progress view. Learners can also review the current licensing stage, learner licence expiry and driving test attempts recorded by the school.
 
 Learners can also open **Road Rush**, which includes a city driving exercise and a parking exercise.
 
