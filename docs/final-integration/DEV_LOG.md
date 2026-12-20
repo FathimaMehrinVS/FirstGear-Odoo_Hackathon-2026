@@ -134,3 +134,11 @@ Frontend files listed in `FRONTEND_HANDOFF.md`; this log and that handoff were u
 - Made the report panel's orange top accent and border more visible. No metrics or API behavior changed.
 - Frontend TypeScript check and production Vite build passed. Vite retains its existing large Road Rush chunk advisory. Browser visual inspection remains unavailable in this session.
 
+# 2026-12-19 — Ground assistant answers in role-scoped database context
+
+- The assistant now uses a lightweight relational RAG path: Groq first classifies the question to a role-allowed topic; FastAPI retrieves the matching schedule, billing, learner progress, licensing, or office summary through the signed-in role's scope; Groq then receives only that retrieved fact/context and the sanitized question to phrase a concise grounded answer.
+- No database query or mutation is delegated to Groq. No broad table dump, SQL text, account ID, or unrelated records are sent. The server provides a deterministic database answer if Groq generation is disabled or fails. Static policy/help replies remain rules-based.
+- Added tests for grounded prompt/context forwarding, email/number redaction, server role/topic context, and provider-failure fallback. Existing assistant isolation and read-only tests remain in use.
+- Live checks with generic synthetic context: four NLP intents classified correctly (learner lesson count/fees, instructor today, Staff enquiries); grounded generation returned the supplied schedule time. Focused assistant tests: 8 passed. Complete backend suite: 134 passed, 1 warning.
+- Limitation: intent coverage remains the configured FirstGear topics; this is database-grounded Q&A, not arbitrary SQL or open-ended search across every record.
+

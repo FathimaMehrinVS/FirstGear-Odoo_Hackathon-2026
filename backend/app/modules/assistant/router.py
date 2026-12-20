@@ -68,7 +68,17 @@ def chat(body: Question, actor=access, db=Depends(get_db)):
         topic = local_topic(body.message, allowed)
 
     def reply(answer, source="Training rules"):
-        return dict(answer=answer, source=source, mode=mode, suggestions=list(allowed.values()), actions=[])
+        database_sources = {"Schedule", "Inbox", "Front office", "Billing", "Licensing", "Enrollments", "Progress"}
+        response_mode = "Rules"
+        if source in database_sources:
+            generated = provider.grounded_answer(body.message, actor.role, topic, answer) if mode == "Groq" else None
+            if generated:
+                answer = generated
+                response_mode = "Groq + database context"
+            else:
+                response_mode = "Database fallback"
+        return dict(answer=answer, source=source, mode=response_mode,
+                    suggestions=list(allowed.values()), actions=[])
 
     def scheduled_answer(rows, heading, empty):
         now = datetime.now(service.UTC)

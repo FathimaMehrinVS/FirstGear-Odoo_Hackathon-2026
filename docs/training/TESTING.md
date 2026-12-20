@@ -1,5 +1,11 @@
 # Integration verification • 19 December 2026
 
+## RAG-style assistant grounding • 19 December 2026
+
+Latest assistant check: local configuration reports Groq enabled with a key present (the key is not printed). Live NLP checks classified learner package balance, learner fees, instructor lessons today, and Staff enquiries into the expected topics. A separate live generation check returned a synthetic schedule time from the supplied context. No actual learner, instructor, or Supabase data was sent in those direct provider checks.
+
+The implementation first selects a role-allowed topic, then retrieves a short answer/context using the authenticated role's database scope. Groq receives only that context and the sanitized question to phrase a response. If generation is unavailable, the server keeps the database-derived answer. Focused isolated tests: 8 passed; full backend suite: 134 passed, 1 existing Starlette/httpx warning. These tests use isolated fixtures, so they do not prove a live authenticated Supabase request or browser flow.
+
 ## Assistant role and safe seed review • 19 December 2026
 
 The assistant regression tests now exercise all four roles. They send prompts asking to delete an account and change invoice payments, then verify no database counts change and the response contains no record-changing action. Missing and invalid bearer tokens are rejected. Learners and instructors receive only their own schedule scope; staff and owners use office-wide topics. These are API/service checks; only the owner dashboard and its assistant response were visually inspected in the browser in this run.
